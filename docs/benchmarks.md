@@ -316,3 +316,34 @@ implementation. Reproduce with ignored q4_tiled_staging_real and
 P_IMAGE_TEST_PHASE_PROFILE=1, or P_IMAGE_TEST_ATTENTION_STAGE=1 with
 P_IMAGE_TEST_ATTENTION_FOCUS=1 (8 layers) / P_IMAGE_TEST_ATTENTION_TILE=1
 (2 layers); optional P_IMAGE_TEST_TILED_4MP=1. All raw data retained.
+
+## QKV / FC1 paired fragments and fused tiled gate
+
+[Raw measurements](../assets/independent-metal-projection-fragments.json).
+Actual first-block normalized activations and G64 Q4 weights from
+1664x2432 observatory input. Time is GPU command-buffer duration;
+input packing, other block phases, and image decode excluded.
+The initial standalone paired kernel triggered Metal interactivity
+errors and was removed. The revised trials use the qualified GEMM
+schedule, changing only 32-bit paired fragment accesses/output stores.
+All revised outputs match the baseline exactly. In the focused 2048-row
+comparison (six samples per route), QKV baseline/A-pair/store/all-pad0
+medians are 149.128/146.894/173.877/215.231 ms; FC1 respectively
+207.454/203.213/192.720/176.454 ms. Concurrent H3/Anima caused large
+within-route timing variation; 1024-row results do not corroborate
+FC1 all-pad0. Do not promote any pair candidate.
+
+The tiled FC1 gate/value fusion preserves BF16 rounding and the
+existing SiLU lookup, then emits only the hidden output. At 2048 rows
+all 29,360,128 BF16 hidden words match; separate/fused medians
+168.302/169.155 ms (four samples each). Avoidable gate/value buffer
+capacity is 112 MiB, or 437.23 MiB for 7995 rows; not a measured
+renderer peak-memory reduction. Combined sweep footprints 1.998,
+2.094, 2.107 GiB respectively; no per-route memory ranking. Keep
+fusion tuning-only. No new full-render speed or quality result.
+
+Reproduce with ignored q4_tiled_staging_real, P_IMAGE_TEST_TILED_4MP=1,
+P_IMAGE_TEST_PAIR_PROJECTIONS=1, P_IMAGE_TEST_PAIR_ROWS=2048 and
+P_IMAGE_TEST_PAIR_FOCUS=1 (paired variants) or P_IMAGE_TEST_GATE_TILED=1
+(fused gate). Input prompt/checkpoint env as above. Existing llama.cpp
+Metal source reviewed (8e821c7); no external code imported.

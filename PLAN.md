@@ -200,3 +200,13 @@ weights and accumulation order, but stage B as paired columns for
 32-bit SIMD fragment loads and reduce address arithmetic. Compare
 individual projection GPU time and real 8MP layers against current
 Speed; qualify before changing default or adding presets.
+
+- Milestone 42: isolated actual QKV/FC1 activations and measured
+  paired fragment loads and stores. All revised variants exact, but
+  no repeatable speed gain under H3/Anima contention. Tiled FC1+SwiGLU
+  fusion exact (29,360,128 hidden words); 168.302 -> 169.155 ms,
+  avoids 112 MiB intermediate capacity for 2048 rows. No new default
+  or preset. [Evidence](assets/independent-metal-projection-fragments.json).
+  Next: fuse QKV layout/normalization only with exact phase validation,
+  or investigate a genuinely different projection schedule. Recheck
+  complete 50-layer workloads under matched load before promotion.

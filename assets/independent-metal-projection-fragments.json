@@ -1,0 +1,1313 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "scope": "Real 4MP observatory input, first DiT block actual normalized activations and G64 Q4 weights. Prepacked inputs, individual projection GPU timestamp; excludes packing and complete denoise. Alternate ordering. Concurrent H3/Anima and variable memory pressure, no isolated speed ranking. Memory is combined process peak, not per route.",
+  "sweeps": {
+    "revised": {
+      "rows": 1024,
+      "all_exact": true,
+      "routes": [
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_half_tile_both8",
+          "samples": [
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 249.8316247947514,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 258.607333
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 201.5869584865868,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 213.89191699999998
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 133.81495838984847,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 143.600708
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 69.9662915430963,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 74.38074999999999
+            }
+          ],
+          "median_gpu_ms": 167.70095843821764,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_a",
+          "samples": [
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 86.19066700339317,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 87.142833
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 138.69387470185757,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 139.429792
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 148.08379160240293,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 156.635625
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 83.69370829313993,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 85.007291
+            }
+          ],
+          "median_gpu_ms": 112.44227085262537,
+          "relative_to_baseline": 0.6704927145306089
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_b",
+          "samples": [
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 89.94329161942005,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 91.967625
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 154.17691692709923,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 154.555
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 176.92674975842237,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 189.929583
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 86.2921248190105,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 90.636083
+            }
+          ],
+          "median_gpu_ms": 122.06010427325964,
+          "relative_to_baseline": 0.7278438084671266
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_store",
+          "samples": [
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 81.42120810225606,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 83.925416
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 94.05262488871813,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 94.68166599999999
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 99.35870859771967,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 112.468083
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 75.16824966296554,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 84.147125
+            }
+          ],
+          "median_gpu_ms": 87.7369164954871,
+          "relative_to_baseline": 0.523174806587704
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_all",
+          "samples": [
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 92.83912507817149,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 101.557833
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 91.2314997985959,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 92.764917
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 72.23950000479817,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 84.69212499999999
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 80.18462499603629,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 85.644166
+            }
+          ],
+          "median_gpu_ms": 85.7080623973161,
+          "relative_to_baseline": 0.5110767594622402
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_all_pad0",
+          "samples": [
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 85.8346251770854,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 95.652084
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 149.35004152357578,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 155.987
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 77.845458406955,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 80.843667
+            },
+            {
+              "exact_words": 22020096,
+              "gpu_ms": 73.72425030916929,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 77.38725000000001
+            }
+          ],
+          "median_gpu_ms": 81.8400417920202,
+          "relative_to_baseline": 0.48801177139468
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_half_tile_both8",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 97.45187498629093,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 104.865875
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 95.90962529182434,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 97.217792
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 95.6426253542304,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 98.159792
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 103.38220838457346,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 1024,
+              "wall_ms": 112.357042
+            }
+          ],
+          "median_gpu_ms": 96.68075013905764,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_a",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 85.98270826041698,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 89.16475
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 90.56875016540289,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 94.24675
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 96.34400019422174,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 97.81141699999999
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 107.24924970418215,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 1024,
+              "wall_ms": 109.27149999999999
+            }
+          ],
+          "median_gpu_ms": 93.45637517981231,
+          "relative_to_baseline": 0.9666492558797108
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_b",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 84.02333315461874,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 86.02674999999999
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 107.40345856174827,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 111.98216599999999
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 106.45254189148545,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 109.776
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 113.43762464821339,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_b",
+              "rows": 1024,
+              "wall_ms": 115.128042
+            }
+          ],
+          "median_gpu_ms": 106.92800022661686,
+          "relative_to_baseline": 1.1059905935030543
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_store",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 94.51474994421005,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 103.334666
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 81.03475021198392,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 85.55220800000001
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 93.05204171687365,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 93.987708
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 114.22204179689288,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 1024,
+              "wall_ms": 117.86116700000001
+            }
+          ],
+          "median_gpu_ms": 93.78339583054185,
+          "relative_to_baseline": 0.9700317353315063
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_all",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 119.56037534400821,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 122.395333
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 103.48904179409146,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 105.148875
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 94.60741654038429,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 101.468042
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 122.54995852708817,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all",
+              "rows": 1024,
+              "wall_ms": 123.68925
+            }
+          ],
+          "median_gpu_ms": 111.52470856904984,
+          "relative_to_baseline": 1.1535358218532838
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_all_pad0",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 92.07125008106232,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 95.851
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 105.90675007551908,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 112.050209
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 105.13512510806322,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 106.844
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 94.9001251719892,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 1024,
+              "wall_ms": 95.354375
+            }
+          ],
+          "median_gpu_ms": 100.01762514002621,
+          "relative_to_baseline": 1.0345143681257032
+        }
+      ],
+      "peak_footprint_bytes": 2144979128,
+      "max_rss_bytes": 1141522432,
+      "context": [
+        "Mon Dec  7 03:41:00 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 63%",
+        "74613       00:22 native/target/release/h3-metal-native",
+        "74656       00:18 rust-metal/target/release/anima-metal"
+      ]
+    },
+    "focus": {
+      "rows": 2048,
+      "all_exact": true,
+      "routes": [
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_half_tile_both8",
+          "samples": [
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 157.2892083786428,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 170.121583
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 202.43287459015846,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 207.20112500000002
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 258.81787529215217,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 264.847084
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 139.6447499282658,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 145.03370800000002
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 140.96587477251887,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 142.611583
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 93.46375009045005,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 93.887667
+            }
+          ],
+          "median_gpu_ms": 149.12754157558084,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_a",
+          "samples": [
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 134.3942079693079,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 138.14024999999998
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 206.0360419563949,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 206.563583
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 242.03975033015013,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 247.92049999999998
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 157.54120843484998,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 164.256167
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 136.24766655266285,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 142.03608300000002
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 87.81954180449247,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 89.403125
+            }
+          ],
+          "median_gpu_ms": 146.8944374937564,
+          "relative_to_baseline": 0.985025542175302
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_store",
+          "samples": [
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 154.08420842140913,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 166.4255
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 242.34679201617837,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 251.879375
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 193.67050006985664,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 198.48208400000001
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 211.23741660267115,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 212.997166
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 120.97666645422578,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 122.47783299999999
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 97.3733332939446,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 99.218083
+            }
+          ],
+          "median_gpu_ms": 173.8773542456329,
+          "relative_to_baseline": 1.1659640627650818
+        },
+        {
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_all_pad0",
+          "samples": [
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 247.25337512791157,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 257.166292
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 228.26274996623397,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 241.560125
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 253.43699986115098,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 262.614375
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 202.19983346760273,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 202.955792
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 92.59179187938571,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 94.073792
+            },
+            {
+              "exact_words": 44040192,
+              "gpu_ms": 101.5961249358952,
+              "k": 5376,
+              "n": 21504,
+              "projection": "attn.qkv_proj",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 103.321333
+            }
+          ],
+          "median_gpu_ms": 215.23129171691835,
+          "relative_to_baseline": 1.443269897987521
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_half_tile_both8",
+          "samples": [
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 122.13325034826994,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 127.72962500000001
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 211.69912489131093,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 224.467333
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 222.0486248843372,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 222.426917
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 138.62274959683418,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 138.967417
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 203.2082499936223,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 203.550208
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 220.40475020185113,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_half_tile_both8",
+              "rows": 2048,
+              "wall_ms": 223.888208
+            }
+          ],
+          "median_gpu_ms": 207.45368744246662,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_a",
+          "samples": [
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 110.8678332529962,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 113.008125
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 214.47516698390245,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 227.62058399999998
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 232.0011667907238,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 236.742541
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 185.73266686871648,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 186.12358400000002
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 191.95087486878037,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 194.454167
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 242.48679168522358,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_a",
+              "rows": 2048,
+              "wall_ms": 254.13845899999998
+            }
+          ],
+          "median_gpu_ms": 203.21302092634141,
+          "relative_to_baseline": 0.9795584905315251
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_store",
+          "samples": [
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 128.2126670703292,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 130.077375
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 244.35491673648357,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 247.921625
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 179.109999909997,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 182.30279199999998
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 127.21662502735853,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 127.55670799999999
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 206.32962509989738,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 210.64645900000002
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 256.1076250858605,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_store",
+              "rows": 2048,
+              "wall_ms": 265.760125
+            }
+          ],
+          "median_gpu_ms": 192.71981250494719,
+          "relative_to_baseline": 0.9289775220717367
+        },
+        {
+          "projection": "mlp.fc1",
+          "route": "gemm_pair_all_pad0",
+          "samples": [
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 179.8469997011125,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 180.304334
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 173.0607496574521,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 177.80695899999998
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 105.52183305844665,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 105.898875
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 103.26537536457181,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 103.687708
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 296.41737462952733,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 302.538208
+            },
+            {
+              "exact_words": 58720256,
+              "gpu_ms": 289.94691651314497,
+              "k": 5376,
+              "n": 28672,
+              "projection": "mlp.fc1",
+              "route": "gemm_pair_all_pad0",
+              "rows": 2048,
+              "wall_ms": 299.19458399999996
+            }
+          ],
+          "median_gpu_ms": 176.4538746792823,
+          "relative_to_baseline": 0.850569960238564
+        }
+      ],
+      "peak_footprint_bytes": 2248509600,
+      "max_rss_bytes": 1326366720,
+      "context": [
+        "Mon Dec  7 03:42:23 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 67%",
+        "74967       01:06 native/target/release/h3-metal-native",
+        "75585       00:08 rust-metal/target/release/anima-metal"
+      ]
+    },
+    "gate": {
+      "rows": 2048,
+      "all_exact": true,
+      "routes": [
+        {
+          "projection": "mlp.fc1+swiglu",
+          "route": "separate",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 173.3160000294447,
+              "intermediate_bytes_avoided": 0,
+              "projection": "mlp.fc1+swiglu",
+              "route": "separate",
+              "rows": 2048,
+              "wall_ms": 182.64741600000002
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 171.11195856705308,
+              "intermediate_bytes_avoided": 0,
+              "projection": "mlp.fc1+swiglu",
+              "route": "separate",
+              "rows": 2048,
+              "wall_ms": 176.171333
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 156.98512503877282,
+              "intermediate_bytes_avoided": 0,
+              "projection": "mlp.fc1+swiglu",
+              "route": "separate",
+              "rows": 2048,
+              "wall_ms": 160.116542
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 165.49108363687992,
+              "intermediate_bytes_avoided": 0,
+              "projection": "mlp.fc1+swiglu",
+              "route": "separate",
+              "rows": 2048,
+              "wall_ms": 172.798666
+            }
+          ],
+          "median_gpu_ms": 168.3015211019665,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "projection": "mlp.fc1+swiglu",
+          "route": "fused_tiled_gate",
+          "samples": [
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 159.2170000076294,
+              "intermediate_bytes_avoided": 117440512,
+              "projection": "mlp.fc1+swiglu",
+              "route": "fused_tiled_gate",
+              "rows": 2048,
+              "wall_ms": 168.55058300000002
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 176.84308346360922,
+              "intermediate_bytes_avoided": 117440512,
+              "projection": "mlp.fc1+swiglu",
+              "route": "fused_tiled_gate",
+              "rows": 2048,
+              "wall_ms": 183.323375
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 171.45337536931038,
+              "intermediate_bytes_avoided": 117440512,
+              "projection": "mlp.fc1+swiglu",
+              "route": "fused_tiled_gate",
+              "rows": 2048,
+              "wall_ms": 177.623458
+            },
+            {
+              "exact_words": 29360128,
+              "gpu_ms": 166.8567918241024,
+              "intermediate_bytes_avoided": 117440512,
+              "projection": "mlp.fc1+swiglu",
+              "route": "fused_tiled_gate",
+              "rows": 2048,
+              "wall_ms": 178.169458
+            }
+          ],
+          "median_gpu_ms": 169.1550835967064,
+          "relative_to_baseline": 1.0050716267396227
+        }
+      ],
+      "peak_footprint_bytes": 2262517872,
+      "max_rss_bytes": 961282048,
+      "context": [
+        "Mon Dec  7 03:43:54 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 72%",
+        "76303       00:15 outputs/fhd-production-recovery4-build-v1/target/release/h3-metal-native"
+      ]
+    }
+  },
+  "failed_attempts": {
+    "sweep": {
+      "partial_samples": [
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "gemm_half_tile_both8",
+          "seconds": 5.378770792,
+          "tokens": 7995,
+          "width": 3456
+        }
+      ],
+      "failure_lines": [
+        "Metal interactivity error; retrying block in smaller submissions: Metal command failed: Error, code 1: Impacting Interactivity (0000000e:kIOGPUCommandBufferCallbackErrorImpactingInteractivity)DError: split block execution exhausted",
+        "    1: Metal command failed: Error, code 1: Discarded (victim of GPU error/recovery) (00000005:kIOGPUCommandBufferCallbackErrorInnocentVictim)"
+      ],
+      "scope": "Initial independent paired kernel rejected; not retained in source."
+    },
+    "projections": {
+      "partial_samples": [
+        {
+          "exact_words": 22020096,
+          "gpu_ms": 106.25274991616607,
+          "k": 5376,
+          "n": 21504,
+          "projection": "attn.qkv_proj",
+          "route": "gemm_half_tile_both8",
+          "rows": 1024,
+          "wall_ms": 120.41775
+        },
+        {
+          "exact_words": 22020096,
+          "gpu_ms": 2236.8719996884465,
+          "k": 5376,
+          "n": 21504,
+          "projection": "attn.qkv_proj",
+          "route": "gemm_pair_plain",
+          "rows": 1024,
+          "wall_ms": 2237.636916
+        }
+      ],
+      "failure_lines": [
+        "test native_metal::denoise::tests::q4_tiled_staging_real ... Metal interactivity during split block; restarting layer (retry 1/3): split block phase 2: Metal command failed: Error, code 1: Impacting Interactivity (0000000e:kIOGPUCommandBufferCallbackErrorImpactingInteractivity)",
+        "Error: projection attn.qkv_proj: code 1: Impacting Interactivity (0000000e:kIOGPUCommandBufferCallbackErrorImpactingInteractivity)"
+      ],
+      "scope": "Initial independent paired kernel rejected; not retained in source."
+    }
+  },
+  "research": {
+    "url": "https://github.com/ggml-org/llama.cpp",
+    "revision": "8e821c7292c94a291e9b8e8ae4b4bf0debcb0e5b",
+    "reviewed": "ggml/src/ggml-metal/kernels/mul_mm.metal, SIMD fragments and threadgroup staging; existing local sparse clone, no source imported."
+  },
+  "decision": "Do not change production Speed. Paired A/B loads and BF16 output stores are exact but no reproducible material speed gain under competing load. Fused tiled FC1+SwiGLU exact; avoids gate/value materialization (112 MiB at 2048 rows, 437.23 MiB at 7995 rows), but not qualified for production and no measured per-route memory reduction. Next investigate fused QKV postprocessing or independent FP16 GEMM schedule with controlled actual 50-layer runs."
+}

@@ -1620,6 +1620,176 @@ impl Runtime {
         self.core.attention_register8 = candidate;
         self.core.attention_test_groups = groups;
     }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn benchmark_paired_projections(
+        &self,
+        b: &CoreBlock,
+        candidates: &[(&str, &ComputePipelineState)],
+        m: u32,
+    ) -> Result<()> {
+        ensure!(
+            b.ready && !b.compact && m <= b.tokens,
+            "retained real activation required"
+        );
+        let workspace = self.half_workspace(b)?;
+        let scales = b
+            .weight_scales
+            .as_ref()
+            .context("packed weights required")?;
+        for (index, input) in [(0usize, &b.h1), (2, &b.h2)] {
+            let (name, n, k) = PROJECTIONS[index];
+            let shape = Shape { m, n, k };
+            self.dispatch(
+                &self.core.half_tile_pack,
+                &[input, &workspace.a, &workspace.sa],
+                Shape { m, n: 0, k },
+                groups(m.div_ceil(64), 1),
+                256,
+            )?;
+            let reference = self.buffer((m * n * 2) as usize)?;
+            let output = self.buffer((m * n * 2) as usize)?;
+            let run = |pipeline: &ComputePipelineState, output: &BufferRef| -> Result<(f64, f64)> {
+                objc::rc::autoreleasepool(|| {
+                    use objc::{msg_send, sel, sel_impl};
+                    let t = Instant::now();
+                    let cb = self.queue.new_command_buffer();
+                    Self::encode(
+                        cb,
+                        pipeline,
+                        &[
+                            &workspace.a,
+                            &b.weights[index],
+                            output,
+                            &workspace.sa,
+                            &scales[index],
+                        ],
+                        shape,
+                        groups(n / 64, m.div_ceil(64)),
+                        128,
+                    );
+                    cb.commit();
+                    cb.wait_until_completed();
+                    ensure!(
+                        cb.status() == MTLCommandBufferStatus::Completed,
+                        "projection {name}: {}",
+                        Self::command_error(cb)
+                    );
+                    #[allow(unexpected_cfgs)]
+                    let a: f64 = unsafe { msg_send![cb, GPUStartTime] };
+                    #[allow(unexpected_cfgs)]
+                    let z: f64 = unsafe { msg_send![cb, GPUEndTime] };
+                    Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
+                })
+            };
+            run(&self.core.half_tile_gemm, &reference)?;
+            for round in 0..6 {
+                for step in 0..candidates.len() {
+                    let i = if round % 2 == 0 {
+                        step
+                    } else {
+                        candidates.len() - 1 - step
+                    };
+                    let (route, pipeline) = candidates[i];
+                    let (gpu_ms, wall_ms) = run(pipeline, &output)?;
+                    ensure!(
+                        read_words(&reference) == read_words(&output),
+                        "{name} {route} changed output"
+                    );
+                    println!(
+                        "{}",
+                        serde_json::json!({"projection":name,"route":route,"rows":m,"n":n,"k":k,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*n as usize})
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn benchmark_fused_tiled_gate(
+        &self,
+        b: &CoreBlock,
+        pipeline: &ComputePipelineState,
+        m: u32,
+    ) -> Result<()> {
+        ensure!(
+            b.ready && !b.compact && m <= b.tokens,
+            "retained real activation required"
+        );
+        let h = self.half_workspace(b)?;
+        let scales = &b
+            .weight_scales
+            .as_ref()
+            .context("packed weights required")?[2];
+        self.dispatch(
+            &self.core.half_tile_pack,
+            &[&b.h2, &h.a, &h.sa],
+            Shape { m, n: 0, k: H },
+            groups(m.div_ceil(64), 1),
+            256,
+        )?;
+        let gate = self.buffer((m * 2 * F * 2) as usize)?;
+        let reference = self.buffer((m * F * 2) as usize)?;
+        let output = self.buffer((m * F * 2) as usize)?;
+        let run = |fused: bool, out: &BufferRef| -> Result<(f64, f64)> {
+            objc::rc::autoreleasepool(|| {
+                use objc::{msg_send, sel, sel_impl};
+                let t = Instant::now();
+                let cb = self.queue.new_command_buffer();
+                if fused {
+                    Self::encode(
+                        cb,
+                        pipeline,
+                        &[&h.a, &b.weights[2], out, &self.silu_table, &h.sa, scales],
+                        Shape { m, n: F, k: H },
+                        groups(F / 32, m.div_ceil(64)),
+                        128,
+                    );
+                } else {
+                    Self::encode(
+                        cb,
+                        &self.core.half_tile_gemm,
+                        &[&h.a, &b.weights[2], &gate, &h.sa, scales],
+                        Shape { m, n: 2 * F, k: H },
+                        groups(2 * F / 64, m.div_ceil(64)),
+                        128,
+                    );
+                    Self::encode(
+                        cb,
+                        &self.swiglu,
+                        &[&gate, out, &self.silu_table],
+                        Shape { m, n: F, k: 0 },
+                        linear_groups(m * F),
+                        128,
+                    );
+                }
+                cb.commit();
+                cb.wait_until_completed();
+                ensure!(
+                    cb.status() == MTLCommandBufferStatus::Completed,
+                    "gate fusion: {}",
+                    Self::command_error(cb)
+                );
+                #[allow(unexpected_cfgs)]
+                let a: f64 = unsafe { msg_send![cb, GPUStartTime] };
+                #[allow(unexpected_cfgs)]
+                let z: f64 = unsafe { msg_send![cb, GPUEndTime] };
+                Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
+            })
+        };
+        run(false, &reference)?;
+        for fused in [false, true, true, false, false, true, true, false] {
+            let (gpu_ms, wall_ms) = run(fused, &output)?;
+            ensure!(
+                read_words(&reference) == read_words(&output),
+                "fused gate changed BF16 hidden output"
+            );
+            println!(
+                "{}",
+                serde_json::json!({"projection":"mlp.fc1+swiglu","route":if fused{"fused_tiled_gate"}else{"separate"},"rows":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*F as usize,"intermediate_bytes_avoided":if fused{m as u64*2*F as u64*2}else{0}})
+            );
+        }
+        Ok(())
+    }
     pub fn run_core_block(&self, b: &mut CoreBlock) -> Result<f64> {
         if let Some(variant) = self.half_variant.filter(|_| b.tokens >= 2048) {
             #[cfg(not(feature = "native-gemm-tuning"))]

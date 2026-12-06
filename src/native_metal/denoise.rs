@@ -986,6 +986,11 @@ mod tests {
                 "gemm_tile8_pad0",
                 "gemm_tile8_pad16",
                 "gemm_tile8_pad24",
+                "gemm_pair_a",
+                "gemm_pair_b",
+                "gemm_pair_store",
+                "gemm_pair_all",
+                "gemm_pair_all_pad0",
             ];
             let pipelines = names
                 .iter()
@@ -996,6 +1001,48 @@ mod tests {
                         .map_err(anyhow::Error::msg)
                 })
                 .collect::<Result<Vec<_>>>()?;
+            if std::env::var("P_IMAGE_TEST_PAIR_PROJECTIONS").as_deref() == Ok("1") {
+                let mods = modulation(&cp, 0, &emb[0])?;
+                let mut b = gpu.core_block(
+                    &cp,
+                    0,
+                    BlockInput {
+                        tokens,
+                        x: &x,
+                        rows: &rows,
+                        cos: &cos,
+                        sin: &sin,
+                        modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                    },
+                )?;
+                gpu.split_projections = true;
+                gpu.run_core_block(&mut b)?;
+                let focused = std::env::var("P_IMAGE_TEST_PAIR_FOCUS").as_deref() == Ok("1");
+                let indices: &[usize] = if focused {
+                    &[0, 18, 20, 22]
+                } else {
+                    &[0, 18, 19, 20, 21, 22]
+                };
+                let trials = indices
+                    .iter()
+                    .map(|&i| (names[i], &pipelines[i]))
+                    .collect::<Vec<_>>();
+                let m = std::env::var("P_IMAGE_TEST_PAIR_ROWS")
+                    .ok()
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap_or(1024);
+                if std::env::var("P_IMAGE_TEST_GATE_TILED").as_deref() == Ok("1") {
+                    let f = lib
+                        .get_function("gemm_gate_tiled_half", None)
+                        .map_err(anyhow::Error::msg)?;
+                    let pipeline = gpu
+                        .device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)?;
+                    return gpu.benchmark_fused_tiled_gate(&b, &pipeline, m);
+                }
+                return gpu.benchmark_paired_projections(&b, &trials, m);
+            }
             let mut expected = None;
             let focused = std::env::var("P_IMAGE_TEST_TILED_FOCUSED").as_deref() == Ok("1");
             let rect = std::env::var("P_IMAGE_TEST_TILED_RECT").as_deref() == Ok("1");
@@ -1043,7 +1090,10 @@ mod tests {
             let attn_focus = std::env::var("P_IMAGE_TEST_ATTENTION_FOCUS").as_deref() == Ok("1");
             let attn_tile = std::env::var("P_IMAGE_TEST_ATTENTION_TILE").as_deref() == Ok("1");
             let layers = if attn_focus { 8 } else { 2 };
-            let order: &[usize] = if attn && attn_tile {
+            let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
+            let order: &[usize] = if pair {
+                &[0, 18, 19, 20, 21, 22, 22, 21, 20, 19, 18, 0]
+            } else if attn && attn_tile {
                 &[4, 6, 7, 8, 8, 7, 6, 4]
             } else if attn && attn_focus {
                 &[0, 4, 5, 5, 4, 0]
@@ -1060,7 +1110,7 @@ mod tests {
             } else if rect {
                 &[0, 5, 6, 7, 8, 8, 7, 6, 5, 0]
             } else if focused {
-                &[18, 0, 2, 2, 0, 18]
+                &[23, 0, 2, 2, 0, 23]
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };

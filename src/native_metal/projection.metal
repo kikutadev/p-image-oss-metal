@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -108,9 +108,17 @@ inline void gemm(device const X* x,device const W* w,
                     if constexpr(Direct&2) continue;
                     uint t=p-BM*BK/8,r=t/(BK/8),c=(t%(BK/8))*8;
                     uint wr=c0+(GateFusion?r%OC:r);
-                    uint wi=Packed8?(((c0+r)/64)*(s.k/8)+(kk+c)/8)*64*8+((c0+r)%64)*8:PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
+                    uint packed_row=wr+(GateFusion && r>=OC?s.n:0);
+                    uint wi=Packed8?(((packed_row/64)*(s.k/8)+(kk+c)/8)*64*8+(packed_row%64)*8):PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
                     uint4 z=wr<s.n?*reinterpret_cast<device const uint4*>(w+wi):uint4(0);
-                    *reinterpret_cast<threadgroup uint4*>(b_tile+r*LD+c)=z;
+                    if constexpr(Pair&2){
+                        // Adjacent lanes load adjacent weight rows; form
+                        // 32-bit pairs of output columns for the MMA fragment.
+                        uint4 partner=simd_shuffle_xor(z,1);
+                        uint2 a=(r&1)?partner.zw:z.xy,b=(r&1)?z.zw:partner.xy;
+                        uint4 pair=uint4((a.x&65535u)|(b.x<<16),(a.x>>16)|(b.x&0xffff0000u),(a.y&65535u)|(b.y<<16),(a.y>>16)|(b.y&0xffff0000u));
+                        *reinterpret_cast<threadgroup uint4*>(b_tile+(r/2)*LD*2+(r&1)*8)=pair;
+                    }else *reinterpret_cast<threadgroup uint4*>(b_tile+r*LD+c)=z;
                 }
             }
         }else{
@@ -172,8 +180,12 @@ inline void gemm(device const X* x,device const W* w,
                 }else if constexpr(NativeLoad){
                     simdgroup_load(a[i],a_tile+((sg/GN)*(BM/GM)+i*8)*LD+k,LD);
                 }else{
+                if constexpr(Pair&1){
+                    half2 z=as_type<half2>(*reinterpret_cast<threadgroup uint*>(a_tile+(rm+i*stride_m)*LD+k+fn));
+                    a[i].thread_elements()[0]=z.x;a[i].thread_elements()[1]=z.y;
+                }else{
                 a[i].thread_elements()[0]=input_float(a_tile[(rm+i*stride_m)*LD+k+fn]);
-                a[i].thread_elements()[1]=input_float(a_tile[(rm+i*stride_m)*LD+k+fn+1]);
+                a[i].thread_elements()[1]=input_float(a_tile[(rm+i*stride_m)*LD+k+fn+1]);}
                 }
             }
             #pragma clang loop unroll(full)
@@ -186,8 +198,13 @@ inline void gemm(device const X* x,device const W* w,
                 }else if constexpr(NativeLoad){
                     simdgroup_load(b[j],b_tile+((sg%GN)*(BN/GN)+j*8)*LD+k,LD,ulong2(0),true);
                 }else{
+                if constexpr(Pair&2){
+                    uint col=cn+j*stride_n;
+                    half2 z=as_type<half2>(*reinterpret_cast<threadgroup uint*>(b_tile+col*LD+fm*2));
+                    b[j].thread_elements()[0]=z.x;b[j].thread_elements()[1]=z.y;
+                }else{
                 b[j].thread_elements()[0]=input_float(b_tile[(cn+j*stride_n)*LD+k+fm]);
-                b[j].thread_elements()[1]=input_float(b_tile[(cn+j*stride_n+1)*LD+k+fm]);
+                b[j].thread_elements()[1]=input_float(b_tile[(cn+j*stride_n+1)*LD+k+fm]);}
                 }
             }
             #pragma clang loop unroll(full)
@@ -228,8 +245,12 @@ inline void gemm(device const X* x,device const W* w,
         for(uint j=0;j<TN;j++) {
             uint r=r0+rm+i*stride_m,c=c0+cn+j*stride_n;
             if constexpr(Rescale) {if(r<s.m && c<s.n) correction=sa[r/64]*sb[c/64];}
+            if constexpr(Pair&4){
+                if(r<s.m && c<s.n){uint u=to_bf(acc[i][j].thread_elements()[0]*correction),v=to_bf(acc[i][j].thread_elements()[1]*correction);reinterpret_cast<device uint*>(y)[(r*s.n+c)/2]=u|(v<<16);}
+            }else{
             if(r<s.m && c<s.n) store_gemm(y,r*s.n+c,Bias?acc[i][j].thread_elements()[0]*correction+bf(bias[c]):acc[i][j].thread_elements()[0]*correction);
             if(r<s.m && c+1<s.n) store_gemm(y,r*s.n+c+1,Bias?acc[i][j].thread_elements()[1]*correction+bf(bias[c+1]):acc[i][j].thread_elements()[1]*correction);
+            }
         }
     }
     }
@@ -361,6 +382,32 @@ GEMM_TILE8_ACCESS(gemm_tile8_stripe16,0,false,false,16,8)
 GEMM_TILE8_ACCESS(gemm_tile8_pad0,0,false,false,4,0)
 GEMM_TILE8_ACCESS(gemm_tile8_pad16,0,false,false,4,16)
 GEMM_TILE8_ACCESS(gemm_tile8_pad24,0,false,false,4,24)
+
+// Retain qualified GEMM scheduling; change only fragment access.
+#define GEMM_PAIR(NAME,PAIR,PAD) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[64*(8+PAD)/8],bv[64*(8+PAD)/8]; \
+ gemm<64,64,8,half,ushort,false,4,true,false,PAD,half,half,half,1,half,true,false,false,false,true,0,true,false,false,false,2,2,true,true,PAIR>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+}
+GEMM_PAIR(gemm_pair_a,1,8)
+GEMM_PAIR(gemm_pair_b,2,8)
+GEMM_PAIR(gemm_pair_store,4,8)
+GEMM_PAIR(gemm_pair_all,7,8)
+GEMM_PAIR(gemm_pair_all_pad0,7,0)
+
+// FC1 gate and value use distinct physical weight tiles. Keep the
+// BF16 rounding before SiLU and multiplication, but emit only hidden.
+kernel void gemm_gate_tiled_half(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],
+ device ushort* y [[buffer(2)]],device const ushort* table [[buffer(3)]],
+ device const float* sa [[buffer(4)]],device const float* sb [[buffer(5)]],
+ constant Shape& s [[buffer(6)]],uint2 group [[threadgroup_position_in_grid]],
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) {
+ threadgroup uint4 av[128],bv[128];
+ gemm<64,64,8,half,ushort,false,4,true,false,8,half,half,half,1,half,true,false,false,false,true,0,true,true,false,false,2,2,true,true>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb,nullptr,table);
+}
 
 #define GEMM_Q4_IMPL(NAME,BM,BN,BK,PING,LUT) \
 kernel void NAME(device const ushort* x [[buffer(0)]],device const uint* packed [[buffer(1)]], \
