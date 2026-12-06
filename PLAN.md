@@ -160,3 +160,11 @@ without changing precision or reducing evaluated layers.
   Remaining release gates: 8MP full eight-step BF16/Q4, fresh full
   model download, final release verification. Next performance
   target: larger output-tile GPU reuse; avoid unverified presets.
+
+## Milestone 40: DiT matrix throughput
+Prioritize the dominant DiT projection work, not image postprocessing.
+Reuse the existing physical 64-row tile layout with 128×64 and 64×128
+output workgroups, varying SIMD group counts without changing the K
+accumulation sequence or per-64-row scales. Compare actual high-resolution
+Q4 layers in symmetric order with exact output checks, and retain only
+measured wins. No new user preset until full-image qualification.
