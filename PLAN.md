@@ -10,3 +10,13 @@ Completion gates:
 - Review tracked files, dependency licenses and public model terms. Reuse existing release licensing boundary; do not change visibility as part of this preparation.
 
 Native image editing and arbitrary-image encoding are not part of this candidate.
+
+## Independent performance work (milestone 34)
+This Metal-only repository is now the authoritative development target.
+Keep the old MLX working tree unchanged. Reuse installed immutable
+weights via --model-dir (do not duplicate checkpoints). Correct
+Speed/Compact semantics using measured time and physical footprint;
+test fresh 4MP eight-step generation in this release candidate.
+Investigate resident CPU-prepared weights as an exact speed candidate,
+and record output equality, memory and elapsed time. Do not promote
+unmeasured combinations. Keep the small shared CLI/UI preset catalog.
