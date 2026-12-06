@@ -121,3 +121,11 @@ generators.
   Remaining: 8MP full qualification, GUI latent refine, fresh
   model download. Next low-level focus: 8MP tile layout and
   VAE throughput; no unmeasured preset proliferation.
+
+## Milestone 38: high-resolution decoder locality
+Qualify the existing exact 8-element tile layout in the VAE's
+biased dense projections, preserving per-64-row scaling, accumulation
+and bias rounding. Compare actual 7.74MP latent decode with half8,
+including CPU packing, full PNG equality and independent process
+memory. Keep presets unchanged until demonstrated. Full 8MP generation
+remains a release gate; avoid running it during unrelated GPU pressure.
