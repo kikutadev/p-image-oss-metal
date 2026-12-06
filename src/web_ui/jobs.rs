@@ -340,10 +340,6 @@ impl Job {
         self.launch_args(request.arguments(gallery, self.1)?, "render")
     }
     pub(super) fn setup(&self, request: SetupRequest) -> Result<()> {
-        ensure!(
-            request.verify || request.model == Model::Bf16,
-            "native installation supports BF16; Q4 requires an existing checkpoint"
-        );
         let mode = if request.verify {
             "--verify-only"
         } else {

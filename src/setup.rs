@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-const COMFY: &str = "177745a635feb2f0adf3db3693297cb63fea3dda";
+pub(crate) const COMFY: &str = "177745a635feb2f0adf3db3693297cb63fea3dda";
 const DIFFUSERS: &str = "e6030847022639fea1ca0a52cf7f945ba5ae8d07";
 fn download(repo: &str, rev: &str, folder: &Path, patterns: &[&str]) -> Result<()> {
     let working = |candidate: &std::ffi::OsStr| {
@@ -106,15 +106,38 @@ pub fn command(args: &[String]) -> Result<()> {
         None => crate::model::model_dir()?,
     });
     if !verify {
-        ensure!(
-            model == Model::Bf16,
-            "native Q4 conversion is not yet available; install BF16 or use an existing G64 Q4 checkpoint"
-        );
-        download_bf16(layout.root())?;
+        if layout.installed(Model::Bf16).is_err()
+            && (model == Model::Bf16 || layout.installed(model).is_err())
+        {
+            download_bf16(layout.root())?;
+        }
+        if model == Model::Q4 && !layout.checkpoint(model).exists() {
+            layout.installed(Model::Bf16)?;
+            crate::quantize::convert(
+                &layout.checkpoint(Model::Bf16),
+                &layout.checkpoint(Model::Q4),
+            )?;
+        }
     }
     layout.installed(model)?;
     let checkpoint = Checkpoint::open(&layout.checkpoint(model))?;
     let projections = checkpoint.verify_projections()?;
+    ensure!(
+        projections == 200 && checkpoint.block_count() == 50,
+        "unexpected DiT architecture"
+    );
+    ensure!(
+        checkpoint.keys().count() == if model == Model::Bf16 { 531 } else { 947 },
+        "unexpected tensor count"
+    );
+    for i in 0..2 {
+        for name in ["attn.qkv_proj", "attn.out_proj", "mlp.fc1", "mlp.fc2"] {
+            checkpoint.verify_linear(&format!("token_refiner.blocks.{i}.{name}"))?;
+        }
+    }
+    if model == Model::Q4 && layout.checkpoint(Model::Bf16).is_file() {
+        checkpoint.verify_against(&Checkpoint::open(&layout.checkpoint(Model::Bf16))?)?;
+    }
     println!(
         "Ready: {} ({} core projections verified)",
         layout.checkpoint(model).display(),
@@ -126,9 +149,16 @@ pub fn command(args: &[String]) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
-    fn rejects_unaccepted_download_and_unsupported_q4_install() {
+    fn rejects_unaccepted_download_and_unsupported_model() {
         assert!(command(&[]).is_err());
-        assert!(command(&["--model".into(), "q4".into(), "--accept-license".into()]).is_err());
+        assert!(
+            command(&[
+                "--model".into(),
+                "q4-g128".into(),
+                "--accept-license".into()
+            ])
+            .is_err()
+        );
         assert!(command(&["--verify-only".into(), "--accept-license".into()]).is_err());
     }
 }

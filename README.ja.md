@@ -4,7 +4,7 @@ Apple Silicon向けの独立Rust / Metal画像生成エンジン。
 
 [English](README.md)
 
-**公開候補：** 配布条件の確認中です。モデルライセンスに生成物の表示・配布地域の制限があるため、生成作品は同梱していません。
+独立したソース公開候補です。モデル重み・生成サンプル画像は同梱していません。
 
 ## 特徴
 
@@ -43,7 +43,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --
 
 モデルライセンスを読んでから同意してください。固定リビジョンのBF16を取得します。必要に応じて`P_IMAGE_HF_CLI`で実行ファイルを指定できます。モデルの既定保存先はMetal専用のApplication Support内です。既存の互換モデルは`P_IMAGE_MODEL_DIR`または`--model-dir DIR`で利用できます。`setup --verify-only`はファイルと主要な投影層を検査します。
 
-**Q4について：** 既存のG64 affine Q4チェックポイントは利用できますが、独立したQ4変換器は未実装です。現状、単体で導入できるのはBF16です。モデル重みは同梱しません。
+**Q4について：** `p-image-oss-metal setup --model q4 --accept-license` でBF16からG64 Q4へローカル変換します。元のBF16は保持します。既存の互換G64チェックポイントも利用できます。
 
 ## GUI・CLI
 
@@ -67,4 +67,4 @@ QualityとCompactは4MP完走済み。Speed（GPU Q4プリフェッチ）は最�
 
 コードは[MIT](LICENSE)。参照したコードの表記は[third-party notices](third-party/NOTICE.md)を参照してください。
 
-モデル・変換・生成物は[P-Image-OSSのライセンス](https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/LICENSE)と[Comfyチェックポイントのライセンス](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy/blob/177745a635feb2f0adf3db3693297cb63fea3dda/LICENSE)に従います。米国・EU・英国・韓国は許諾対象外で、第V条4項は生成物の表示・配布も対象地域内に制限しています。このモデル専用エンジン自体がMiniMax H3 Worksに該当するかは公開前に別途確認が必要です。モデルの権利を本リポジトリから許諾することはありません。
+モデル・変換・生成物は[P-Image-OSSのライセンス](https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/LICENSE)と[Comfyチェックポイントのライセンス](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy/blob/177745a635feb2f0adf3db3693297cb63fea3dda/LICENSE)に従います。地域・用途の制限を含みます。

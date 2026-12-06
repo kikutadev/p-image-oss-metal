@@ -362,7 +362,7 @@ async function initCapabilities(){
   $("#edit").hidden=$("#refine").hidden=!caps.image_edit;
   if(state.engine==="metal"){
     $("#model option[value='q4-g128']").remove();
-    $("#model-setup-note").textContent="Install BF16 after accepting the model license. Q4 G64 requires an existing converted checkpoint.";
+    $("#model-setup-note").textContent="Install BF16 or convert G64 Q4 locally after accepting the model license. Q4 setup retains the original BF16 checkpoint.";
 
   }
   syncMetal();
@@ -663,7 +663,7 @@ function renderModels() {
       row.append(info);
       const b = document.createElement("button");
       b.textContent = model.installed ? "Verify" : "Install";
-      b.hidden=!state.modelSetup || (!model.installed && model.model!=="bf16");
+      b.hidden=!state.modelSetup;
       b.disabled =
         state.modelBusy ||
         state.job.state === "running" ||

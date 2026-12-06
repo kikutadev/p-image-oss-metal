@@ -4,7 +4,7 @@ Independent Rust / Metal text-to-image inference on Apple silicon.
 
 [日本語](README.ja.md)
 
-**Release candidate:** public distribution review pending. Generated samples are intentionally not bundled: the model license restricts display and distribution of outputs outside the applicable territory.
+Independent source release candidate. Model weights and generated sample images are not distributed.
 
 ## Why Metal?
 
@@ -43,7 +43,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --
 
 Read both model licenses before passing `--accept-license`. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
 
-**Q4:** existing compatible G64 affine checkpoints can be reused via the same model directory. A standalone Q4 converter is not yet included; BF16 is the self-contained installation route. No weights are bundled or redistributed.
+**Q4:** convert the publisher BF16 weights locally with `p-image-oss-metal setup --model q4 --accept-license`. The original checkpoint is retained. Compatible existing G64 checkpoints can also be reused. No weights are bundled.
 
 ## Local UI and CLI
 
@@ -67,4 +67,4 @@ Quality and Compact have completed 4 MP runs. Speed (GPU Q4 prefetch) and Draft 
 
 Code: [MIT](LICENSE). See [third-party notices](third-party/NOTICE.md) for retained source attribution.
 
-Model use, conversions and outputs are subject to the publisher's separate [P-Image-OSS license](https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/LICENSE) and [Comfy checkpoint license](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy/blob/177745a635feb2f0adf3db3693297cb63fea3dda/LICENSE), including territorial and use restrictions. The pinned license excludes the US, EU, UK and Republic of Korea, and Section V.4 also restricts output display and distribution outside the applicable territory. Public distribution of this model-specific engine requires a separate assessment of whether it constitutes MiniMax H3 Works. This repository does not grant model rights. No claim is made that the MIT code license applies to weights.
+Model use, conversions and outputs are subject to the publisher's separate [P-Image-OSS license](https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/LICENSE) and [Comfy checkpoint license](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy/blob/177745a635feb2f0adf3db3693297cb63fea3dda/LICENSE), including territorial and use restrictions.

@@ -1125,14 +1125,29 @@ impl Runtime {
             .collect::<Result<Vec<_>>>()?
             .try_into()
             .map_err(|_| anyhow::anyhow!("norm count"))?;
+        // Serial refill and next-layer prefetch never use staging concurrently:
+        // refill finishes before the loader starts, and the loader is joined
+        // before expansion. FC1 is exactly the size of the existing staging.
+        let staging = b
+            .packed_staging
+            .as_ref()
+            .context("GPU Q4 staging required")?;
         let projections = PROJECTIONS
             .iter()
             .map(|&(_, n, k)| {
                 let count = n as usize * k as usize;
+                let sizes = [count / 2, count / 32, count / 32];
+                if staging
+                    .iter()
+                    .zip(sizes)
+                    .all(|(buf, len)| buf.length() == len as u64)
+                {
+                    return Ok(staging.clone());
+                }
                 Ok([
-                    self.buffer(count / 2)?,
-                    self.buffer(count / 32)?,
-                    self.buffer(count / 32)?,
+                    self.buffer(sizes[0])?,
+                    self.buffer(sizes[1])?,
+                    self.buffer(sizes[2])?,
                 ])
             })
             .collect::<Result<Vec<_>>>()?
@@ -1178,7 +1193,8 @@ impl Runtime {
                         "unexpected projection {key}"
                     );
                     for (buf, suffix) in buffers.iter().zip(["weight", "scales", "biases"]) {
-                        // Only the loader accesses packed staging; no GPU command has bound it.
+                        // Current compute binds only dense weights. Shared FC1 staging
+                        // is exclusively writable until this loader joins.
                         let dest = unsafe {
                             std::slice::from_raw_parts_mut(
                                 buf.contents().cast::<u8>(),

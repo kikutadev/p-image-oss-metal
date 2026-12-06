@@ -17,7 +17,7 @@ pub const HELP: &str = r#"Usage:
   p-image-oss-metal gallery list | add FILE ...
   p-image-oss-metal presets [--json]
   p-image-oss-metal benchmarks [--json]
-  p-image-oss-metal setup --accept-license [--model bf16] [--model-dir DIR]
+  p-image-oss-metal setup --accept-license [--model bf16|q4] [--model-dir DIR]
   p-image-oss-metal setup --verify-only [--model bf16|q4]
   p-image-oss-metal status
   Low-level render, refine-latent, upscale-latent, decode and diagnostics remain available.

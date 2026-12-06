@@ -862,6 +862,98 @@ mod tests {
             Ok(())
         })
     }
+    #[cfg(feature = "native-gemm-tuning")]
+    #[test]
+    #[ignore = "requires actual Q4 checkpoint; real projection expansion benchmark"]
+    fn q4_vector_expand_real_weights() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+                "P_IMAGE_TEST_CHECKPOINT",
+            )?))?;
+            ensure!(cp.format == (Format::AffineQ4 { group: 64 }), "Q4 required");
+            let opts = CompileOptions::new();
+            opts.set_language_version(MTLLanguageVersion::V3_1);
+            opts.set_fast_math_enabled(false);
+            let lib = gpu
+                .device
+                .new_library_with_source(
+                    concat!(
+                        "#define NATIVE_GEMM_TUNING 1\n",
+                        include_str!("projection.metal")
+                    ),
+                    &opts,
+                )
+                .map_err(anyhow::Error::msg)?;
+            let function = lib
+                .get_function("expand_g64_vector", None)
+                .map_err(anyhow::Error::msg)?;
+            let vector = gpu
+                .device
+                .new_compute_pipeline_state_with_function(&function)
+                .map_err(anyhow::Error::msg)?;
+            for key in [
+                "blocks.0.attn.qkv_proj",
+                "blocks.0.attn.out_proj",
+                "blocks.0.mlp.fc1",
+                "blocks.0.mlp.fc2",
+            ] {
+                objc::rc::autoreleasepool(|| -> Result<()> {
+                    cp.verify_linear(key)?;
+                    let w = cp.view(&format!("{key}.weight"))?;
+                    let (n, k) = (w.shape()[0] as u32, w.shape()[1] as u32 * 8);
+                    let shape = Shape { m: 4039, n, k };
+                    let read = |suffix: &str| -> Result<Buffer> {
+                        let key = format!("{key}.{suffix}");
+                        let len = cp.view(&key)?.data().len();
+                        let dest = gpu.buffer(len)?;
+                        cp.read_into(&key, unsafe {
+                            std::slice::from_raw_parts_mut(dest.contents().cast::<u8>(), len)
+                        })?;
+                        Ok(dest)
+                    };
+                    let packed = read("weight")?;
+                    let scale = read("scales")?;
+                    let bias = read("biases")?;
+                    let a = gpu.buffer((n * k * 2) as usize)?;
+                    let b = gpu.buffer((n * k * 2) as usize)?;
+                    let run = |p: &ComputePipelineState, out: &Buffer| {
+                        gpu.dispatch(
+                            p,
+                            &[&packed, &scale, &bias, out],
+                            shape,
+                            MTLSize {
+                                width: u64::from((n * (k / 8)).div_ceil(128)),
+                                height: 1,
+                                depth: 1,
+                            },
+                            128,
+                        )
+                    };
+                    run(&gpu.expand, &a)?;
+                    run(&vector, &b)?;
+                    assert_eq!(read_words(&a), read_words(&b), "{key}");
+                    let mut old = Vec::new();
+                    let mut new = Vec::new();
+                    for i in 0..5 {
+                        if i % 2 == 0 {
+                            old.push(run(&gpu.expand, &a)?);
+                            new.push(run(&vector, &b)?);
+                        } else {
+                            new.push(run(&vector, &b)?);
+                            old.push(run(&gpu.expand, &a)?);
+                        }
+                    }
+                    println!(
+                        "{}",
+                        serde_json::json!({"key":key,"weights":n as u64*k as u64,"scalar_ms":old,"vector_ms":new,"exact":true})
+                    );
+                    Ok(())
+                })?;
+            }
+            Ok(())
+        })
+    }
     // Small integer-valued regression only; practical speed is measured
     // separately using the actual 4039-token projection shapes.
     #[test]
