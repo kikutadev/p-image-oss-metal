@@ -411,10 +411,8 @@ pub(super) fn pack_half_cpu_group_tiled(
     pack_half_cpu_group_impl(words, Some((scratch, columns)))
 }
 #[cfg(target_arch = "aarch64")]
-fn pack_half_cpu_group_impl(
-    words: &mut [u16],
-    mut tile: Option<(&mut [u16], usize)>,
-) -> Result<f32> {
+#[inline]
+fn pack_half_cpu_group_impl(words: &mut [u16], tile: Option<(&mut [u16], usize)>) -> Result<f32> {
     use std::arch::aarch64::*;
     ensure!(
         !words.is_empty() && words.len().is_multiple_of(8),
@@ -436,8 +434,8 @@ fn pack_half_cpu_group_impl(
         };
         ensure!(exponent + shift <= 14, "half packing range overflow");
         let factor = f32::from_bits(((shift + 127) as u32) << 23);
-        for (i, v) in words.as_chunks_mut::<8>().0.iter_mut().enumerate() {
-            let x = vld1q_u16(v.as_ptr());
+        let convert = |ptr: *const u16| {
+            let x = vld1q_u16(ptr);
             let lo = vmulq_n_f32(
                 vreinterpretq_f32_u32(vshll_n_u16::<16>(vget_low_u16(x))),
                 factor,
@@ -453,16 +451,26 @@ fn pack_half_cpu_group_impl(
                 out=out(vreg) packed, lo=in(vreg)lo, hi=in(vreg)hi,
                 options(nomem,nostack,preserves_flags)
             );
-            if let Some((scratch, k)) = tile.as_mut() {
-                let row = i / (*k / 8);
-                let col = i % (*k / 8);
-                vst1q_u16(scratch.as_mut_ptr().add(col * 512 + row * 8), packed);
-            } else {
+            packed
+        };
+        if let Some((scratch, k)) = tile {
+            // Eight rows fill a 128-byte cache line in the destination.
+            // Limit the source working set to eight rows and avoid a
+            // division/modulo for every vector.
+            for row_base in (0..64).step_by(8) {
+                for c in (0..k).step_by(8) {
+                    for r in row_base..row_base + 8 {
+                        let v = convert(words.as_ptr().add(r * k + c));
+                        vst1q_u16(scratch.as_mut_ptr().add(c * 64 + r * 8), v);
+                    }
+                }
+            }
+            words.copy_from_slice(&scratch[..words.len()]);
+        } else {
+            for v in words.as_chunks_mut::<8>().0 {
+                let packed = convert(v.as_ptr());
                 vst1q_u16(v.as_mut_ptr(), packed);
             }
-        }
-        if let Some((scratch, _)) = tile {
-            words.copy_from_slice(&scratch[..words.len()]);
         }
         Ok(f32::from_bits(((127 - shift) as u32) << 23))
     }

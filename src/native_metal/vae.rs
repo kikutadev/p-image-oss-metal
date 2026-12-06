@@ -818,6 +818,70 @@ mod tests {
     }
     #[cfg(target_arch = "aarch64")]
     #[test]
+    #[ignore = "requires actual VAE checkpoint"]
+    fn tiled_half_prepare_real() -> Result<()> {
+        let cp = Checkpoint::open(Path::new(&std::env::var("P_IMAGE_TEST_VAE")?))?;
+        let mut scratch = vec![0u16; 64 * INNER];
+        for (key, n, k) in [
+            ("attn.to_q.weight", DIM, DIM),
+            ("attn.to_out.0.weight", DIM, DIM),
+            ("ff.net.0.proj.weight", 2 * INNER, DIM),
+            ("ff.net.2.weight", DIM, INNER),
+        ] {
+            let raw = tensor(&cp, &format!("decoder.transformer_blocks.0.{key}"), &[n, k])?;
+            let orig = raw
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|v| u16::from_le_bytes(*v))
+                .collect::<Vec<_>>();
+            let mut work = orig.clone();
+            let mut times = [Vec::new(), Vec::new()];
+            let mut expected = None;
+            for mode in [0usize, 1, 1, 0, 0, 1] {
+                work.copy_from_slice(&orig);
+                let mut factors = Vec::with_capacity(n / 64);
+                let start = Instant::now();
+                for stripe in work.chunks_mut(64 * k) {
+                    factors.push(if mode == 0 {
+                        super::super::block::pack_half_cpu_group(stripe)?
+                    } else {
+                        super::super::block::pack_half_cpu_group_tiled(stripe, &mut scratch, k)?
+                    });
+                }
+                times[mode].push(start.elapsed().as_secs_f64() * 1000.);
+                let mut hash = 0xcbf29ce484222325u64;
+                for stripe in work.chunks(64 * k) {
+                    for r in 0..64 {
+                        for c in 0..k {
+                            let v = if mode == 0 {
+                                stripe[r * k + c]
+                            } else {
+                                stripe[(c / 8) * 512 + r * 8 + c % 8]
+                            };
+                            hash = (hash ^ u64::from(v)).wrapping_mul(0x100000001b3);
+                        }
+                    }
+                }
+                for f in factors {
+                    hash = (hash ^ u64::from(f.to_bits())).wrapping_mul(0x100000001b3);
+                }
+                if let Some(e) = expected {
+                    assert_eq!(e, hash, "{key}");
+                } else {
+                    expected = Some(hash);
+                }
+            }
+            println!(
+                "{}",
+                serde_json::json!({"key":key,"words":n*k,"row_ms":times[0],"tile_ms":times[1],"hash":format!("{:016x}",expected.unwrap())})
+            );
+        }
+        Ok(())
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[test]
     fn tiled_biased_half_projection_exact() -> Result<()> {
         objc::rc::autoreleasepool(|| {
             let gpu = Runtime::new()?;
