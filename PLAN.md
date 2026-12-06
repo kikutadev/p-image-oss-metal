@@ -31,3 +31,10 @@ unmeasured combinations. Keep the small shared CLI/UI preset catalog.
   GiB; not promoted. Next: qualify full fused run and quiet
   matched comparison; consider higher-memory speed only if
   sustained throughput improves. No runtime MLX dependency.
+
+## Milestone 35
+Qualify the fused CPU preparation in a production-equivalent full
+4MP render. Measure actual 50-layer passes and bounded residency
+before choosing a preset. Use exact Q4 parity, elapsed time and
+physical footprint; label routes descriptively if fastest is not
+established. Clean own jobs and duplicate outputs.
