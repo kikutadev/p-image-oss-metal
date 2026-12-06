@@ -45,7 +45,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --
 
 モデルライセンスを読んでから同意してください。固定リビジョンのBF16を取得します。必要に応じて`P_IMAGE_HF_CLI`で実行ファイルを指定できます。モデルの既定保存先はMetal専用のApplication Support内です。既存の互換モデルは`P_IMAGE_MODEL_DIR`または`--model-dir DIR`で利用できます。`setup --verify-only`はファイルと主要な投影層を検査します。
 
-**Q4について：** `p-image-oss-metal setup --model q4 --accept-license` でBF16からG64 Q4へローカル変換します。元のBF16は保持します。既存の互換G64チェックポイントも利用できます。
+**Q4について：** `p-image-oss-metal setup --model q4 --accept-license` でBF16からG64 Q4へローカル変換します。元のBF16は保持します。既存の互換G64チェックポイントも利用できます。ローカルの公式BF16からの全量変換は167.98秒、既存Q4の947テンソルすべてと型・形状・データが完全一致しました。ピーク物理メモリ0.82GiB、RSS 10.38GiB（ファイルマッピングを含む）。[測定根拠](assets/independent-metal-q4-conversion.json)。
 
 ## GUI・CLI
 

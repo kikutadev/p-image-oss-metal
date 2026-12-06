@@ -45,7 +45,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --
 
 Read both model licenses before passing `--accept-license`. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
 
-**Q4:** convert the publisher BF16 weights locally with `p-image-oss-metal setup --model q4 --accept-license`. The original checkpoint is retained. Compatible existing G64 checkpoints can also be reused. No weights are bundled.
+**Q4:** convert the publisher BF16 weights locally with `p-image-oss-metal setup --model q4 --accept-license`. The original checkpoint is retained. Compatible existing G64 checkpoints can also be reused. No weights are bundled. A full native conversion from the local publisher BF16 took 167.98 s and reproduced all 947 reference tensors byte-for-byte (dtype, shape and payload). Peak physical footprint 0.82 GiB, RSS 10.38 GiB; file-backed pages account for much of RSS. [Evidence](assets/independent-metal-q4-conversion.json).
 
 ## Local UI and CLI
 

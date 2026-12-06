@@ -1,0 +1,21 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "converter_revision": "7dffe98",
+  "source_revision": "177745a635feb2f0adf3db3693297cb63fea3dda",
+  "scope": "Existing local publisher BF16 and components; fresh native G64 output, no MLX or network download. Host load not controlled.",
+  "conversion": {
+    "wall_seconds": 167.98,
+    "max_rss_bytes": 11148853248,
+    "peak_footprint_bytes": 883291896,
+    "shards": 15,
+    "tensors": 947,
+    "core_projections": 200
+  },
+  "comparison": {
+    "tensors_exact": 947,
+    "dtype_shape_payload_exact": true,
+    "wall_seconds": 42.24
+  },
+  "sampled_groups": 37440,
+  "sampled_packed_scale_bias_mismatches": 0
+}
