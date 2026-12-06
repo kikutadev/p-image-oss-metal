@@ -542,6 +542,17 @@ fn expand_q4_half_cpu<const TILED: bool>(
     out: &mut [u16],
     columns: usize,
 ) -> Result<f32> {
+    expand_q4_half_cpu_order::<TILED, false>(packed, scales, biases, out, columns)
+}
+
+#[cfg(target_arch = "aarch64")]
+fn expand_q4_half_cpu_order<const TILED: bool, const BLOCKED: bool>(
+    packed: &[u8],
+    scales: &[u8],
+    biases: &[u8],
+    out: &mut [u16],
+    columns: usize,
+) -> Result<f32> {
     use std::arch::aarch64::*;
     ensure!(
         !out.is_empty()
@@ -594,7 +605,7 @@ fn expand_q4_half_cpu<const TILED: bool>(
         let base = vld1q_f32([0f32, 1., 2., 3.].as_ptr());
         let round_mask = vdupq_n_u32(0x7fff);
         let one = vdupq_n_u32(1);
-        for g in 0..out.len() / 64 {
+        let emit = |g: usize, row: usize, col_base: usize| {
             let a = from_bf16(u16::from_le_bytes([scales[g * 2], scales[g * 2 + 1]]));
             let b = from_bf16(u16::from_le_bytes([biases[g * 2], biases[g * 2 + 1]]));
             let mut table = [0u16; 16];
@@ -621,8 +632,7 @@ fn expand_q4_half_cpu<const TILED: bool>(
                     let lo = vqtbl1q_u8(low, idx);
                     let hi = vqtbl1q_u8(high, idx);
                     if TILED {
-                        let row = g / (columns / 64);
-                        let col = (g % (columns / 64)) * 64 + j * 32 + k * 16;
+                        let col = col_base + j * 32 + k * 16;
                         let ptr = base_ptr.add((col / 8) * 512 + row * 8).cast::<u8>();
                         vst1q_u8(ptr, vzip1q_u8(lo, hi));
                         vst1q_u8(ptr.add(1024), vzip2q_u8(lo, hi));
@@ -632,6 +642,29 @@ fn expand_q4_half_cpu<const TILED: bool>(
                         vst1q_u8(ptr.add(16), vzip2q_u8(lo, hi));
                     }
                 }
+            }
+        };
+        if TILED {
+            let groups_per_row = columns / 64;
+            if BLOCKED {
+                // Eight rows fill each 128-byte cache line of an 8-value tile.
+                for first in (0..64).step_by(8) {
+                    for c in 0..groups_per_row {
+                        for r in first..first + 8 {
+                            emit(r * groups_per_row + c, r, c * 64);
+                        }
+                    }
+                }
+            } else {
+                for r in 0..64 {
+                    for c in 0..groups_per_row {
+                        emit(r * groups_per_row + c, r, c * 64);
+                    }
+                }
+            }
+        } else {
+            for g in 0..out.len() / 64 {
+                emit(g, 0, 0);
             }
         }
         Ok(f32::from_bits(((127 - shift) as u32) << 23))
@@ -3388,6 +3421,66 @@ mod tests {
         }
         Ok(())
     }
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    #[ignore = "requires actual Q4 checkpoint"]
+    fn tiled_q4_write_order_real() -> Result<()> {
+        let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+            "P_IMAGE_TEST_CHECKPOINT",
+        )?))?;
+        ensure!(cp.format == (Format::AffineQ4 { group: 64 }), "Q4 required");
+        for (name, n, k) in PROJECTIONS {
+            let key = format!("blocks.0.{name}");
+            let n = n as usize;
+            let k = k as usize;
+            let packed = cp.view(&format!("{key}.weight"))?;
+            let scales = cp.view(&format!("{key}.scales"))?;
+            let biases = cp.view(&format!("{key}.biases"))?;
+            let p = packed.data();
+            let a = scales.data();
+            let b = biases.data();
+            let mut out = vec![0u16; n * k];
+            let mut expected = None;
+            let mut times = [Vec::new(), Vec::new()];
+            for blocked in [false, true, true, false, false, true] {
+                let mut factors = Vec::with_capacity(n / 64);
+                let start = Instant::now();
+                for (i, stripe) in out.chunks_mut(64 * k).enumerate() {
+                    let off = i * 64 * k;
+                    let end = off + stripe.len();
+                    let (p, a, b) = (
+                        &p[off / 2..end / 2],
+                        &a[off / 32..end / 32],
+                        &b[off / 32..end / 32],
+                    );
+                    factors.push(if blocked {
+                        expand_q4_half_cpu_order::<true, true>(p, a, b, stripe, k)?
+                    } else {
+                        expand_q4_half_cpu_order::<true, false>(p, a, b, stripe, k)?
+                    });
+                }
+                times[usize::from(blocked)].push(start.elapsed().as_secs_f64() * 1000.);
+                use std::hash::{Hash, Hasher};
+                let mut hash = std::collections::hash_map::DefaultHasher::new();
+                out.hash(&mut hash);
+                for f in factors {
+                    f.to_bits().hash(&mut hash);
+                }
+                let h = hash.finish();
+                if let Some(e) = expected {
+                    assert_eq!(e, h, "{name}");
+                } else {
+                    expected = Some(h);
+                }
+            }
+            println!(
+                "{}",
+                serde_json::json!({"projection":name,"words":n*k,"row_order_ms":times[0],"blocked_order_ms":times[1],"hash":format!("{:016x}",expected.unwrap())})
+            );
+        }
+        Ok(())
+    }
+
     #[cfg(all(feature = "native-gemm-tuning", target_arch = "aarch64"))]
     #[test]
     #[ignore = "requires actual Q4 checkpoint; CPU-only weight preparation comparison"]
