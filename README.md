@@ -30,6 +30,8 @@ Speed and Compact were measured sequentially with the same standalone renderer, 
 
 [Detailed evidence and limitations](docs/benchmarks.md)
 
+The standalone GUI also completed Quality at 4 MP / 8 steps, matching the previous BF16 PNG and latent exactly: 655.37 s, 2.34 GiB footprint, 4.78 GiB RSS under concurrent H3/Anima work. The 351.04 s row remains a historical reference. The 8 MP Speed attempt was cancelled due to memory contention; no completed timing is claimed.
+
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)

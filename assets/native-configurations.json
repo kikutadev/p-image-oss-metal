@@ -29,7 +29,7 @@
           "rss_bytes": 5131780096,
           "ssim": 1.0,
           "source": "independent-metal-presets-benchmark.json",
-          "note": "Historical pre-extraction BF16 run, exact reference PNG/latent. Not rerun in this snapshot.",
+          "note": "Historical 351.04 s reference; standalone GUI also completed with exact PNG/latent (655.37 s under H3/Anima, see release acceptance workload).",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -117,6 +117,44 @@
       ],
       "operation": "generate",
       "steps": 8
+    },
+    {
+      "id": "release-acceptance",
+      "title": "4MP · standalone GUI validation",
+      "width": 1664,
+      "height": 2432,
+      "operation": "generate",
+      "steps": 8,
+      "scope": "Full actual GUI Quality run with concurrent H3/Anima. Not a matched speed comparison; previous Q4 measurements remain in Curated presets.",
+      "reference": "BF16 reference PNG and latent byte-identical.",
+      "rows": [
+        {
+          "id": "quality-release",
+          "label": "Quality · GUI release validation",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 655.365673583,
+          "footprint_bytes": 2509162488,
+          "rss_bytes": 5128372224,
+          "ssim": 1.0,
+          "source": "independent-metal-release-acceptance.json",
+          "note": "Actual named preset through browser, same BF16 reference PNG and latent. Concurrent H3/Anima; not representative of isolated speed.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 37.68914487212896
+        }
+      ]
     },
     {
       "id": "cpu-direct-history",

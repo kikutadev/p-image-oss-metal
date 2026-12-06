@@ -1,0 +1,109 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "renderer_revision": "e607bc0 (source build identical to 1b9a438)",
+  "scope": "Actual browser submission with named Quality, full 1664x2432, seed42, reference prompt. H3/Anima overlap; not a controlled speed ranking. PNG and latent byte-identical to previous BF16 reference. Final code adds bounded half-projection recovery; that change was not in this render binary.",
+  "quality_4mp": {
+    "condition_seconds": 3.058918959,
+    "decode_seconds": 30.514030667,
+    "denoise_seconds": 621.469061625,
+    "evaluated_layers": 400,
+    "height": 2432,
+    "max_rss_bytes": 5128372224,
+    "peak_footprint_bytes": 2509162488,
+    "prepare_seconds": 0.30815575,
+    "q4_cpu_mode": null,
+    "q4_prefetch": false,
+    "request_seconds": 655.365673583,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      79.257870125,
+      82.409088958,
+      68.138667542,
+      83.589210958,
+      86.126496166,
+      102.224766625,
+      64.364532958,
+      55.039364042
+    ],
+    "tokens": 83,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 117,
+    "width": 1664,
+    "png_exact": true,
+    "latent_exact": true,
+    "png_sha256": "7d08704f945f07388bc4f338f44cec18cbca9a04a82c22d40034859a18c5a2e9",
+    "latent_sha256": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49",
+    "latent_nonfinite": 0,
+    "settings": {
+      "model": "bf16",
+      "profile": "fast",
+      "attention_staging": "auto",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": null,
+      "reuse_max_rel_l2": null
+    }
+  },
+  "visual_review": {
+    "whole": "Same coherent portrait composition as reference; face, hair, dress and bouquet intact.",
+    "original_pixels": "Face and hand crops inspected at original resolution; fine facial/ornament details and coherent bouquet grasp, no major new artifacts. No aesthetic improvement claim."
+  },
+  "gui": {
+    "actual_browser": [
+      "Speed 8MP generate and cancel",
+      "Q4 and BF16 installed model Verify",
+      "Quality 4MP generate and saved gallery",
+      "4MP measured comparison and screenshot"
+    ],
+    "cancelled_8mp": {
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "preset": "speed",
+      "completed_step_seconds": [
+        118.389
+      ],
+      "state": "cancelled",
+      "reason": "Concurrent H3 and Anima, memory-pressure free indicator fell to 27%, swap 1418.75 to 2073.81 MiB; own job cancelled through GUI. No completed image or peak memory result.",
+      "cleanup": "Render child exited; no gallery image or partial file remained."
+    },
+    "download": "Not tested; existing local models only."
+  },
+  "half_recovery": {
+    "tokens": 7995,
+    "n": 128,
+    "k": 128,
+    "chunk_rows": [
+      512,
+      64
+    ],
+    "exact": true,
+    "scope": "Narrow synthetic arithmetic regression at real high-res token count, not performance; no end-to-end recovery render."
+  },
+  "research": {
+    "url": "https://github.com/philipturner/metal-flash-attention",
+    "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+    "reviewed": "Existing local clone, AttentionKernel+Caching.swift, operand staging and register caching. No new runtime dependency."
+  }
+}
