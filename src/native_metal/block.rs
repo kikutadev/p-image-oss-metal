@@ -111,6 +111,8 @@ pub(super) struct Pipelines {
     #[cfg(feature = "native-gemm-tuning")]
     q4_lut: ComputePipelineState,
     cpu_half_gemm: ComputePipelineState,
+    half_tile_pack: ComputePipelineState,
+    half_tile_gemm: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
     pack_weight: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
@@ -184,6 +186,8 @@ impl Pipelines {
                 .map(|&(_, _, n)| p(n))
                 .collect::<Result<Vec<_>>>()?,
             cpu_half_gemm: p("gemm_prepared_half8")?,
+            half_tile_pack: p("half_pack64_tiled8")?,
+            half_tile_gemm: p("gemm_half_tile_both8")?,
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,
             #[cfg(feature = "native-gemm-tuning")]
@@ -492,7 +496,13 @@ fn expand_q4_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u16]) -
 // and BF16 rounding), then convert only its 16 possible values to half.
 // No expanded BF16 stripe is written or scanned by this path.
 #[cfg(target_arch = "aarch64")]
-fn expand_q4_half_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u16]) -> Result<f32> {
+fn expand_q4_half_cpu<const TILED: bool>(
+    packed: &[u8],
+    scales: &[u8],
+    biases: &[u8],
+    out: &mut [u16],
+    columns: usize,
+) -> Result<f32> {
     use std::arch::aarch64::*;
     ensure!(
         !out.is_empty()
@@ -502,6 +512,11 @@ fn expand_q4_half_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u1
             && biases.len() == scales.len(),
         "invalid fused Q4 shape"
     );
+    ensure!(
+        !TILED || (columns.is_multiple_of(64) && out.len() == 64 * columns),
+        "invalid tiled stripe"
+    );
+    let base_ptr = out.as_mut_ptr();
     unsafe {
         let mask = vdupq_n_u8(15);
         let mut max = 0u16;
@@ -540,7 +555,7 @@ fn expand_q4_half_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u1
         let base = vld1q_f32([0f32, 1., 2., 3.].as_ptr());
         let round_mask = vdupq_n_u32(0x7fff);
         let one = vdupq_n_u32(1);
-        for (g, dst) in out.as_chunks_mut::<64>().0.iter_mut().enumerate() {
+        for g in 0..out.len() / 64 {
             let a = from_bf16(u16::from_le_bytes([scales[g * 2], scales[g * 2 + 1]]));
             let b = from_bf16(u16::from_le_bytes([biases[g * 2], biases[g * 2 + 1]]));
             let mut table = [0u16; 16];
@@ -566,9 +581,17 @@ fn expand_q4_half_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u1
                 for (k, idx) in [vzip1q_u8(a, b), vzip2q_u8(a, b)].into_iter().enumerate() {
                     let lo = vqtbl1q_u8(low, idx);
                     let hi = vqtbl1q_u8(high, idx);
-                    let ptr = dst.as_mut_ptr().add(j * 32 + k * 16).cast::<u8>();
-                    vst1q_u8(ptr, vzip1q_u8(lo, hi));
-                    vst1q_u8(ptr.add(16), vzip2q_u8(lo, hi));
+                    if TILED {
+                        let row = g / (columns / 64);
+                        let col = (g % (columns / 64)) * 64 + j * 32 + k * 16;
+                        let ptr = base_ptr.add((col / 8) * 512 + row * 8).cast::<u8>();
+                        vst1q_u8(ptr, vzip1q_u8(lo, hi));
+                        vst1q_u8(ptr.add(1024), vzip2q_u8(lo, hi));
+                    } else {
+                        let ptr = base_ptr.add(g * 64 + j * 32 + k * 16).cast::<u8>();
+                        vst1q_u8(ptr, vzip1q_u8(lo, hi));
+                        vst1q_u8(ptr.add(16), vzip2q_u8(lo, hi));
+                    }
                 }
             }
         }
@@ -952,7 +975,13 @@ impl Runtime {
                                     if self.q4_direct == 3
                                         && let Some(factors) = factors.as_deref_mut()
                                     {
-                                        factors[i * 8 + j] = expand_q4_half_cpu(p, a, b, stripe)?;
+                                        factors[i * 8 + j] = if self.half_tile_layout {
+                                            expand_q4_half_cpu::<true>(p, a, b, stripe, k as usize)?
+                                        } else {
+                                            expand_q4_half_cpu::<false>(
+                                                p, a, b, stripe, k as usize,
+                                            )?
+                                        };
                                     } else {
                                         expand_q4_cpu(p, a, b, stripe)?;
                                         if let Some(factors) = factors.as_deref_mut() {
@@ -2397,7 +2426,14 @@ impl Runtime {
 
     pub fn half_workspace(&self, b: &CoreBlock) -> Result<HalfWorkspace> {
         Ok(HalfWorkspace {
-            a: self.buffer((b.tokens * F * 2) as usize)?,
+            a: self.buffer(
+                ((if self.half_tile_layout {
+                    b.tokens.div_ceil(64) * 64
+                } else {
+                    b.tokens
+                }) * F
+                    * 2) as usize,
+            )?,
             #[cfg(feature = "native-gemm-tuning")]
             b: self.buffer(if b.weight_scales.is_some() {
                 2
@@ -2444,6 +2480,7 @@ impl Runtime {
         workspace: (&BufferRef, &BufferRef, &BufferRef),
         s: Shape,
         first: u32,
+        tiled: bool,
     ) {
         debug_assert_eq!(first % 64, 0);
         let (x, w, y) = operands;
@@ -2452,7 +2489,11 @@ impl Runtime {
         // this slice, including its per-64-row scale indices.
         Self::encode_offsets(
             cb,
-            &self.core.half_pack,
+            if tiled {
+                &self.core.half_tile_pack
+            } else {
+                &self.core.half_pack
+            },
             (&[x, a, sa], &[u64::from(first) * u64::from(s.k) * 2, 0, 0]),
             Shape {
                 m: s.m,
@@ -2464,7 +2505,11 @@ impl Runtime {
         );
         Self::encode_offsets(
             cb,
-            &self.core.cpu_half_gemm,
+            if tiled {
+                &self.core.half_tile_gemm
+            } else {
+                &self.core.cpu_half_gemm
+            },
             (
                 &[a, w, y, sa, sb],
                 &[0, 0, u64::from(first) * u64::from(s.n) * 2, 0, 0],
@@ -2497,6 +2542,10 @@ impl Runtime {
         }
         let m = b.tokens;
         let shape = |n, k| Shape { m, n, k };
+        let tiled = self.half_tile_layout
+            && b.format == (Format::AffineQ4 { group: 64 })
+            && b.weight_scales.is_some()
+            && self.q4_direct == 3;
         let h = shape(H, 0);
         let encode_phase = |cb: &CommandBufferRef, mask: u16, row_slice: Option<(u32, u32)>| {
             let gemm = |x: &BufferRef, w: &BufferRef, y: &BufferRef, n, k| {
@@ -2517,6 +2566,7 @@ impl Runtime {
                             (&h.a, &h.sa, scales),
                             s,
                             first,
+                            tiled,
                         );
                         return;
                     }
@@ -2544,6 +2594,17 @@ impl Runtime {
                             .position(|&(_, a, b)| a == n && b == k)
                             .expect("projection shape");
                         let scales = &b.weight_scales.as_ref().expect("CPU packed weights")[index];
+                        if tiled {
+                            self.encode_half_projection_slice(
+                                cb,
+                                (x, w, y),
+                                (&h.a, &h.sa, scales),
+                                s,
+                                0,
+                                true,
+                            );
+                            return;
+                        }
                         Self::encode(
                             cb,
                             &self.core.half_pack,
@@ -3239,11 +3300,12 @@ mod tests {
                 &mut a,
             )?;
             let sa = pack_half_cpu_group(&mut a)?;
-            let sb = expand_q4_half_cpu(
+            let sb = expand_q4_half_cpu::<false>(
                 &packed,
                 words_as_bytes(&scales),
                 words_as_bytes(&biases),
                 &mut b,
+                0,
             )?;
             assert_eq!(sa.to_bits(), sb.to_bits(), "mode {mode}");
             assert_eq!(a, b, "mode {mode}");
@@ -3402,7 +3464,7 @@ mod tests {
                 256,
             )?;
             gpu.submit(|cb| {
-                gpu.encode_half_projection_slice(cb, (&x, &wh, &full), (&a, &sa, &sb), s, 0)
+                gpu.encode_half_projection_slice(cb, (&x, &wh, &full), (&a, &sa, &sb), s, 0, false)
             })?;
             for chunk in [512u32, 64] {
                 for first in (0..s.m).step_by(chunk as usize) {
@@ -3417,6 +3479,7 @@ mod tests {
                             (&a, &sa, &sb),
                             sub,
                             first,
+                            false,
                         )
                     })?;
                 }

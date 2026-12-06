@@ -149,6 +149,7 @@ pub struct Runtime {
     half_variant: Option<usize>,
     q4_cpu: bool,
     q4_direct: u8,
+    half_tile_layout: bool,
     #[cfg(feature = "native-gemm-tuning")]
     fusion: u8,
     wide_attention: Option<bool>,
@@ -274,6 +275,7 @@ impl Runtime {
             half_variant,
             q4_cpu,
             q4_direct,
+            half_tile_layout: false,
             #[cfg(feature = "native-gemm-tuning")]
             fusion: std::env::var("P_IMAGE_FUSION")
                 .ok()

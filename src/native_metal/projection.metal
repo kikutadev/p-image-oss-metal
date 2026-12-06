@@ -250,18 +250,14 @@ GEMM_VARIANT(gemm_64_64_8_s4,64,64,8,4,true)
 // Convert each 64-row group once. Power-of-two scaling keeps the largest
 // finite BF16 value in FP16 normal range; tiny values may round to zero.
 // No model weights are modified on disk.
-kernel void half_pack64(device const ushort* x [[buffer(0)]],device half* y [[buffer(1)]],
- device float* inverse [[buffer(2)]],constant Shape& s [[buffer(3)]],
- uint group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],
- uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]]) {
+template<bool Tile>
+inline void half_pack64_impl(device const ushort* x,device half* y,device float* inverse,constant Shape& s,uint group,uint tid,uint lane,uint sg,threadgroup uint* maxima,threadgroup float& factor) {
     uint first=group*64*s.k/4, count=min(64U,s.m-group*64)*s.k/4;
     device const ushort4* src=reinterpret_cast<device const ushort4*>(x)+first;
     device half4* dst=reinterpret_cast<device half4*>(y)+first;
     ushort4 mx4=ushort4(0);
     for(uint i=tid;i<count;i+=256) mx4=max(mx4,src[i]&ushort4(0x7fff));
     uint mx=simd_max(uint(max(max(mx4.x,mx4.y),max(mx4.z,mx4.w))));
-    threadgroup uint maxima[8];
-    threadgroup float factor;
     if(lane==0)maxima[sg]=mx;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if(tid==0){
@@ -272,7 +268,26 @@ kernel void half_pack64(device const ushort* x [[buffer(0)]],device half* y [[bu
         inverse[group]=as_type<float>(uint(127-shift)<<23);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    for(uint i=tid;i<count;i+=256)dst[i]=half4(as_type<float4>(uint4(src[i])<<16)*factor);
+    for(uint i=tid;i<count;i+=256){
+        uint row=i/(s.k/4),col=i%(s.k/4);
+        uint dest=Tile?((col/2)*64+row)*2+col%2:i;
+        dst[dest]=half4(as_type<float4>(uint4(src[i])<<16)*factor);
+    }
+}
+
+kernel void half_pack64(device const ushort* x [[buffer(0)]],device half* y [[buffer(1)]],
+ device float* inverse [[buffer(2)]],constant Shape& s [[buffer(3)]],
+ uint group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],
+ uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup uint maxima[8];threadgroup float factor;
+    half_pack64_impl<false>(x,y,inverse,s,group,tid,lane,sg,maxima,factor);
+}
+kernel void half_pack64_tiled8(device const ushort* x [[buffer(0)]],device half* y [[buffer(1)]],
+ device float* inverse [[buffer(2)]],constant Shape& s [[buffer(3)]],
+ uint group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],
+ uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup uint maxima[8];threadgroup float factor;
+    half_pack64_impl<true>(x,y,inverse,s,group,tid,lane,sg,maxima,factor);
 }
 #define GEMM_PREPARED(NAME,BK) \
 kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
@@ -283,6 +298,16 @@ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffe
  gemm<64,64,BK,half,ushort,false,4,true,false,8,half,half,half,1,half,true>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
 }
 GEMM_PREPARED(gemm_prepared_half8,8)
+
+#define GEMM_HALF_TILE(NAME,BK,PA) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[64*(BK+8)/8],bv[64*(BK+8)/8]; \
+ gemm<64,64,BK,half,ushort,false,4,true,false,8,half,half,half,1,half,true,false,false,false,true,0,true,false,false,false,2,2,PA>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+}
+GEMM_HALF_TILE(gemm_half_tile_both8,8,true)
 
 #ifdef NATIVE_GEMM_TUNING
 #define GEMM_Q4_IMPL(NAME,BM,BN,BK,PING,LUT) \
@@ -534,16 +559,7 @@ kernel void pack_half_tile64(device const uint4* x [[buffer(0)]],device uint4* y
     uint col=((i%(64*k))/(64*bk))*bk+i%bk;
     y[i]=row<s.m?x[row*k+col]:uint4(0);
 }
-#define GEMM_HALF_TILE(NAME,BK,PA) \
-kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
- device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
- constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
- uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
- threadgroup uint4 av[64*(BK+8)/8],bv[64*(BK+8)/8]; \
- gemm<64,64,BK,half,ushort,false,4,true,false,8,half,half,half,1,half,true,false,false,false,true,0,true,false,false,false,2,2,PA>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
-}
 GEMM_HALF_TILE(gemm_half_tile_w8,8,false)
-GEMM_HALF_TILE(gemm_half_tile_both8,8,true)
 GEMM_HALF_TILE(gemm_half_tile_both16,16,true)
 GEMM_HALF_TILE(gemm_half_tile_both32,32,true)
 #define GEMM_NATIVE_LOAD(NAME,BK) \
