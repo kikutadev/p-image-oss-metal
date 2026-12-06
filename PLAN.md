@@ -176,3 +176,9 @@ measured wins. No new user preset until full-image qualification.
   Next: instrument actual per-projection GPU time and target the
   dominant projection; evaluate fused gate/activation packing or
   independent SIMD-fragment staging before another broad tile sweep.
+
+## Milestone 41: measured DiT phase bottleneck
+Measure each production block phase on real 8MP input and verify the
+profiled path against the normal output. Target the largest measured
+phase, preserving BF16 rounding and accumulation order. Qualify with
+matched real layers; do not add unverified presets.
