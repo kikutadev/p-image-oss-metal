@@ -966,6 +966,49 @@
           "additional_bytes": 6165803008
         }
       ]
+    },
+    {
+      "id": "decode-774",
+      "title": "7.74MP · VAE batch size",
+      "width": 2304,
+      "height": 3360,
+      "operation": "decode",
+      "scope": "Same retained latent, 216 tiles, all 36 layers, overlap64. Decoder only. Sequential low-load samples, not a full generation ranking.",
+      "reference": "Half8 batch4 PNG; batch8 byte-identical.",
+      "rows": [
+        {
+          "id": "half8-batch4",
+          "label": "Half8 · batch 4",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4
+          },
+          "seconds": 98.7048345,
+          "footprint_bytes": 877645832,
+          "rss_bytes": 5129945088,
+          "ssim": 1.0,
+          "source": "independent-metal-vae-tile-layout.json",
+          "samples": 1,
+          "note": "Exact same PNG. No named competitor at sampled boundaries; sequential runs, one observation. Batch8 may require smaller batch under GPU contention."
+        },
+        {
+          "id": "half8-batch8",
+          "label": "Half8 · batch 8",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 8
+          },
+          "seconds": 47.015221625,
+          "footprint_bytes": 988105224,
+          "rss_bytes": 5131714560,
+          "ssim": 1.0,
+          "source": "independent-metal-vae-tile-layout.json",
+          "samples": 1,
+          "note": "Exact same PNG. No named competitor at sampled boundaries; sequential runs, one observation. Batch8 may require smaller batch under GPU contention."
+        }
+      ]
     }
   ]
 }

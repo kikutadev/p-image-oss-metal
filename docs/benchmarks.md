@@ -154,3 +154,37 @@ Speed 241.651 s / 8.097 GiB is a separate-session observation;
 not a controlled full-render speedup. Use tiled/no-resident
 as Speed; old fused route remains Custom. 8MP and full latent
 refine qualification remain.
+
+## VAE tile locality and 7.74MP batch comparison
+
+[Evidence](../assets/independent-metal-vae-tile-layout.json).
+Same retained 2304×3360 latent, 216 tiles, 64px overlap, 36
+layers. Every PNG from all five runs is byte-identical. No
+change to the denoiser or model. CPU tile conversion uses
+one bounded 64-row stripe (1 MiB maximum), exact scale and
+FP16 conversion; GPU dense kernel preserves bias and BF16
+epilogue. CPU real-weight preparation hashes match, but extra
+layout work increases preparation time. Synthetic biased GEMM
+regression at 1044 rows (four tiles), n128/k192, exact.
+
+| Decoder | Batch | Decode (s) | Load |
+|---|---:|---:|---|
+| Half8, old renderer | 4 | 235.712 | H3/Anima |
+| Tiled8 | 4 | 110.499 | Anima at start |
+| Half8 | 4 | 98.705 | No named competitor at boundaries |
+| Half8 | 8 | 47.015 | No named competitor at boundaries |
+| Tiled8 | 8 | 61.906 | H3 started during run |
+
+Half8 batch4/8 observed peak footprint 0.817/0.920 GiB,
+RSS 4.778/4.779 GiB. Batch8 took 52.4% less time in these
+sequential low-load measurements, one sample each. Retain
+batch4 preset default for prior high-resolution interactivity
+failures; batch8 is already available in Custom and its measured
+tradeoff is in the UI. Tiled8 remains low-level opt-in
+(P_IMAGE_VAE_HALF=tiled8 for decode diagnostics); no
+demonstrated speed benefit, no additional curated preset.
+All five memory peaks and load context are recorded in JSON.
+Actual anonymous pinned VAE config and license download
+succeeded; config byte-identical. Fresh full model setup remains
+unqualified. Existing MLX steel loader clone inspected;
+no runtime dependency added.

@@ -32,6 +32,8 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 [詳細な測定根拠](docs/benchmarks.md)
 
+高解像度のVAE復元のみ（2304 × 3360、同じlatent・36層・overlap64）ではHalf8のbatch4が98.70秒、batch8が47.02秒（各1回、低負荷時の連続実測）。PNGは完全一致、ピーク物理メモリは0.817→0.920 GiB。CustomとBenchmarksで比較できます。標準プリセットはGPU応答性を考慮してbatch4のままです。[詳細](docs/benchmarks.md)
+
 ## 実際の設定比較画面
 
 ![Metal版の実測比較GUI](assets/native-gui-benchmarks.png)

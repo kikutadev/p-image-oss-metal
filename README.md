@@ -32,6 +32,8 @@ Speed writes Q4 weights directly into a GPU-friendly tile layout during CPU prep
 
 The standalone GUI also completed Quality at 4 MP / 8 steps, matching the previous BF16 PNG and latent exactly: 655.37 s, 2.34 GiB footprint, 4.78 GiB RSS under concurrent H3/Anima work. The 351.04 s row remains a historical reference. The 8 MP Speed attempt was cancelled due to memory contention; no completed timing is claimed.
 
+For decoder-only 2304 × 3360 reconstruction (same latent, 36 layers, overlap64), Half8 batch4/8 took 98.70/47.02 s in sequential low-load observations (one each), with byte-identical PNGs and peak footprint 0.817/0.920 GiB. Compare in Custom and Benchmarks; curated presets retain batch4 for GPU interactivity. [Details](docs/benchmarks.md)
+
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)

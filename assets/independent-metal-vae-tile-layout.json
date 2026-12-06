@@ -1,0 +1,176 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "resolution": [
+    2304,
+    3360
+  ],
+  "scope": "Same retained 7.74MP latent, 216 tiles, overlap64, 36 decoder layers; decoder-only, not generation. All five PNGs byte-identical. Baseline first and tiled batch4 had substantial varying competing work; half8 batch4 repeat and half8 batch8 no named competitor at sampled boundaries; H3 started during tiled batch8. No controlled tile-layout speedup established. One observation per configuration except old baseline batch4. No new preset.",
+  "runs": {
+    "before": {
+      "decode_seconds": 235.711992792,
+      "height": 3360,
+      "layers": 36,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 216,
+      "width": 2304,
+      "peak_footprint_bytes": 858753640,
+      "max_rss_bytes": 1764900864,
+      "wall_seconds": 237.06,
+      "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
+      "context": "Mon Dec  7 01:25:15 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 36%\nvm.swapusage: total = 5120.00M  used = 3707.81M  free = 1412.19M  (encrypted)\n18461       03:42 /usr/bin/time -l outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n18463       03:42 outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n19197       02:02 bash -c set -e; f=\"$1\"; b=\"$2\"; qt=\"$3\"; lora=\"$4\"; exe=rust-metal/target/release/anima-metal\\012\"$exe\" generate \"$b/text_\n19200       02:02 rust-metal/target/release/anima-metal generate local-path-redacted\n19221       01:58 local-path-redacted denoise local-path-redacted\n",
+      "renderer_revision": "b734f25"
+    },
+    "tiled8": {
+      "decode_seconds": 110.498958417,
+      "height": 3360,
+      "layers": 36,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "tiled8",
+      "vae_tiles": 216,
+      "width": 2304,
+      "peak_footprint_bytes": 859983616,
+      "max_rss_bytes": 5123702784,
+      "wall_seconds": 111.68,
+      "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
+      "context": "Mon Dec  7 01:30:14 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 32%\nvm.swapusage: total = 5120.00M  used = 4569.12M  free = 550.88M  (encrypted)\n23108       00:12 bash -c set -e\\012f=rust-metal/fixtures; o=works/rust-native/2k-recovery-study\\012test -f \"$f/recovered.done\"; cp \"$f/reco\n23118       00:11 rust-metal/target/release/anima-metal generate local-path-redacted\n23137       00:07 local-path-redacted denoise local-path-redacted\nexit=0\nMon Dec  7 01:32:06 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 86%\nvm.swapusage: total = 3072.00M  used = 2067.62M  free = 1004.38M  (encrypted)\n",
+      "renderer_revision": "0f8bbbc"
+    },
+    "8": {
+      "decode_seconds": 98.7048345,
+      "height": 3360,
+      "layers": 36,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 216,
+      "width": 2304,
+      "peak_footprint_bytes": 877645832,
+      "max_rss_bytes": 5129945088,
+      "wall_seconds": 99.16,
+      "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
+      "context": "Mon Dec  7 01:32:06 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 85%\nvm.swapusage: total = 3072.00M  used = 2067.62M  free = 1004.38M  (encrypted)\nexit=0\nMon Dec  7 01:33:45 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2043.62M  free = 1028.38M  (encrypted)\n",
+      "renderer_revision": "0f8bbbc"
+    },
+    "8-b8": {
+      "decode_seconds": 47.015221625,
+      "height": 3360,
+      "layers": 36,
+      "vae_batch": 8,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 216,
+      "width": 2304,
+      "peak_footprint_bytes": 988105224,
+      "max_rss_bytes": 5131714560,
+      "wall_seconds": 47.59,
+      "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
+      "context": "Mon Dec  7 01:34:30 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)\nexit=0\nMon Dec  7 01:35:18 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)\n",
+      "renderer_revision": "0f8bbbc"
+    },
+    "tiled8-b8": {
+      "decode_seconds": 61.906169458,
+      "height": 3360,
+      "layers": 36,
+      "vae_batch": 8,
+      "vae_overlap": 64,
+      "vae_precision": "tiled8",
+      "vae_tiles": 216,
+      "width": 2304,
+      "peak_footprint_bytes": 994824080,
+      "max_rss_bytes": 4774313984,
+      "wall_seconds": 62.04,
+      "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
+      "context": "Mon Dec  7 01:35:18 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)\nexit=0\nMon Dec  7 01:36:20 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 71%\nvm.swapusage: total = 3072.00M  used = 2019.62M  free = 1052.38M  (encrypted)\n25513       00:26 /usr/bin/time -l outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n25515       00:26 outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n",
+      "renderer_revision": "0f8bbbc"
+    }
+  },
+  "prepare": {
+    "projections": [
+      {
+        "hash": "2472d031ef819cfd",
+        "key": "attn.to_q.weight",
+        "row_ms": [
+          0.6385419999999999,
+          0.6250840000000001,
+          0.6842499999999999
+        ],
+        "tile_ms": [
+          0.801542,
+          0.784042,
+          0.777542
+        ],
+        "words": 4194304,
+        "row_median_ms": 0.6385419999999999,
+        "tile_median_ms": 0.784042
+      },
+      {
+        "hash": "2639f7ab7bbdaa65",
+        "key": "attn.to_out.0.weight",
+        "row_ms": [
+          0.6875829999999999,
+          0.805709,
+          0.5972500000000001
+        ],
+        "tile_ms": [
+          0.761417,
+          0.750709,
+          0.760916
+        ],
+        "words": 4194304,
+        "row_median_ms": 0.6875829999999999,
+        "tile_median_ms": 0.760916
+      },
+      {
+        "hash": "2393bfbf364710f5",
+        "key": "ff.net.0.proj.weight",
+        "row_ms": [
+          5.226666,
+          5.071333,
+          5.34125
+        ],
+        "tile_ms": [
+          6.402167,
+          6.61225,
+          6.378542
+        ],
+        "words": 33554432,
+        "row_median_ms": 5.226666,
+        "tile_median_ms": 6.402167
+      },
+      {
+        "hash": "2e36ea50007d24a5",
+        "key": "ff.net.2.weight",
+        "row_ms": [
+          2.489208,
+          2.42875,
+          2.6284170000000002
+        ],
+        "tile_ms": [
+          3.093458,
+          3.613542,
+          3.0664580000000004
+        ],
+        "words": 16777216,
+        "row_median_ms": 2.489208,
+        "tile_median_ms": 3.093458
+      }
+    ],
+    "words": 58720256,
+    "scope": "Actual first decoder layer Q (not all QKV), output, FFN up/down. Hashes include every prepared word in canonical row order and every group scale; three measurements per mode; CPU only."
+  },
+  "download_probe": {
+    "repo": "PrunaAI/P-Image-OSS",
+    "revision": "e6030847022639fea1ca0a52cf7f945ba5ae8d07",
+    "files": 3,
+    "config_exact": true,
+    "scope": "Actual anonymous hf 2.6.0 download of VAE config and license files into isolated directory. Does not qualify a fresh full model installation."
+  },
+  "research": {
+    "url": "https://github.com/ml-explore/mlx",
+    "revision": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+    "reviewed": "Existing local clone steel/gemm/loader.h vectorized block loading; independent CPU packing and biased tiled kernel; no new dependency."
+  }
+}

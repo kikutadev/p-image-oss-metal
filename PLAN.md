@@ -129,3 +129,13 @@ and bias rounding. Compare actual 7.74MP latent decode with half8,
 including CPU packing, full PNG equality and independent process
 memory. Keep presets unchanged until demonstrated. Full 8MP generation
 remains a release gate; avoid running it during unrelated GPU pressure.
+
+- Milestone 38: exact VAE biased tile path and five 7.74MP
+  decoder runs. All PNGs byte-identical; tile path not promoted
+  because no demonstrated speed gain under variable load.
+  Half8 batch4/8 lower-load 98.705/47.015 s; expose existing
+  batch8 measurement in comparison, keep safe preset default.
+  Actual pinned config/license download succeeded, no full weights
+  download. [Evidence](assets/independent-metal-vae-tile-layout.json).
+  8MP end-to-end BF16/Q4 and actual GUI latent refine still
+  outstanding; avoid concurrent heavy generation.
