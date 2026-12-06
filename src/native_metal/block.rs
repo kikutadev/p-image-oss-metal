@@ -2297,6 +2297,44 @@ impl Runtime {
         );
         self.run_core_block_impl(b, shared, tile, None)
     }
+    fn encode_half_projection_slice(
+        &self,
+        cb: &CommandBufferRef,
+        operands: (&BufferRef, &BufferRef, &BufferRef),
+        workspace: (&BufferRef, &BufferRef, &BufferRef),
+        s: Shape,
+        first: u32,
+    ) {
+        debug_assert_eq!(first % 64, 0);
+        let (x, w, y) = operands;
+        let (a, sa, sb) = workspace;
+        // Only the input and destination are offset. Scratch is local to
+        // this slice, including its per-64-row scale indices.
+        Self::encode_offsets(
+            cb,
+            &self.core.half_pack,
+            (&[x, a, sa], &[u64::from(first) * u64::from(s.k) * 2, 0, 0]),
+            Shape {
+                m: s.m,
+                n: 0,
+                k: s.k,
+            },
+            groups(s.m.div_ceil(64), 1),
+            256,
+        );
+        Self::encode_offsets(
+            cb,
+            &self.core.cpu_half_gemm,
+            (
+                &[a, w, y, sa, sb],
+                &[0, 0, u64::from(first) * u64::from(s.n) * 2, 0, 0],
+            ),
+            s,
+            groups(s.n.div_ceil(64), s.m.div_ceil(64)),
+            128,
+        );
+    }
+
     fn run_core_block_impl(
         &self,
         b: &mut CoreBlock,
@@ -2324,9 +2362,24 @@ impl Runtime {
             let gemm = |x: &BufferRef, w: &BufferRef, y: &BufferRef, n, k| {
                 let s = shape(n, k);
                 if let Some((first, count)) = row_slice {
-                    // Only ordinary BF16 dense GEMM is sliced. Every output row
-                    // keeps the original K reduction order and BF16 epilogue.
+                    // Each aligned row slice preserves the original 64-row
+                    // activation scaling groups and K accumulation order.
                     let s = Shape { m: count, n, k };
+                    if let Some((h, 9)) = half {
+                        let index = PROJECTIONS
+                            .iter()
+                            .position(|&(_, a, b)| a == n && b == k)
+                            .expect("projection shape");
+                        let scales = &b.weight_scales.as_ref().expect("CPU packed weights")[index];
+                        self.encode_half_projection_slice(
+                            cb,
+                            (x, w, y),
+                            (&h.a, &h.sa, scales),
+                            s,
+                            first,
+                        );
+                        return;
+                    }
                     Self::encode_offsets(
                         cb,
                         &self.gemm[tile],
@@ -2791,7 +2844,11 @@ impl Runtime {
                 .any(|c| c.to_string().contains("Impacting Interactivity"))
         };
         let split = |fine: bool| -> Result<()> {
-            if fine && half.is_none() && !cfg!(feature = "native-gemm-tuning") && m >= 2048 {
+            if fine
+                && (half.is_none() || half.is_some_and(|(_, v)| v == 9))
+                && !cfg!(feature = "native-gemm-tuning")
+                && m >= 2048
+            {
                 // Separate the large projections into independent aligned row
                 // slices; normal dispatch remains unchanged. Scratch buffers
                 // still have their full dimensions for elementwise/attention.
@@ -3169,6 +3226,62 @@ mod tests {
                 "{}",
                 serde_json::json!({"mode":gpu.q4_direct,"layers":times.len(),"prepare_seconds":times.iter().sum::<f64>(),"layer_seconds":times,"sample_hash":format!("{:016x}",hash.finish())})
             );
+            Ok(())
+        })
+    }
+    #[test]
+    fn half_projection_row_slices_match_original() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            // Real 8MP token count and partial final group. Narrow synthetic
+            // projection tests exact recovery arithmetic, not throughput.
+            let s = Shape {
+                m: 7995,
+                n: 128,
+                k: 128,
+            };
+            let x = fixture(s.m as usize, s.k as usize);
+            let w = fixture(s.n as usize, s.k as usize);
+            let x = gpu.upload(words_as_bytes(&x))?;
+            let w = gpu.upload(words_as_bytes(&w))?;
+            let a = gpu.buffer((s.m * s.k * 2) as usize)?;
+            let sa = gpu.buffer((s.m.div_ceil(64) * 4) as usize)?;
+            let wh = gpu.buffer((s.n * s.k * 2) as usize)?;
+            let sb = gpu.buffer((s.n.div_ceil(64) * 4) as usize)?;
+            let full = gpu.buffer((s.m * s.n * 2) as usize)?;
+            let sliced = gpu.buffer((s.m * s.n * 2) as usize)?;
+            gpu.dispatch(
+                &gpu.core.half_pack,
+                &[&w, &wh, &sb],
+                Shape {
+                    m: s.n,
+                    n: 0,
+                    k: s.k,
+                },
+                groups(s.n.div_ceil(64), 1),
+                256,
+            )?;
+            gpu.submit(|cb| {
+                gpu.encode_half_projection_slice(cb, (&x, &wh, &full), (&a, &sa, &sb), s, 0)
+            })?;
+            for chunk in [512u32, 64] {
+                for first in (0..s.m).step_by(chunk as usize) {
+                    let sub = Shape {
+                        m: (s.m - first).min(chunk),
+                        ..s
+                    };
+                    gpu.submit(|cb| {
+                        gpu.encode_half_projection_slice(
+                            cb,
+                            (&x, &wh, &sliced),
+                            (&a, &sa, &sb),
+                            sub,
+                            first,
+                        )
+                    })?;
+                }
+                assert_eq!(read_words(&full), read_words(&sliced), "chunk {chunk}");
+            }
             Ok(())
         })
     }
