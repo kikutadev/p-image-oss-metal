@@ -168,3 +168,11 @@ output workgroups, varying SIMD group counts without changing the K
 accumulation sequence or per-64-row scales. Compare actual high-resolution
 Q4 layers in symmetric order with exact output checks, and retain only
 measured wins. No new user preset until full-image qualification.
+
+- Milestone 40: 13 additional tiled GEMM variants evaluated on
+  actual high-resolution DiT layers. All exact; no reproducible
+  material speed improvement. Keep existing Speed route. Evidence:
+  [workgroup sweep](assets/independent-metal-dit-workgroup.json).
+  Next: instrument actual per-projection GPU time and target the
+  dominant projection; evaluate fused gate/activation packing or
+  independent SIMD-fragment staging before another broad tile sweep.

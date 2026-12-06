@@ -113,6 +113,8 @@ pub(super) struct Pipelines {
     cpu_half_gemm: ComputePipelineState,
     half_tile_pack: ComputePipelineState,
     half_tile_gemm: ComputePipelineState,
+    #[cfg(test)]
+    half_tile_geometry: (u32, u32, u64),
     #[cfg(feature = "native-gemm-tuning")]
     pack_weight: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
@@ -188,6 +190,8 @@ impl Pipelines {
             cpu_half_gemm: p("gemm_prepared_half8")?,
             half_tile_pack: p("half_pack64_tiled8")?,
             half_tile_gemm: p("gemm_half_tile_both8")?,
+            #[cfg(test)]
+            half_tile_geometry: (64, 64, 128),
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,
             #[cfg(feature = "native-gemm-tuning")]
@@ -1584,6 +1588,10 @@ impl Runtime {
     ) -> ComputePipelineState {
         std::mem::replace(&mut self.core.half_tile_gemm, candidate)
     }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_tiled_geometry_for_test(&mut self, geometry: (u32, u32, u64)) {
+        self.core.half_tile_geometry = geometry;
+    }
     pub fn run_core_block(&self, b: &mut CoreBlock) -> Result<f64> {
         if let Some(variant) = self.half_variant.filter(|_| b.tokens >= 2048) {
             #[cfg(not(feature = "native-gemm-tuning"))]
@@ -2582,6 +2590,13 @@ impl Runtime {
             groups(s.m.div_ceil(64), 1),
             256,
         );
+        let (bm, bn, threads) = (64, 64, 128);
+        #[cfg(test)]
+        let (bm, bn, threads) = if tiled {
+            self.core.half_tile_geometry
+        } else {
+            (bm, bn, threads)
+        };
         Self::encode_offsets(
             cb,
             if tiled {
@@ -2594,8 +2609,8 @@ impl Runtime {
                 &[0, 0, u64::from(first) * u64::from(s.n) * 2, 0, 0],
             ),
             s,
-            groups(s.n.div_ceil(64), s.m.div_ceil(64)),
-            128,
+            groups(s.n.div_ceil(bn), s.m.div_ceil(bm)),
+            threads,
         );
     }
 

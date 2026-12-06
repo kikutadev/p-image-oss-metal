@@ -260,3 +260,23 @@ decoder: 367.524 s request, 115.609 s denoise, 250.029 s decode,
 byte-identical to the tiled GUI run. Different competing load;
 no whole-request ranking. Speed now supports refine and its
 selection/measurement display was verified in the actual browser.
+
+## DiT output workgroup, operand access and shared-memory stride
+
+[Raw measurements](../assets/independent-metal-dit-workgroup.json).
+Actual 3456×2304 Q4 input (7995 tokens), two layers, same 64-row
+physical packing, FP16 operands, FP32 accumulation and BF16 output.
+All 42,981,120 output words match per route. Larger 128×64/64×128
+output workgroups with four/eight SIMD groups took 3.057–3.411 s
+(medians), versus 2.796 s baseline. Direct register loads from
+packed device memory (A, B or both), native SIMD loads, and changed
+stripe ordering were also evaluated. Initial stripe16 advantage
+vanished in focused comparisons (8MP 2.730→2.734 s; 4MP
+1.365→1.555 s, with varying competing load). Padding sweep:
+8/0/16/24 elements 2.388/2.380/2.509/2.398 s. No material
+reproducible improvement; retain the qualified Speed kernel.
+Memory is combined per sweep, not per route; all samples are in JSON.
+Reproduce with the existing ignored `q4_tiled_staging_real` test
+and `P_IMAGE_TEST_TILED_RECT`, `P_IMAGE_TEST_TILED_ACCESS`,
+`P_IMAGE_TEST_TILED_STRIPE`, or `P_IMAGE_TEST_TILED_PAD` set to 1;
+optional `P_IMAGE_TEST_TILED_4MP=1`. No new runtime preset.

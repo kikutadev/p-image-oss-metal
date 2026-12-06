@@ -1,0 +1,291 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "scope": "Real observatory Q4 prompt; same initial latent and two DiT layers per route; symmetric/alternating order. Exact intermediate BF16 words, not full render. Peak memory for whole sweep, not per route. Other generators observed in some runs. No new production preset.",
+  "sweeps": {
+    "rect": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "tokens": 7995,
+      "layers": 2,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "gemm_half_tile_both8",
+          "seconds": [
+            2.7321864590000002,
+            2.860434292
+          ],
+          "median_seconds": 2.7963103755,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "gemm_tile8_rect128_64_g8",
+          "seconds": [
+            3.498752541,
+            2.906176083
+          ],
+          "median_seconds": 3.202464312,
+          "relative_to_baseline": 1.1452463718114183
+        },
+        {
+          "route": "gemm_tile8_rect64_128_g8",
+          "seconds": [
+            3.924557834,
+            2.8983051250000003
+          ],
+          "median_seconds": 3.4114314795,
+          "relative_to_baseline": 1.2199759759822841
+        },
+        {
+          "route": "gemm_tile8_rect128_64_g4",
+          "seconds": [
+            3.36364375,
+            3.177078625
+          ],
+          "median_seconds": 3.2703611875,
+          "relative_to_baseline": 1.1695272513929131
+        },
+        {
+          "route": "gemm_tile8_rect64_128_g4",
+          "seconds": [
+            2.9817120839999998,
+            3.132664459
+          ],
+          "median_seconds": 3.0571882715,
+          "relative_to_baseline": 1.0932936122848498
+        }
+      ],
+      "peak_footprint_bytes": 3837791352,
+      "max_rss_bytes": 2849308672,
+      "context": [
+        "Mon Dec  7 03:08:29 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 90%",
+        "62114       01:24 rust-metal/target/release/anima-metal",
+        "62583       00:13 local-path-redacted"
+      ]
+    },
+    "access": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "tokens": 7995,
+      "layers": 2,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "gemm_half_tile_both8",
+          "seconds": [
+            3.5993860829999997,
+            3.495141333
+          ],
+          "median_seconds": 3.547263708,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "gemm_tile8_direct_a",
+          "seconds": [
+            3.117728709,
+            4.722310166
+          ],
+          "median_seconds": 3.9200194374999997,
+          "relative_to_baseline": 1.1050826101987679
+        },
+        {
+          "route": "gemm_tile8_direct_b",
+          "seconds": [
+            3.275810875,
+            22.290700667
+          ],
+          "median_seconds": 12.783255771,
+          "relative_to_baseline": 3.6036947978156917
+        },
+        {
+          "route": "gemm_tile8_direct_ab",
+          "seconds": [
+            3.192608542,
+            3.673387042
+          ],
+          "median_seconds": 3.432997792,
+          "relative_to_baseline": 0.9677875891374242
+        },
+        {
+          "route": "gemm_tile8_native",
+          "seconds": [
+            3.086843958,
+            4.242891583
+          ],
+          "median_seconds": 3.6648677705,
+          "relative_to_baseline": 1.0331534591676317
+        },
+        {
+          "route": "gemm_tile8_stripe8",
+          "seconds": [
+            2.725390625,
+            3.338108083
+          ],
+          "median_seconds": 3.031749354,
+          "relative_to_baseline": 0.8546726726751718
+        },
+        {
+          "route": "gemm_tile8_stripe16",
+          "seconds": [
+            2.733874125,
+            2.722945625
+          ],
+          "median_seconds": 2.7284098749999997,
+          "relative_to_baseline": 0.7691590193440446
+        }
+      ],
+      "peak_footprint_bytes": 3993996600,
+      "max_rss_bytes": 2885238784,
+      "context": [
+        "Mon Dec  7 03:10:02 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 89%",
+        "63139       00:19 rust-metal/target/release/anima-metal"
+      ]
+    },
+    "stripe-8": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "tokens": 7995,
+      "layers": 2,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "gemm_half_tile_both8",
+          "seconds": [
+            2.7298415,
+            2.724602709,
+            2.737576959
+          ],
+          "median_seconds": 2.7298415,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "gemm_tile8_stripe16",
+          "seconds": [
+            2.721532958,
+            2.73380925,
+            2.871059709
+          ],
+          "median_seconds": 2.73380925,
+          "relative_to_baseline": 1.0014534726649882
+        }
+      ],
+      "peak_footprint_bytes": 3778497680,
+      "max_rss_bytes": 2823798784,
+      "context": [
+        "Mon Dec  7 03:11:42 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 89%",
+        "63819       00:03 rust-metal/target/release/anima-metal"
+      ]
+    },
+    "stripe-4": {
+      "resolution": [
+        1664,
+        2432
+      ],
+      "tokens": 4171,
+      "layers": 2,
+      "exact_words": 22423296,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "gemm_half_tile_both8",
+          "seconds": [
+            2.070038541,
+            1.326755833,
+            1.3650492920000001
+          ],
+          "median_seconds": 1.3650492920000001,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "gemm_tile8_stripe16",
+          "seconds": [
+            1.9931289159999999,
+            1.55464975,
+            1.371016042
+          ],
+          "median_seconds": 1.55464975,
+          "relative_to_baseline": 1.1388964186943074
+        }
+      ],
+      "peak_footprint_bytes": 3627961704,
+      "max_rss_bytes": 3014492160,
+      "context": [
+        "Mon Dec  7 03:12:01 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 85%",
+        "63819       00:22 rust-metal/target/release/anima-metal"
+      ]
+    },
+    "pad": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "tokens": 7995,
+      "layers": 2,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "gemm_half_tile_both8",
+          "seconds": [
+            2.383868375,
+            2.392704667
+          ],
+          "median_seconds": 2.388286521,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "gemm_tile8_pad0",
+          "seconds": [
+            2.375719042,
+            2.384209042
+          ],
+          "median_seconds": 2.379964042,
+          "relative_to_baseline": 0.996515292898561
+        },
+        {
+          "route": "gemm_tile8_pad16",
+          "seconds": [
+            2.508174416,
+            2.509860083
+          ],
+          "median_seconds": 2.5090172495000003,
+          "relative_to_baseline": 1.0505511911734313
+        },
+        {
+          "route": "gemm_tile8_pad24",
+          "seconds": [
+            2.39043625,
+            2.40458575
+          ],
+          "median_seconds": 2.3975109999999997,
+          "relative_to_baseline": 1.0038623837294602
+        }
+      ],
+      "peak_footprint_bytes": 4620275240,
+      "max_rss_bytes": 3309142016,
+      "context": [
+        "Mon Dec  7 03:13:00 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 90%"
+      ]
+    }
+  },
+  "decision": "Keep existing 64x64 tile, four SIMD groups, eight-element padding, stripe4. Larger output tiles, direct operands, native loads, stripe16 and padding alternatives showed no reproducible material gain. Stripe16 initial apparent win disappeared in focused repeats."
+}

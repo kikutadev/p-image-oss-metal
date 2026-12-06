@@ -940,7 +940,8 @@ mod tests {
             gpu.q4_cpu = true;
             gpu.half_variant = Some(9);
             gpu.q4_direct = 4;
-            let (width, height) = (3456, 2304);
+            let small = std::env::var("P_IMAGE_TEST_TILED_4MP").as_deref() == Ok("1");
+            let (width, height) = if small { (1664, 2432) } else { (3456, 2304) };
             let NativeFixture {
                 tokens,
                 x,
@@ -948,7 +949,10 @@ mod tests {
                 cos,
                 sin,
             } = native_fixture(&gpu, &cp, &root, &prompt, width, height, 173)?;
-            ensure!(tokens >= 7863, "expected real 8MP prompt");
+            ensure!(
+                tokens >= if small { 3952 } else { 7863 },
+                "expected high-resolution prompt"
+            );
             let emb = time_embedding(&cp, &SIGMAS)?;
             let opts = CompileOptions::new();
             opts.set_language_version(MTLLanguageVersion::V3_1);
@@ -969,6 +973,19 @@ mod tests {
                 "gemm_tile8_stage16",
                 "gemm_tile8_stage16_ping",
                 "gemm_tile8_stage32",
+                "gemm_tile8_rect128_64_g8",
+                "gemm_tile8_rect64_128_g8",
+                "gemm_tile8_rect128_64_g4",
+                "gemm_tile8_rect64_128_g4",
+                "gemm_tile8_direct_a",
+                "gemm_tile8_direct_b",
+                "gemm_tile8_direct_ab",
+                "gemm_tile8_native",
+                "gemm_tile8_stripe8",
+                "gemm_tile8_stripe16",
+                "gemm_tile8_pad0",
+                "gemm_tile8_pad16",
+                "gemm_tile8_pad24",
             ];
             let pipelines = names
                 .iter()
@@ -981,20 +998,39 @@ mod tests {
                 .collect::<Result<Vec<_>>>()?;
             let mut expected = None;
             let focused = std::env::var("P_IMAGE_TEST_TILED_FOCUSED").as_deref() == Ok("1");
-            let order: &[usize] = if focused {
-                &[5, 0, 2, 2, 0, 5]
+            let rect = std::env::var("P_IMAGE_TEST_TILED_RECT").as_deref() == Ok("1");
+            let access = std::env::var("P_IMAGE_TEST_TILED_ACCESS").as_deref() == Ok("1");
+            let stripe = std::env::var("P_IMAGE_TEST_TILED_STRIPE").as_deref() == Ok("1");
+            let pad = std::env::var("P_IMAGE_TEST_TILED_PAD").as_deref() == Ok("1");
+            let order: &[usize] = if pad {
+                &[0, 15, 16, 17, 17, 16, 15, 0]
+            } else if stripe {
+                &[0, 14, 14, 0, 14, 0]
+            } else if access {
+                &[0, 9, 10, 11, 12, 13, 14, 14, 13, 12, 11, 10, 9, 0]
+            } else if rect {
+                &[0, 5, 6, 7, 8, 8, 7, 6, 5, 0]
+            } else if focused {
+                &[18, 0, 2, 2, 0, 18]
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };
             for &index in order {
-                gpu.q4_direct = if index == 5 { 3 } else { 4 };
-                let route = if index == 5 {
+                gpu.q4_direct = if index == names.len() { 3 } else { 4 };
+                let route = if index == names.len() {
                     "row_major"
                 } else {
                     names[index]
                 };
-                if index != 5 {
+                if index != names.len() {
                     gpu.replace_tiled_gemm_for_test(pipelines[index].clone());
+                    gpu.set_tiled_geometry_for_test(match index {
+                        5 => (128, 64, 256),
+                        6 => (64, 128, 256),
+                        7 => (128, 64, 128),
+                        8 => (64, 128, 128),
+                        _ => (64, 64, 128),
+                    });
                 }
                 let (seconds, output) = objc::rc::autoreleasepool(|| -> Result<_> {
                     let mods = modulation(&cp, 0, &emb[0])?;

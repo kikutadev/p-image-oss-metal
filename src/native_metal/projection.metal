@@ -99,14 +99,16 @@ inline void gemm(device const X* x,device const W* w,
             // reduction fragment; tail rows are zero-filled before MMA.
             for(uint p=tid;p<(BM+BN)*BK/8;p+=THREADS){
                 if(p<BM*BK/8){
+                    if constexpr(Direct&1) continue;
                     uint r=p/(BK/8),c=(p%(BK/8))*8;
-                    uint ai=Packed8?((r0/BM)*(s.k/8)+(kk+c)/8)*BM*8+r*8:PackedA?((r0/BM)*(s.k/BK)+kk/BK)*BM*BK+r*BK+c:(r0+r)*s.k+kk+c;
+                    uint ai=Packed8?(((r0+r)/64)*(s.k/8)+(kk+c)/8)*64*8+((r0+r)%64)*8:PackedA?((r0/BM)*(s.k/BK)+kk/BK)*BM*BK+r*BK+c:(r0+r)*s.k+kk+c;
                     uint4 z=r0+r<s.m?*reinterpret_cast<device const uint4*>(x+ai):uint4(0);
                     *reinterpret_cast<threadgroup uint4*>(a_tile+r*LD+c)=z;
                 }else{
+                    if constexpr(Direct&2) continue;
                     uint t=p-BM*BK/8,r=t/(BK/8),c=(t%(BK/8))*8;
                     uint wr=c0+(GateFusion?r%OC:r);
-                    uint wi=Packed8?((c0/BN)*(s.k/8)+(kk+c)/8)*BN*8+r*8:PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
+                    uint wi=Packed8?(((c0+r)/64)*(s.k/8)+(kk+c)/8)*64*8+((c0+r)%64)*8:PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
                     uint4 z=wr<s.n?*reinterpret_cast<device const uint4*>(w+wi):uint4(0);
                     *reinterpret_cast<threadgroup uint4*>(b_tile+r*LD+c)=z;
                 }
@@ -163,7 +165,8 @@ inline void gemm(device const X* x,device const W* w,
             for(uint i=0;i<TM;i++) {
                 if constexpr(Direct&1){
                     uint row=r0+rm+i*stride_m;
-                    vec<X,2> z=row<s.m?*reinterpret_cast<device const vec<X,2>*>(x+row*s.k+kk+k+fn):vec<X,2>(0);
+                    uint ai=Packed8?((row/64)*(s.k/8)+(kk+k)/8)*512+(row%64)*8+fn:row*s.k+kk+k+fn;
+                    vec<X,2> z=row<s.m?*reinterpret_cast<device const vec<X,2>*>(x+ai):vec<X,2>(0);
                     a[i].thread_elements()[0]=input_float(z[0]);
                     a[i].thread_elements()[1]=input_float(z[1]);
                 }else if constexpr(NativeLoad){
@@ -177,8 +180,9 @@ inline void gemm(device const X* x,device const W* w,
             for(uint j=0;j<TN;j++) {
                 if constexpr(Direct&2){
                     uint row=c0+cn+j*stride_n;
-                    b[j].thread_elements()[0]=row<s.n?input_float(w[row*s.k+kk+k+fm]):0;
-                    b[j].thread_elements()[1]=row+1<s.n?input_float(w[(row+1)*s.k+kk+k+fm]):0;
+                    uint wi=Packed8?((row/64)*(s.k/8)+(kk+k)/8)*512+(row%64)*8+fm:row*s.k+kk+k+fm;
+                    b[j].thread_elements()[0]=row<s.n?input_float(w[wi]):0;
+                    b[j].thread_elements()[1]=row+1<s.n?input_float(w[wi+(Packed8?8:s.k)]):0;
                 }else if constexpr(NativeLoad){
                     simdgroup_load(b[j],b_tile+((sg%GN)*(BN/GN)+j*8)*LD+k,LD,ulong2(0),true);
                 }else{
@@ -324,6 +328,39 @@ GEMM_TILE8_STAGE(gemm_tile8_stage8_ping,8,true)
 GEMM_TILE8_STAGE(gemm_tile8_stage16,16,false)
 GEMM_TILE8_STAGE(gemm_tile8_stage16_ping,16,true)
 GEMM_TILE8_STAGE(gemm_tile8_stage32,32,false)
+
+// Larger output workgroups reuse the existing physical 64-row tiles.
+#define GEMM_TILE8_RECT(NAME,BM,BN,GM,GN,STRIPE) \
+ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[BM*16/8],bv[BN*16/8]; \
+ gemm<BM,BN,8,half,ushort,false,STRIPE,true,false,8,half,half,half,1,half,true,false,false,false,true,0,true,false,false,false,GM,GN,true,true>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+ }
+GEMM_TILE8_RECT(gemm_tile8_rect128_64_g8,128,64,4,2,4)
+GEMM_TILE8_RECT(gemm_tile8_rect64_128_g8,64,128,2,4,4)
+GEMM_TILE8_RECT(gemm_tile8_rect128_64_g4,128,64,2,2,4)
+GEMM_TILE8_RECT(gemm_tile8_rect64_128_g4,64,128,2,2,4)
+
+#define GEMM_TILE8_ACCESS(NAME,DIRECT,CONTIG,NATIVE,STRIPE,PAD) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[64*(8+PAD)/8],bv[64*(8+PAD)/8]; \
+ gemm<64,64,8,half,ushort,false,STRIPE,true,CONTIG,PAD,half,half,half,1,half,true,false,NATIVE,false,true,DIRECT,true,false,false,false,2,2,true,true>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+}
+GEMM_TILE8_ACCESS(gemm_tile8_direct_a,1,false,false,4,8)
+GEMM_TILE8_ACCESS(gemm_tile8_direct_b,2,false,false,4,8)
+GEMM_TILE8_ACCESS(gemm_tile8_direct_ab,3,false,false,4,8)
+GEMM_TILE8_ACCESS(gemm_tile8_native,0,true,true,4,8)
+GEMM_TILE8_ACCESS(gemm_tile8_stripe8,0,false,false,8,8)
+GEMM_TILE8_ACCESS(gemm_tile8_stripe16,0,false,false,16,8)
+
+GEMM_TILE8_ACCESS(gemm_tile8_pad0,0,false,false,4,0)
+GEMM_TILE8_ACCESS(gemm_tile8_pad16,0,false,false,4,16)
+GEMM_TILE8_ACCESS(gemm_tile8_pad24,0,false,false,4,24)
 
 #define GEMM_Q4_IMPL(NAME,BM,BN,BK,PING,LUT) \
 kernel void NAME(device const ushort* x [[buffer(0)]],device const uint* packed [[buffer(1)]], \
