@@ -48,7 +48,8 @@
             "vae_overlap": 64,
             "vae_batch": 4,
             "reuse_step": null,
-            "reuse_max_rel_l2": null
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "direct"
           },
           "seconds": 464.043588708,
           "footprint_bytes": 2504050752,
@@ -188,7 +189,8 @@
             "resident_blocks": 0,
             "vae_batch": 4,
             "vae_overlap": 64,
-            "vae_precision": "half8"
+            "vae_precision": "half8",
+            "q4_preparation": "direct"
           },
           "seconds": 445.178115333,
           "footprint_bytes": 2536949728,
@@ -288,7 +290,8 @@
             "resident_blocks": 0,
             "vae_batch": 4,
             "vae_overlap": 64,
-            "vae_precision": "half8"
+            "vae_precision": "half8",
+            "q4_preparation": "direct"
           },
           "seconds": 76.166972292,
           "footprint_bytes": 2529478768,

@@ -9,6 +9,7 @@ pub const HELP: &str = r#"Usage:
       [--size WIDTHxHEIGHT] [--seed N] [-o FILE.png] [--model-dir DIR]
       [--vae-overlap 32|48|64] [--vae-batch 1..32] [--vae-precision auto|bf16|half8|half32]
       [--attention-staging auto|wide|standard] [--resident-blocks 0..16]
+      [--q4-preparation direct|fused]
       [--checked-attention] [--reuse-step 2..7 [--reuse-max-rel-l2 N]]
       [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
   p-image-oss-metal refine GALLERY_ID PROMPT [--steps 1..7] [--scale N | --size WIDTHxHEIGHT]
@@ -48,6 +49,7 @@ fn expand_preset(args: &[String], refine: bool) -> Result<(Vec<String>, Option<S
             | "--profile"
             | "--attention-staging"
             | "--resident-blocks"
+            | "--q4-preparation"
             | "--vae-overlap"
             | "--vae-batch"
             | "--vae-precision"
@@ -99,6 +101,7 @@ fn expand_preset(args: &[String], refine: bool) -> Result<(Vec<String>, Option<S
             ("profile", "--profile"),
             ("attention_staging", "--attention-staging"),
             ("resident_blocks", "--resident-blocks"),
+            ("q4_preparation", "--q4-preparation"),
             ("vae_overlap", "--vae-overlap"),
             ("vae_batch", "--vae-batch"),
             ("vae_precision", "--vae-precision"),
@@ -159,6 +162,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     let mut checked = false;
     let mut attention_staging = "auto".to_owned();
     let mut resident_blocks = 0usize;
+    let mut q4_preparation = "direct".to_owned();
     let mut vae_overlap = 64usize;
     let mut vae_batch = 4usize;
     let mut vae_precision = "auto".to_owned();
@@ -194,6 +198,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
             "--checked-attention" => checked = true,
             "--attention-staging" => attention_staging = next()?.clone(),
             "--resident-blocks" => resident_blocks = next()?.parse()?,
+            "--q4-preparation" => q4_preparation = next()?.clone(),
             "--vae-overlap" => vae_overlap = next()?.parse()?,
             "--vae-batch" => vae_batch = next()?.parse()?,
             "--vae-precision" => vae_precision = next()?.clone(),
@@ -216,6 +221,14 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     ensure!(
         matches!(attention_staging.as_str(), "auto" | "wide" | "standard"),
         "attention staging must be auto, wide or standard"
+    );
+    ensure!(
+        matches!(q4_preparation.as_str(), "direct" | "fused"),
+        "invalid Q4 preparation"
+    );
+    ensure!(
+        q4_preparation != "fused" || model == Model::Q4 && profile == "fast",
+        "fused Q4 preparation requires Q4 fast profile"
     );
     ensure!(resident_blocks <= 16, "resident blocks must be 0..16");
     ensure!(
@@ -335,6 +348,10 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
             "P_IMAGE_Q4_CPU",
             if fast && model == Model::Q4 { "1" } else { "0" }.into(),
         ),
+        (
+            "P_IMAGE_Q4_DIRECT",
+            if q4_preparation == "fused" { "3" } else { "1" }.into(),
+        ),
         ("P_IMAGE_HALF_QK", if checked { "2" } else { "0" }.into()),
         ("P_IMAGE_TEXT_PREFETCH", "1".into()),
         ("P_IMAGE_VAE_PREFETCH", "1".into()),
@@ -376,7 +393,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     if let Some(max) = threshold {
         env.push(("P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2", max.to_string()));
     }
-    let metadata = json!({"engine":"metal","preset":preset,"operation":if refine{"refine"}else{"generate"},"model":model.name(),"profile":profile,"prompt":prompt,"seed":seed.to_string(),"width":w,"height":h,"has_latent":save_latent,"vae_overlap":vae_overlap,"vae_batch":vae_batch,"vae_precision":vae_precision,"checked_attention":checked,"attention_staging":attention_staging,"resident_blocks":resident_blocks,"reuse_step":reuse,"reuse_max_rel_l2":threshold,"recipe":{"operation":if refine{"refine"}else{"generate"},"input":parent,"refs":[],"steps":if refine{steps}else{8},"experimental_16mp":experimental}});
+    let metadata = json!({"engine":"metal","preset":preset,"operation":if refine{"refine"}else{"generate"},"model":model.name(),"profile":profile,"prompt":prompt,"seed":seed.to_string(),"width":w,"height":h,"has_latent":save_latent,"vae_overlap":vae_overlap,"vae_batch":vae_batch,"vae_precision":vae_precision,"checked_attention":checked,"attention_staging":attention_staging,"resident_blocks":resident_blocks,"q4_preparation":q4_preparation,"reuse_step":reuse,"reuse_max_rel_l2":threshold,"recipe":{"operation":if refine{"refine"}else{"generate"},"input":parent,"refs":[],"steps":if refine{steps}else{8},"experimental_16mp":experimental}});
     Ok(PublicRender {
         args,
         metadata,

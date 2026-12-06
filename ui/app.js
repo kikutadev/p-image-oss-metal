@@ -121,6 +121,7 @@ function metricsText(m) {
     Number.isFinite(m.vae_tiles) ? m.vae_tiles+" VAE tiles" : null,
     m.vae_precision ? "VAE "+m.vae_precision : null,
     m.resident_blocks ? m.resident_blocks+" resident blocks" : null,
+    m.q4_cpu_mode===3 ? "Q4 fused CPU" : null,
     Number.isFinite(m.evaluated_layers) ? m.evaluated_layers + " layers" : null].filter(Boolean).join(" · ");
 }
 // Use actual measurements only. Each workload has its own axes and reference.
@@ -130,6 +131,7 @@ function currentNativeSettings() {
     attention_staging: $("#attention-staging").value,
     checked_attention: $("#checked-attention").checked,
     resident_blocks: Number($("#resident-blocks").value),
+    q4_preparation: $("#q4-preparation").value,
     vae_overlap: Number($("#vae-overlap").value), vae_batch: Number($("#vae-batch").value),
     vae_precision: $("#vae-precision").value==="auto"?($("#profile").value==="fast"?"half8":"bf16"):$("#vae-precision").value,
     reuse_step: $("#reuse-step").value ? Number($("#reuse-step").value) : null,
@@ -182,7 +184,7 @@ function selectedPreset(){
   return (state.presets||[]).find(p=>p.id===$("#preset").value);
 }
 function setPerformance(s){
-  for(const [key,id] of [["model","model"],["profile","profile"],["attention_staging","attention-staging"],["resident_blocks","resident-blocks"],["vae_precision","vae-precision"],["vae_overlap","vae-overlap"],["vae_batch","vae-batch"],["reuse_step","reuse-step"],["reuse_max_rel_l2","reuse-limit"]]){
+  for(const [key,id] of [["model","model"],["profile","profile"],["attention_staging","attention-staging"],["resident_blocks","resident-blocks"],["q4_preparation","q4-preparation"],["vae_precision","vae-precision"],["vae_overlap","vae-overlap"],["vae_batch","vae-batch"],["reuse_step","reuse-step"],["reuse_max_rel_l2","reuse-limit"]]){
     if(s[key]!==undefined)$("#"+id).value=s[key]??"";
   }
   if(s.checked_attention!==undefined)$("#checked-attention").checked=s.checked_attention;
@@ -333,6 +335,8 @@ function syncMetal() {
   const native=state.engine==="metal", bf16=$("#model").value==="bf16";
   $("#metal-settings").hidden=!native||Boolean(selectedPreset());
   $("#checked-attention").disabled=!native || !bf16;
+  $("#q4-preparation").disabled=!native || $("#model").value!=="q4" || $("#profile").value!=="fast";
+  if($("#q4-preparation").disabled)$("#q4-preparation").value="direct";
   const resident=Number($("#resident-blocks").value)||0;
   const singleRefine=state.draft.operation==="refine" && Number($("#steps").value)<=1;
   if(singleRefine)$("#resident-blocks").value=0;
@@ -501,6 +505,7 @@ function applySettings(entry, { size = true, seed = true } = {}) {
   if (m.profile) $("#profile").value = m.profile;
   $("#attention-staging").value=m.attention_staging??"auto";
   $("#resident-blocks").value=m.resident_blocks??0;
+  $("#q4-preparation").value=m.q4_preparation??"direct";
   $("#vae-precision").value=m.vae_precision??"auto";
   $("#vae-overlap").value=m.vae_overlap??64;
   $("#vae-batch").value=m.vae_batch??4;
@@ -564,6 +569,7 @@ function compose(operation = "generate", entry = null) {
     .forEach((n) => (n.hidden = operation === "generate" || state.engine==="metal"));
   $("#attention-staging").value="auto";
   $("#resident-blocks").value=0;
+  $("#q4-preparation").value="direct";
   $("#vae-precision").value="auto";
   $("#vae-overlap").value=64;
   $("#vae-batch").value=4;
@@ -762,6 +768,7 @@ async function submit(event) {
         preset,
         attention_staging:customMetal?$("#attention-staging").value:undefined,
         resident_blocks:customMetal?Number($("#resident-blocks").value):undefined,
+        q4_preparation:customMetal?$("#q4-preparation").value:undefined,
         vae_precision:customMetal?$("#vae-precision").value:undefined,
         vae_overlap: customMetal?Number($("#vae-overlap").value):undefined,
         vae_batch: customMetal?Number($("#vae-batch").value):undefined,

@@ -36,7 +36,8 @@
       "vae_overlap": 64,
       "vae_batch": 4,
       "reuse_step": null,
-      "reuse_max_rel_l2": null
+      "reuse_max_rel_l2": null,
+      "q4_preparation": "direct"
     },
     "operations": [
       "generate",

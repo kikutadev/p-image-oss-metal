@@ -43,6 +43,7 @@ pub(super) struct GenerationRequest {
     vae_precision: Option<String>,
     attention_staging: Option<String>,
     resident_blocks: Option<usize>,
+    q4_preparation: Option<String>,
     #[serde(default)]
     reuse_step: Option<usize>,
     #[serde(default)]
@@ -92,6 +93,7 @@ impl GenerationRequest {
                     && self.vae_batch.is_none()
                     && self.vae_precision.is_none()
                     && self.attention_staging.is_none()
+                    && self.q4_preparation.is_none()
                     && self.resident_blocks.is_none()
                     && self.reuse_step.is_none()
                     && self.reuse_max_rel_l2.is_none(),
@@ -120,6 +122,7 @@ impl GenerationRequest {
                     && self.vae_batch.is_none()
                     && self.vae_precision.is_none()
                     && self.attention_staging.is_none()
+                    && self.q4_preparation.is_none()
                     && self.resident_blocks.is_none(),
                 "native options require Metal"
             );
@@ -150,7 +153,7 @@ impl GenerationRequest {
                 "--model".into(),
                 self.model.name().into(),
                 "--profile".into(),
-                self.profile,
+                self.profile.clone(),
                 "--json".into(),
             ]);
         }
@@ -240,6 +243,17 @@ impl GenerationRequest {
                 "invalid attention staging"
             );
             args.extend(["--attention-staging".into(), v]);
+        }
+        if let Some(v) = self.q4_preparation {
+            ensure!(
+                matches!(v.as_str(), "direct" | "fused"),
+                "invalid Q4 preparation"
+            );
+            ensure!(
+                v != "fused" || self.model == Model::Q4 && self.profile == "fast",
+                "fused Q4 preparation requires Q4 fast profile"
+            );
+            args.extend(["--q4-preparation".into(), v]);
         }
         if let Some(v) = self.resident_blocks {
             ensure!(
@@ -552,6 +566,18 @@ mod tests {
         assert!(
             request(r#","preset":"speed""#)?
                 .arguments(&gallery, false)
+                .is_err()
+        );
+        let fused = request(r#","q4_preparation":"fused""#)?.arguments(&gallery, true)?;
+        assert!(fused.windows(2).any(|x| x == ["--q4-preparation", "fused"]));
+        assert!(
+            request(r#","q4_preparation":"bad""#)?
+                .arguments(&gallery, true)
+                .is_err()
+        );
+        assert!(
+            request(r#","preset":"speed","q4_preparation":"fused""#)?
+                .arguments(&gallery, true)
                 .is_err()
         );
         let native = request(r#","checked_attention":true"#)?.arguments(&gallery, true)?;
