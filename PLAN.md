@@ -210,3 +210,10 @@ Speed; qualify before changing default or adding presets.
   Next: fuse QKV layout/normalization only with exact phase validation,
   or investigate a genuinely different projection schedule. Recheck
   complete 50-layer workloads under matched load before promotion.
+
+## Milestone 43: high-resolution exact attention arithmetic
+Test checked scaled FP16 Q/K on the actual tiled Q4 renderer, using
+current FP32 shared staging as baseline. Measure all 50 layers where
+possible, compare output words, and retain full-precision fallback.
+Evaluate the cost of checking/packing and do not promote a route
+without matched output and timing evidence. No new dependencies.
