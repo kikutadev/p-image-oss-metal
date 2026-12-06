@@ -99,3 +99,15 @@ or private paths; sync README and UI evidence. Preserve private
 visibility and the existing licensing boundary.
 
 - Milestone 36: 4MP Quality actual GUI full render exact PNG/latent; model verification and cancellation exercised; README real GUI capture and resolution-aware comparison added. 8MP Speed cancelled due to concurrent memory pressure, no full-run result. Four-layer real 8MP wide-attention/GEMM diagnostic exact but no demonstrated speed gain; retain baseline. Half projection bounded recovery exact regression only. [Evidence](assets/independent-metal-release-acceptance.json). Remaining: quiet-host 8MP full BF16/Q4, final binary full render, GUI latent refine, fresh download path, isolated kernel/cache ablation.
+
+## Milestone 37: resident cache and projection locality
+Measure fused Q4 resident 0/4/8/16 with real 4MP input, two
+20-layer passes per independent process, per-route peak memory
+and exact output hashes; repeat zero as a load control. Do not
+extrapolate short stack measurements to full render. Investigate
+tile-major FP16 operand layout (contiguous K tiles) against the
+current production projection using actual high-resolution
+activations/weights; keep changes diagnostic unless a sustained
+gain including packing is demonstrated. Preserve current presets
+and release gates; avoid overlapping large cache runs with other
+generators.
