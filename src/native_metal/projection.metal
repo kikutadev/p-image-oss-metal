@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -100,13 +100,13 @@ inline void gemm(device const X* x,device const W* w,
             for(uint p=tid;p<(BM+BN)*BK/8;p+=THREADS){
                 if(p<BM*BK/8){
                     uint r=p/(BK/8),c=(p%(BK/8))*8;
-                    uint ai=PackedA?((r0/BM)*(s.k/BK)+kk/BK)*BM*BK+r*BK+c:(r0+r)*s.k+kk+c;
+                    uint ai=Packed8?((r0/BM)*(s.k/8)+(kk+c)/8)*BM*8+r*8:PackedA?((r0/BM)*(s.k/BK)+kk/BK)*BM*BK+r*BK+c:(r0+r)*s.k+kk+c;
                     uint4 z=r0+r<s.m?*reinterpret_cast<device const uint4*>(x+ai):uint4(0);
                     *reinterpret_cast<threadgroup uint4*>(a_tile+r*LD+c)=z;
                 }else{
                     uint t=p-BM*BK/8,r=t/(BK/8),c=(t%(BK/8))*8;
                     uint wr=c0+(GateFusion?r%OC:r);
-                    uint wi=PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
+                    uint wi=Packed8?((c0/BN)*(s.k/8)+(kk+c)/8)*BN*8+r*8:PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
                     uint4 z=wr<s.n?*reinterpret_cast<device const uint4*>(w+wi):uint4(0);
                     *reinterpret_cast<threadgroup uint4*>(b_tile+r*LD+c)=z;
                 }
@@ -310,6 +310,21 @@ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffe
 GEMM_HALF_TILE(gemm_half_tile_both8,8,true)
 
 #ifdef NATIVE_GEMM_TUNING
+// Physical layout remains the qualified 8-element tile; consume more
+// than one reduction tile per shared-memory staging iteration.
+#define GEMM_TILE8_STAGE(NAME,BK,PING) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[(PING?2:1)*64*(BK+8)/8],bv[(PING?2:1)*64*(BK+8)/8]; \
+ gemm<64,64,BK,half,ushort,false,4,true,false,8,half,half,half,1,half,true,false,false,PING,true,0,true,false,false,false,2,2,true,true>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+}
+GEMM_TILE8_STAGE(gemm_tile8_stage8_ping,8,true)
+GEMM_TILE8_STAGE(gemm_tile8_stage16,16,false)
+GEMM_TILE8_STAGE(gemm_tile8_stage16_ping,16,true)
+GEMM_TILE8_STAGE(gemm_tile8_stage32,32,false)
+
 #define GEMM_Q4_IMPL(NAME,BM,BN,BK,PING,LUT) \
 kernel void NAME(device const ushort* x [[buffer(0)]],device const uint* packed [[buffer(1)]], \
  device const ushort* scales [[buffer(2)]],device const ushort* biases [[buffer(3)]], \

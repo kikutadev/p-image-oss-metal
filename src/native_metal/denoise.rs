@@ -266,6 +266,11 @@ impl Runtime {
             layers > resident.len() && layers <= cp.block_count(),
             "invalid core layer range"
         );
+        let progress = |i: usize| {
+            if (i + 1).is_multiple_of(5) || i + 1 == layers {
+                eprintln!("DiT layer {}/{}", i + 1, layers);
+            }
+        };
         let first_streamed = resident.len();
         if !resident.is_empty() {
             for (i, entry) in resident.iter().enumerate() {
@@ -278,6 +283,7 @@ impl Runtime {
                     )?;
                 }
                 self.run_core_block(b)?;
+                progress(i);
             }
             self.restore_streaming_weights(
                 b,
@@ -294,13 +300,17 @@ impl Runtime {
         if let Some(spare) = spare.as_mut() {
             for i in first_streamed..layers - 1 {
                 self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
+                progress(i);
             }
             self.run_core_block(b)?;
+            progress(layers - 1);
         } else if let Some(packed) = packed.as_mut() {
             for i in first_streamed..layers - 1 {
                 self.run_q4_prefetch_next(cp, b, packed, i + 1, || modulation(cp, i + 1, temb))?;
+                progress(i);
             }
             self.run_core_block(b)?;
+            progress(layers - 1);
         } else {
             for i in first_streamed..layers {
                 if i > first_streamed {
@@ -313,6 +323,7 @@ impl Runtime {
                     )?;
                 }
                 self.run_core_block(b)?;
+                progress(i);
             }
         }
         if !resident.is_empty() {
@@ -909,6 +920,106 @@ mod tests {
                 println!(
                     "{}",
                     serde_json::json!({"wide":wide,"wide_gemm":wide_gemm,"width":width,"height":height,"tokens":tokens,"layers":4,"seconds":elapsed,"exact_elements":tokens as usize*H})
+                );
+            }
+            Ok(())
+        })
+    }
+
+    #[cfg(not(feature = "native-gemm-tuning"))]
+    #[test]
+    #[ignore = "requires actual 8MP Q4 model and prompt"]
+    fn q4_tiled_staging_real() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+            let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+            let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+                "P_IMAGE_TEST_CHECKPOINT",
+            )?))?;
+            let mut gpu = Runtime::new()?;
+            gpu.q4_cpu = true;
+            gpu.half_variant = Some(9);
+            gpu.q4_direct = 4;
+            let (width, height) = (3456, 2304);
+            let NativeFixture {
+                tokens,
+                x,
+                rows,
+                cos,
+                sin,
+            } = native_fixture(&gpu, &cp, &root, &prompt, width, height, 173)?;
+            ensure!(tokens >= 7863, "expected real 8MP prompt");
+            let emb = time_embedding(&cp, &SIGMAS)?;
+            let opts = CompileOptions::new();
+            opts.set_language_version(MTLLanguageVersion::V3_1);
+            opts.set_fast_math_enabled(false);
+            let lib = gpu
+                .device
+                .new_library_with_source(
+                    concat!(
+                        "#define NATIVE_GEMM_TUNING 1\n",
+                        include_str!("projection.metal")
+                    ),
+                    &opts,
+                )
+                .map_err(anyhow::Error::msg)?;
+            let names = [
+                "gemm_half_tile_both8",
+                "gemm_tile8_stage8_ping",
+                "gemm_tile8_stage16",
+                "gemm_tile8_stage16_ping",
+                "gemm_tile8_stage32",
+            ];
+            let pipelines = names
+                .iter()
+                .map(|name| {
+                    let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let mut expected = None;
+            for index in [0usize, 1, 2, 3, 4, 4, 3, 2, 1, 0] {
+                gpu.replace_tiled_gemm_for_test(pipelines[index].clone());
+                let (seconds, output) = objc::rc::autoreleasepool(|| -> Result<_> {
+                    let mods = modulation(&cp, 0, &emb[0])?;
+                    let mut b = gpu.core_block_render(
+                        &cp,
+                        BlockInput {
+                            tokens,
+                            x: &x,
+                            rows: &rows,
+                            cos: &cos,
+                            sin: &sin,
+                            modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                        },
+                    )?;
+                    let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+                    let start = Instant::now();
+                    gpu.run_denoise_layers(
+                        &cp,
+                        &mut b,
+                        &[],
+                        &mut None,
+                        &mut spare,
+                        &mut None,
+                        &emb[0],
+                        2,
+                    )?;
+                    Ok((
+                        start.elapsed().as_secs_f64(),
+                        read_words(&b.output).to_vec(),
+                    ))
+                })?;
+                if let Some(ref a) = expected {
+                    assert_eq!(a, &output, "{}", names[index]);
+                } else {
+                    expected = Some(output);
+                }
+                println!(
+                    "{}",
+                    serde_json::json!({"route":names[index],"width":width,"height":height,"tokens":tokens,"layers":2,"seconds":seconds,"exact_words":tokens as usize*H})
                 );
             }
             Ok(())
