@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -100,12 +100,14 @@ inline void gemm(device const X* x,device const W* w,
             for(uint p=tid;p<(BM+BN)*BK/8;p+=THREADS){
                 if(p<BM*BK/8){
                     uint r=p/(BK/8),c=(p%(BK/8))*8;
-                    uint4 z=r0+r<s.m?*reinterpret_cast<device const uint4*>(x+(r0+r)*s.k+kk+c):uint4(0);
+                    uint ai=PackedA?((r0/BM)*(s.k/BK)+kk/BK)*BM*BK+r*BK+c:(r0+r)*s.k+kk+c;
+                    uint4 z=r0+r<s.m?*reinterpret_cast<device const uint4*>(x+ai):uint4(0);
                     *reinterpret_cast<threadgroup uint4*>(a_tile+r*LD+c)=z;
                 }else{
                     uint t=p-BM*BK/8,r=t/(BK/8),c=(t%(BK/8))*8;
                     uint wr=c0+(GateFusion?r%OC:r);
-                    uint4 z=wr<s.n?*reinterpret_cast<device const uint4*>(w+(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c):uint4(0);
+                    uint wi=PackedW?((c0/BN)*(s.k/BK)+kk/BK)*BN*BK+r*BK+c:(wr+(GateFusion && r>=OC?s.n:0))*s.k+kk+c;
+                    uint4 z=wr<s.n?*reinterpret_cast<device const uint4*>(w+wi):uint4(0);
                     *reinterpret_cast<threadgroup uint4*>(b_tile+r*LD+c)=z;
                 }
             }
@@ -521,6 +523,29 @@ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffe
 GEMM_HALF_WIDELOAD(gemm_half_shape_wideload8,8,false)
 GEMM_HALF_WIDELOAD(gemm_half_shape_wideload16,16,false)
 GEMM_HALF_WIDELOAD(gemm_half_shape_wideload8_ping,8,true)
+// Diagnostic layout: [64-row tile, reduction tile, row, eight half values].
+// Unlike row-major storage, the workgroup's 128-bit operand reads are adjacent.
+// Pad the final row tile explicitly; preserve the original per-64-row scales.
+kernel void pack_half_tile64(device const uint4* x [[buffer(0)]],device uint4* y [[buffer(1)]],
+ constant Shape& s [[buffer(2)]],uint i [[thread_position_in_grid]]) {
+    uint groups=(s.m+63)/64, bk=s.n/8, k=s.k/8;
+    if(i>=groups*64*k)return;
+    uint row=(i/(64*k))*64+(i/bk)%64;
+    uint col=((i%(64*k))/(64*bk))*bk+i%bk;
+    y[i]=row<s.m?x[row*k+col]:uint4(0);
+}
+#define GEMM_HALF_TILE(NAME,BK,PA) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[64*(BK+8)/8],bv[64*(BK+8)/8]; \
+ gemm<64,64,BK,half,ushort,false,4,true,false,8,half,half,half,1,half,true,false,false,false,true,0,true,false,false,false,2,2,PA>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+}
+GEMM_HALF_TILE(gemm_half_tile_w8,8,false)
+GEMM_HALF_TILE(gemm_half_tile_both8,8,true)
+GEMM_HALF_TILE(gemm_half_tile_both16,16,true)
+GEMM_HALF_TILE(gemm_half_tile_both32,32,true)
 #define GEMM_NATIVE_LOAD(NAME,BK) \
 kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
  device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \

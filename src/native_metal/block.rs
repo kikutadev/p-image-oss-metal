@@ -1826,6 +1826,139 @@ impl Runtime {
         Ok(serde_json::json!({"tokens":m,"workspace_bytes":packed.length(),"projections":result}))
     }
 
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn benchmark_half_tile_layout(&self, b: &mut CoreBlock) -> Result<()> {
+        ensure!(
+            b.weight_scales.is_some() && !b.compact,
+            "requires prepared half noncompact block"
+        );
+        self.run_core_block(b)?;
+        let m = b.tokens;
+        let attn = self.buffer((m * A * 2) as usize)?;
+        self.dispatch(
+            &self.core.attention_register8,
+            &[&b.q, &b.k, &b.v, &attn],
+            Shape { m, n: HEADS, k: D },
+            groups(m.div_ceil(64), HEADS),
+            256,
+        )?;
+        let opts = CompileOptions::new();
+        opts.set_language_version(MTLLanguageVersion::V3_1);
+        opts.set_fast_math_enabled(false);
+        let lib = self
+            .device
+            .new_library_with_source(
+                concat!(
+                    "#define NATIVE_GEMM_TUNING 1\n",
+                    include_str!("projection.metal")
+                ),
+                &opts,
+            )
+            .map_err(anyhow::Error::msg)?;
+        let pipeline = |name: &str| -> Result<ComputePipelineState> {
+            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+            self.device
+                .new_compute_pipeline_state_with_function(&f)
+                .map_err(anyhow::Error::msg)
+        };
+        let pack = pipeline("pack_half_tile64")?;
+        let variants = [
+            ("weight8", 8, false, "gemm_half_tile_w8"),
+            ("both8", 8, true, "gemm_half_tile_both8"),
+            ("both16", 16, true, "gemm_half_tile_both16"),
+            ("both32", 32, true, "gemm_half_tile_both32"),
+        ];
+        let pipelines = variants
+            .iter()
+            .map(|v| pipeline(v.3))
+            .collect::<Result<Vec<_>>>()?;
+        let scratch = self.half_workspace(b)?;
+        for (index, ((name, n, k), x)) in PROJECTIONS
+            .into_iter()
+            .zip([&b.h1, &attn, &b.h2, &b.hidden])
+            .enumerate()
+        {
+            let w = &b.weights[index];
+            let sb = &b.weight_scales.as_ref().unwrap()[index];
+            let a = self.buffer((m * n * 2) as usize)?;
+            let z = self.buffer((m * n * 2) as usize)?;
+            let pa = self.buffer((m.div_ceil(64) * 64 * k * 2) as usize)?;
+            let pw = self.buffer((n.div_ceil(64) * 64 * k * 2) as usize)?;
+            let sh = Shape { m, n, k };
+            self.dispatch(
+                &self.core.half_pack,
+                &[x, &scratch.a, &scratch.sa],
+                Shape { m, n: 0, k },
+                groups(m.div_ceil(64), 1),
+                256,
+            )?;
+            let baseline = |dest: &BufferRef| {
+                self.dispatch(
+                    &self.core.cpu_half_gemm,
+                    &[&scratch.a, w, dest, &scratch.sa, sb],
+                    sh,
+                    groups(n.div_ceil(64), m.div_ceil(64)),
+                    128,
+                )
+            };
+            baseline(&a)?;
+            let mut results = Vec::new();
+            for (i, (label, bk, both, _)) in variants.iter().enumerate() {
+                let repack = |src: &BufferRef, dest: &BufferRef, rows: u32| {
+                    self.dispatch(
+                        &pack,
+                        &[src, dest],
+                        Shape { m: rows, n: *bk, k },
+                        linear_groups(rows.div_ceil(64) * 64 * k / 8),
+                        128,
+                    )
+                };
+                let wp = repack(w, &pw, n)?;
+                let ap = if *both {
+                    repack(&scratch.a, &pa, m)?
+                } else {
+                    0.
+                };
+                let src = if *both { &pa } else { &scratch.a };
+                let run = || {
+                    self.dispatch(
+                        &pipelines[i],
+                        &[src, &pw, &z, &scratch.sa, sb],
+                        sh,
+                        groups(n.div_ceil(64), m.div_ceil(64)),
+                        128,
+                    )
+                };
+                run()?;
+                ensure!(
+                    read_words(&a) == read_words(&z),
+                    "layout changed {name} {label}"
+                );
+                let mut old = Vec::new();
+                let mut new = Vec::new();
+                for j in 0..4 {
+                    if j % 2 == 0 {
+                        old.push(baseline(&a)?);
+                        new.push(run()?);
+                    } else {
+                        new.push(run()?);
+                        old.push(baseline(&a)?);
+                    }
+                }
+                ensure!(
+                    read_words(&a) == read_words(&z),
+                    "layout changed {name} {label}"
+                );
+                results.push(serde_json::json!({"layout":label,"baseline_ms":old,"candidate_ms":new,"weight_pack_ms":wp,"activation_repack_ms":ap,"exact":true}));
+            }
+            println!(
+                "{}",
+                serde_json::json!({"projection":name,"tokens":m,"n":n,"k":k,"variants":results})
+            );
+        }
+        Ok(())
+    }
+
     #[cfg(feature = "native-gemm-tuning")]
     pub fn benchmark_half_shapes(&self, b: &mut CoreBlock) -> Result<serde_json::Value> {
         self.run_core_block(b)?;

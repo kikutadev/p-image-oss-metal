@@ -917,6 +917,46 @@ mod tests {
 
     #[cfg(not(feature = "native-gemm-tuning"))]
     #[test]
+    #[ignore = "requires installed Q4 and reference 4MP prompt"]
+    fn q4_half_tile_layout_real() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+            let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+            let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+                "P_IMAGE_TEST_CHECKPOINT",
+            )?))?;
+            let mut gpu = Runtime::new()?;
+            gpu.q4_cpu = true;
+            gpu.half_variant = Some(9);
+            gpu.q4_direct = 3;
+            let NativeFixture {
+                tokens,
+                x,
+                rows,
+                cos,
+                sin,
+            } = native_fixture(&gpu, &cp, &root, &prompt, 1664, 2432, 42)?;
+            ensure!(tokens == 4039, "expected reference 4MP prompt");
+            let emb = time_embedding(&cp, &SIGMAS)?;
+            let mods = modulation(&cp, 0, &emb[0])?;
+            let mut b = gpu.core_block(
+                &cp,
+                0,
+                BlockInput {
+                    tokens,
+                    x: &x,
+                    rows: &rows,
+                    cos: &cos,
+                    sin: &sin,
+                    modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                },
+            )?;
+            gpu.benchmark_half_tile_layout(&mut b)
+        })
+    }
+
+    #[cfg(not(feature = "native-gemm-tuning"))]
+    #[test]
     #[ignore = "requires installed Q4 checkpoint; run each cache count in a separate process"]
     fn q4_resident_native_real() -> Result<()> {
         objc::rc::autoreleasepool(|| {
