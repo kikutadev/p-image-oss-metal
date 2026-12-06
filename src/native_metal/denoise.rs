@@ -737,6 +737,146 @@ mod tests {
             Ok(())
         })
     }
+    struct NativeFixture {
+        tokens: u32,
+        x: Vec<u16>,
+        rows: Vec<u32>,
+        cos: Vec<u16>,
+        sin: Vec<u16>,
+    }
+    fn native_fixture(
+        gpu: &Runtime,
+        cp: &Checkpoint,
+        root: &std::path::Path,
+        prompt: &str,
+        width: u32,
+        height: u32,
+        seed: u64,
+    ) -> Result<NativeFixture> {
+        let ids = Runtime::tokenize_text(root, prompt)?;
+        let cond = gpu
+            .condition_text(root, &ids, |_| {})?
+            .into_iter()
+            .map(bf16)
+            .collect::<Vec<_>>();
+        let text = gpu.refine_text(cp, &cond)?;
+        drop(cond);
+        let (h, w) = (height / 16, width / 16);
+        let (rows, cos, sin) = rotary(ids.len(), h, w);
+        let tokens = rows.len() as u32;
+
+        let (video, audio) = gpu.initial_noise(h, w, seed)?;
+        let (vp, ap) = (
+            gpu.head(cp, "video_patch_proj", H, 96)?,
+            gpu.head(cp, "audio_patch_proj", H, 32)?,
+        );
+        let x = gpu.buffer(tokens as usize * H * 2)?;
+        let video = gpu.upload(fbytes(&video))?;
+        let audio = gpu.upload(fbytes(&audio))?;
+        unsafe {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), x.contents().cast::<u16>(), text.len());
+        }
+        gpu.submit(|cb| {
+            for (sample, head, m, n, k) in [
+                (&audio, &ap, 4, 32, ids.len() as u32),
+                (&video, &vp, h * w / 4, 96, ids.len() as u32 + 4),
+            ] {
+                Runtime::encode(
+                    cb,
+                    &gpu.denoiser.patch,
+                    &[sample, &head.w, &head.b, &x],
+                    Shape { m, n, k },
+                    groups((m * H as u32).div_ceil(4)),
+                    128,
+                );
+            }
+        })?;
+        let x = read_words(&x).to_vec();
+        Ok(NativeFixture {
+            tokens,
+            x,
+            rows,
+            cos,
+            sin,
+        })
+    }
+
+    // Uses the same production kernels and activation reuse as public generation.
+    // No tuning-only build, fixture from another runtime, or reduced image size.
+    #[cfg(not(feature = "native-gemm-tuning"))]
+    #[test]
+    #[ignore = "requires installed Q4 components and real high-resolution prompt"]
+    fn q4_wide_attention_native_real() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+            let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+            let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+                "P_IMAGE_TEST_CHECKPOINT",
+            )?))?;
+            ensure!(cp.format == (Format::AffineQ4 { group: 64 }), "Q4 required");
+            let mut gpu = Runtime::new()?;
+            gpu.q4_cpu = true;
+            gpu.half_variant = Some(9);
+            gpu.q4_direct = 3;
+            let width = 3456;
+            let height = 2304;
+            let NativeFixture {
+                tokens,
+                x,
+                rows,
+                cos,
+                sin,
+            } = native_fixture(&gpu, &cp, &root, &prompt, width, height, 173)?;
+            ensure!(tokens >= 7863, "expected real high-resolution input");
+            let emb = time_embedding(&cp, &SIGMAS)?;
+            let mut expected = None;
+            // ABBA with the same four layers and actual first-step input.
+            for wide in [false, true, true, false] {
+                gpu.wide_attention = Some(wide);
+                let (elapsed, output) = objc::rc::autoreleasepool(|| -> Result<_> {
+                    let mods = modulation(&cp, 0, &emb[0])?;
+                    let mut b = gpu.core_block_render(
+                        &cp,
+                        BlockInput {
+                            tokens,
+                            x: &x,
+                            rows: &rows,
+                            cos: &cos,
+                            sin: &sin,
+                            modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                        },
+                    )?;
+                    let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+                    let start = Instant::now();
+                    gpu.run_denoise_layers(
+                        &cp,
+                        &mut b,
+                        &[],
+                        &mut None,
+                        &mut spare,
+                        &mut None,
+                        &emb[0],
+                        4,
+                    )?;
+                    Ok((
+                        start.elapsed().as_secs_f64(),
+                        read_words(&b.output).to_vec(),
+                    ))
+                })?;
+                if let Some(ref a) = expected {
+                    assert_eq!(a, &output, "wide {wide}");
+                } else {
+                    expected = Some(output);
+                }
+                println!(
+                    "{}",
+                    serde_json::json!({"wide":wide,"width":width,"height":height,"tokens":tokens,"layers":4,"seconds":elapsed,"exact_elements":tokens as usize*H})
+                );
+            }
+            Ok(())
+        })
+    }
+
     #[cfg(feature = "native-gemm-tuning")]
     #[test]
     #[ignore = "requires installed Q4 checkpoint and real 4MP prompt"]
@@ -752,49 +892,14 @@ mod tests {
             gpu.q4_cpu = true;
             gpu.half_variant = Some(9);
             gpu.q4_direct = 1;
-            let ids = Runtime::tokenize_text(&root, &prompt)?;
-            let cond = gpu
-                .condition_text(&root, &ids, |_| {})?
-                .into_iter()
-                .map(bf16)
-                .collect::<Vec<_>>();
-            let text = gpu.refine_text(&cp, &cond)?;
-            drop(cond);
-            let (h, w) = (2432 / 16, 1664 / 16);
-            let (rows, cos, sin) = rotary(ids.len(), h, w);
-            let tokens = rows.len() as u32;
+            let NativeFixture {
+                tokens,
+                x,
+                rows,
+                cos,
+                sin,
+            } = native_fixture(&gpu, &cp, &root, &prompt, 1664, 2432, 42)?;
             ensure!(tokens == 4039, "expected reference 4MP prompt");
-            let (video, audio) = gpu.initial_noise(h, w, 42)?;
-            let (vp, ap) = (
-                gpu.head(&cp, "video_patch_proj", H, 96)?,
-                gpu.head(&cp, "audio_patch_proj", H, 32)?,
-            );
-            let x = gpu.buffer(tokens as usize * H * 2)?;
-            let video = gpu.upload(fbytes(&video))?;
-            let audio = gpu.upload(fbytes(&audio))?;
-            unsafe {
-                std::ptr::copy_nonoverlapping(
-                    text.as_ptr(),
-                    x.contents().cast::<u16>(),
-                    text.len(),
-                );
-            }
-            gpu.submit(|cb| {
-                for (sample, head, m, n, k) in [
-                    (&audio, &ap, 4, 32, ids.len() as u32),
-                    (&video, &vp, h * w / 4, 96, ids.len() as u32 + 4),
-                ] {
-                    Runtime::encode(
-                        cb,
-                        &gpu.denoiser.patch,
-                        &[sample, &head.w, &head.b, &x],
-                        Shape { m, n, k },
-                        groups((m * H as u32).div_ceil(4)),
-                        128,
-                    );
-                }
-            })?;
-            let x = read_words(&x).to_vec();
             let temb = time_embedding(&cp, &SIGMAS)?;
             let mut expected = None;
             // A/B/C/C/B/A, same input and timestep; report setup separately.
