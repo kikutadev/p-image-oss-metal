@@ -90,7 +90,10 @@ fn convert_projection(key: &str, view: TensorView<'_>) -> Result<Vec<Tensor>> {
     let mut biases = Vec::with_capacity(rows * groups * 2);
     for row in 0..rows {
         let start = original_row(key, row) * cols * 2;
-        for group in view.data()[start..start + cols * 2].chunks_exact(GROUP * 2) {
+        for group in view.data()[start..start + cols * 2]
+            .as_chunks::<{ GROUP * 2 }>()
+            .0
+        {
             let (w, s, b) = quantize_group(group)?;
             packed.extend_from_slice(&w);
             scales.extend_from_slice(&s.to_le_bytes());

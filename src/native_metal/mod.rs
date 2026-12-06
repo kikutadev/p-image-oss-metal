@@ -196,6 +196,8 @@ impl Runtime {
             Ok("0") => 0,
             #[cfg(feature = "native-gemm-tuning")]
             Ok("2") => 2,
+            #[cfg(feature = "native-gemm-tuning")]
+            Ok("3") => 3,
             Err(std::env::VarError::NotPresent) => {
                 if cfg!(feature = "native-gemm-tuning") {
                     0
@@ -203,7 +205,7 @@ impl Runtime {
                     1
                 }
             }
-            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1 (0 and 2 are tuning-only)"),
+            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1 (0, 2 and 3 are tuning-only)"),
         };
         let device = Device::system_default().context("Metal GPU unavailable")?;
         let opts = CompileOptions::new();

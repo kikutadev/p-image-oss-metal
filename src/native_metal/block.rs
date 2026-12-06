@@ -487,6 +487,88 @@ fn expand_q4_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u16]) -
     Ok(())
 }
 
+// Fuse Q4 decoding and FP16 packing. Determine the same BF16 maximum from
+// the actual minimum/maximum nibble of each affine group (monotonic FMA
+// and BF16 rounding), then convert only its 16 possible values to half.
+// No expanded BF16 stripe is written or scanned by this path.
+#[cfg(target_arch = "aarch64")]
+fn expand_q4_half_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u16]) -> Result<f32> {
+    use std::arch::aarch64::*;
+    ensure!(
+        !out.is_empty()
+            && out.len().is_multiple_of(64)
+            && packed.len() == out.len() / 2
+            && scales.len() == out.len() / 32
+            && biases.len() == scales.len(),
+        "invalid fused Q4 shape"
+    );
+    unsafe {
+        let mask = vdupq_n_u8(15);
+        let mut max = 0u16;
+        for (g, p) in packed.as_chunks::<32>().0.iter().enumerate() {
+            let x = vld1q_u8(p.as_ptr());
+            let y = vld1q_u8(p.as_ptr().add(16));
+            let lo = vminq_u8(vandq_u8(x, mask), vandq_u8(y, mask));
+            let hi = vminq_u8(vshrq_n_u8::<4>(x), vshrq_n_u8::<4>(y));
+            let min_q = vminvq_u8(vminq_u8(lo, hi));
+            let lo = vmaxq_u8(vandq_u8(x, mask), vandq_u8(y, mask));
+            let hi = vmaxq_u8(vshrq_n_u8::<4>(x), vshrq_n_u8::<4>(y));
+            let max_q = vmaxvq_u8(vmaxq_u8(lo, hi));
+            let a = from_bf16(u16::from_le_bytes([scales[g * 2], scales[g * 2 + 1]]));
+            let b = from_bf16(u16::from_le_bytes([biases[g * 2], biases[g * 2 + 1]]));
+            ensure!(a.is_finite() && b.is_finite(), "nonfinite Q4 group");
+            max = max
+                .max(bf16((min_q as f32).mul_add(a, b)) & 0x7fff)
+                .max(bf16((max_q as f32).mul_add(a, b)) & 0x7fff);
+        }
+        ensure!(max < 0x7f80, "nonfinite BF16 weight");
+        let exponent = i32::from(max >> 7) - 127;
+        let shift = if max == 0 {
+            0
+        } else {
+            (14 - exponent).clamp(-32, 32)
+        };
+        ensure!(exponent + shift <= 14, "half packing range overflow");
+        let factor = f32::from_bits(((shift + 127) as u32) << 23);
+        let base = vld1q_f32([0f32, 1., 2., 3.].as_ptr());
+        let round_mask = vdupq_n_u32(0x7fff);
+        let one = vdupq_n_u32(1);
+        for (g, dst) in out.as_chunks_mut::<64>().0.iter_mut().enumerate() {
+            let a = from_bf16(u16::from_le_bytes([scales[g * 2], scales[g * 2 + 1]]));
+            let b = from_bf16(u16::from_le_bytes([biases[g * 2], biases[g * 2 + 1]]));
+            let mut table = [0u16; 16];
+            for i in 0..4 {
+                let q = vaddq_f32(base, vdupq_n_f32((i * 4) as f32));
+                let z = vfmaq_n_f32(vdupq_n_f32(b), q, a);
+                let bits = vreinterpretq_u32_f32(z);
+                let round = vaddq_u32(round_mask, vandq_u32(vshrq_n_u32::<16>(bits), one));
+                let bf = vshrn_n_u32::<16>(vaddq_u32(bits, round));
+                let scaled = vmulq_n_f32(vreinterpretq_f32_u32(vshll_n_u16::<16>(bf)), factor);
+                let h: uint16x4_t;
+                std::arch::asm!("fcvtn {out:v}.4h, {x:v}.4s",out=out(vreg)h,x=in(vreg)scaled,options(nomem,nostack,preserves_flags));
+                vst1_u16(table.as_mut_ptr().add(i * 4), h);
+            }
+            let t0 = vreinterpretq_u8_u16(vld1q_u16(table.as_ptr()));
+            let t1 = vreinterpretq_u8_u16(vld1q_u16(table.as_ptr().add(8)));
+            let low = vuzp1q_u8(t0, t1);
+            let high = vuzp2q_u8(t0, t1);
+            for j in 0..2 {
+                let q = vld1q_u8(packed.as_ptr().add(g * 32 + j * 16));
+                let a = vandq_u8(q, mask);
+                let b = vshrq_n_u8::<4>(q);
+                for (k, idx) in [vzip1q_u8(a, b), vzip2q_u8(a, b)].into_iter().enumerate() {
+                    let lo = vqtbl1q_u8(low, idx);
+                    let hi = vqtbl1q_u8(high, idx);
+                    let ptr = dst.as_mut_ptr().add(j * 32 + k * 16).cast::<u8>();
+                    vst1q_u8(ptr, vzip1q_u8(lo, hi));
+                    vst1q_u8(ptr.add(16), vzip2q_u8(lo, hi));
+                }
+            }
+        }
+        Ok(f32::from_bits(((127 - shift) as u32) << 23))
+    }
+}
+
 impl Runtime {
     fn allocate_half_scales(&self) -> Result<[Buffer; 4]> {
         PROJECTIONS
@@ -824,7 +906,7 @@ impl Runtime {
                             }
                             return Ok(());
                         }
-                        if self.q4_direct == 1 {
+                        if matches!(self.q4_direct, 1 | 3) {
                             // Four workers each own a bounded staging chunk.
                             // Read 512 rows at a time, then convert each
                             // 64-row scale group while it is cache-local.
@@ -855,14 +937,20 @@ impl Runtime {
                                 for (j, stripe) in rows.chunks_mut(64 * k as usize).enumerate() {
                                     let off = j * 64 * k as usize;
                                     let len = stripe.len();
-                                    expand_q4_cpu(
+                                    let (p, a, b) = (
                                         &p[off / 2..(off + len) / 2],
                                         &a[off / 32..(off + len) / 32],
                                         &b[off / 32..(off + len) / 32],
-                                        stripe,
-                                    )?;
-                                    if let Some(factors) = factors.as_deref_mut() {
-                                        factors[i * 8 + j] = pack_half_cpu_group(stripe)?;
+                                    );
+                                    if self.q4_direct == 3
+                                        && let Some(factors) = factors.as_deref_mut()
+                                    {
+                                        factors[i * 8 + j] = expand_q4_half_cpu(p, a, b, stripe)?;
+                                    } else {
+                                        expand_q4_cpu(p, a, b, stripe)?;
+                                        if let Some(factors) = factors.as_deref_mut() {
+                                            factors[i * 8 + j] = pack_half_cpu_group(stripe)?;
+                                        }
                                     }
                                 }
                             }
@@ -2907,6 +2995,57 @@ mod tests {
             Ok(())
         })
     }
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn fused_q4_half_matches_two_pass() -> Result<()> {
+        for mode in 0..7 {
+            let packed = (0..1024)
+                .map(|i| match mode {
+                    0 => 0,
+                    1 => 0xff,
+                    2 => 0x77,
+                    3 => 0x26,
+                    _ => ((i * 137 + 29) % 256) as u8,
+                })
+                .collect::<Vec<_>>();
+            let scales = (0..32)
+                .map(|i| {
+                    bf16(if mode == 5 {
+                        0.
+                    } else {
+                        (i as f32 % 19. - 9.) * 0.0037
+                    })
+                })
+                .collect::<Vec<_>>();
+            let biases = (0..32)
+                .map(|i| {
+                    bf16(if mode == 6 {
+                        0.
+                    } else {
+                        (i as f32 % 23. - 11.) * 0.0029
+                    })
+                })
+                .collect::<Vec<_>>();
+            let mut a = vec![0u16; 2048];
+            let mut b = a.clone();
+            expand_q4_cpu(
+                &packed,
+                words_as_bytes(&scales),
+                words_as_bytes(&biases),
+                &mut a,
+            )?;
+            let sa = pack_half_cpu_group(&mut a)?;
+            let sb = expand_q4_half_cpu(
+                &packed,
+                words_as_bytes(&scales),
+                words_as_bytes(&biases),
+                &mut b,
+            )?;
+            assert_eq!(sa.to_bits(), sb.to_bits(), "mode {mode}");
+            assert_eq!(a, b, "mode {mode}");
+        }
+        Ok(())
+    }
     #[cfg(all(feature = "native-gemm-tuning", target_arch = "aarch64"))]
     #[test]
     #[ignore = "requires actual Q4 checkpoint; CPU-only weight preparation comparison"]
@@ -2930,10 +3069,10 @@ mod tests {
                 .try_into()
                 .map_err(|_| anyhow::anyhow!("invalid weights"))?;
             let scales = gpu.allocate_half_scales()?;
-            let mut times = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+            let mut times = [Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()];
             let mut expected = None;
             use std::hash::{Hash, Hasher};
-            for mode in [0usize, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3] {
+            for mode in [0usize, 1, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4] {
                 gpu.q4_direct = mode.saturating_sub(1) as u8;
                 let start = Instant::now();
                 if mode == 0 {
@@ -2966,7 +3105,7 @@ mod tests {
             }
             println!(
                 "{}",
-                serde_json::json!({"separate_seconds":times[0],"striped_seconds":times[1],"direct_seconds":times[2],"inplace_seconds":times[3],"weight_elements":PROJECTIONS.iter().map(|&(_,n,k)|n as u64*k as u64).sum::<u64>(),"hash":format!("{:016x}",expected.unwrap())})
+                serde_json::json!({"separate_seconds":times[0],"striped_seconds":times[1],"direct_seconds":times[2],"inplace_seconds":times[3],"fused_seconds":times[4],"weight_elements":PROJECTIONS.iter().map(|&(_,n,k)|n as u64*k as u64).sum::<u64>(),"hash":format!("{:016x}",expected.unwrap())})
             );
             Ok(())
         })

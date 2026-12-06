@@ -158,14 +158,7 @@ pub(crate) fn run(args: &[String], native: bool) -> Result<()> {
             "--no-open" => open = false,
             "--port" => port = it.next().context("missing port")?.parse()?,
             "--help" | "-h" => {
-                println!(
-                    "Usage: {} ui [--port 7868] [--no-open]",
-                    if native {
-                        "p-image-oss-metal"
-                    } else {
-                        "p-image-oss-metal"
-                    }
-                );
+                println!("Usage: p-image-oss-metal ui [--port 7868] [--no-open]");
                 return Ok(());
             }
             _ => bail!("unknown UI option {a}"),

@@ -115,7 +115,6 @@ impl Checkpoint {
         )
     }
     /// Indexed, unquantized text tower.
-
     pub(crate) fn open_dense_index(path: &Path) -> Result<Self> {
         Self::open_indexed(path, Format::PublisherBf16)
     }
@@ -159,7 +158,6 @@ impl Checkpoint {
     }
     /// Read the validated tensor payload straight into caller-owned memory.
     /// No weight pages are faulted into this process's mmap by this path.
-
     pub(crate) fn read_into(&self, key: &str, dest: &mut [u8]) -> Result<()> {
         let t = self.view(key)?;
         ensure!(
@@ -170,7 +168,6 @@ impl Checkpoint {
     }
     /// Positional read of a bounded tensor subrange. Metadata validation
     /// does not touch mapped payload pages.
-
     pub(crate) fn read_range_into(&self, key: &str, offset: usize, dest: &mut [u8]) -> Result<()> {
         use std::os::unix::fs::FileExt;
         let i = *self
