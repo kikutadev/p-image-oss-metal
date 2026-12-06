@@ -1,0 +1,272 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "gui_refine": {
+    "condition_seconds": 3.114036375,
+    "decode_seconds": 215.383598,
+    "denoise_seconds": 260.624546083,
+    "evaluated_layers": 50,
+    "height": 3360,
+    "max_rss_bytes": 3802300416,
+    "peak_footprint_bytes": 3261699616,
+    "prepare_seconds": 0.406705209,
+    "q4_cpu_mode": 4,
+    "q4_prefetch": false,
+    "request_seconds": 480.133355083,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      0.528718,
+      0.0
+    ],
+    "steps": 1,
+    "steps_seconds": [
+      260.181343917
+    ],
+    "tokens": 83,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 216,
+    "width": 2304,
+    "png_sha256": "2ac833da08599f693b636b465e9acfae66b6b60c78b4b67906d3f4dd5ca512d3",
+    "latent_sha256": "e8de6428a7e4c8e9fa1fd68d8a0625d3f83b7d213ab91da5c63f8c077ee1604c",
+    "latent_nonfinite": 0,
+    "settings": {
+      "model": "q4",
+      "profile": "fast",
+      "attention_staging": "auto",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "q4_preparation": "tiled",
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": null,
+      "reuse_max_rel_l2": null
+    },
+    "scope": "Actual browser refinement of a retained real Q4 4MP PNG/latent pair seeded in isolated gallery; one step, output saved, provenance/recipe validated. No aesthetic improvement claim. Contending H3/Anima; not a speed ranking.",
+    "input_size": [
+      1664,
+      2432
+    ],
+    "renderer_revision": "b9f65e6",
+    "context": {
+      "system": [
+        "Mon Dec  7 02:40:52 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 78%",
+        "vm.swapusage: total = 3072.00M  used = 1811.62M  free = 1260.38M  (encrypted)",
+        "Mon Dec  7 02:49:40 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 66%",
+        "vm.swapusage: total = 3072.00M  used = 2013.31M  free = 1058.69M  (encrypted)"
+      ],
+      "competing_generators_sampled": [
+        "Anima",
+        "H3"
+      ]
+    },
+    "visual_review": "Face, dress, floral bouquet and composition remain coherent; finer texture, no major new defects on overview."
+  },
+  "staging_initial": {
+    "routes": [
+      {
+        "route": "gemm_half_tile_both8",
+        "seconds": [
+          9.457846959,
+          5.063868333
+        ],
+        "median_seconds": 7.260857646
+      },
+      {
+        "route": "gemm_tile8_stage8_ping",
+        "seconds": [
+          7.448246333,
+          6.071694791
+        ],
+        "median_seconds": 6.7599705619999995
+      },
+      {
+        "route": "gemm_tile8_stage16",
+        "seconds": [
+          4.804106333,
+          7.204868417
+        ],
+        "median_seconds": 6.004487375
+      },
+      {
+        "route": "gemm_tile8_stage16_ping",
+        "seconds": [
+          5.920851083,
+          7.237755875
+        ],
+        "median_seconds": 6.579303479
+      },
+      {
+        "route": "gemm_tile8_stage32",
+        "seconds": [
+          6.942493167,
+          7.246973375
+        ],
+        "median_seconds": 7.094733271
+      }
+    ],
+    "all_exact": true,
+    "tokens": 7995,
+    "output_words": 42981120,
+    "layers": 2,
+    "width": 3456,
+    "height": 2304,
+    "peak_footprint_bytes": 3802369240,
+    "max_rss_bytes": 2655518720,
+    "context": {
+      "system": [
+        "Mon Dec  7 02:49:41 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 66%",
+        "vm.swapusage: total = 3072.00M  used = 2013.31M  free = 1058.69M  (encrypted)"
+      ],
+      "competing_generators_sampled": [
+        "H3"
+      ]
+    },
+    "scope": "Two layers per route, reverse order, H3 active. Not isolated."
+  },
+  "staging_focused": {
+    "routes": [
+      {
+        "route": "row_major",
+        "seconds": [
+          2.896452833,
+          2.930458167
+        ],
+        "median_seconds": 2.9134555
+      },
+      {
+        "route": "gemm_half_tile_both8",
+        "seconds": [
+          2.715875667,
+          2.715875458
+        ],
+        "median_seconds": 2.7158755625
+      },
+      {
+        "route": "gemm_tile8_stage16",
+        "seconds": [
+          2.921093,
+          2.922984417
+        ],
+        "median_seconds": 2.9220387084999997
+      }
+    ],
+    "all_exact": true,
+    "tokens": 7995,
+    "output_words": 42981120,
+    "layers": 2,
+    "width": 3456,
+    "height": 2304,
+    "peak_footprint_bytes": 3647982808,
+    "max_rss_bytes": 2868543488,
+    "context": {
+      "system": [
+        "Mon Dec  7 02:52:05 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 87%",
+        "vm.swapusage: total = 3072.00M  used = 2005.31M  free = 1066.69M  (encrypted)"
+      ],
+      "competing_generators_sampled": []
+    },
+    "scope": "Row-major/tiled8/tiled16 then reverse, actual 8MP input. No named competitor at sampled boundaries, stable timing; exact output, not full generation."
+  },
+  "cpu_write_order": {
+    "projections": [
+      {
+        "blocked_order_ms": [
+          28.258625,
+          30.911541,
+          32.229124999999996
+        ],
+        "hash": "59173dfd334b65fd",
+        "projection": "attn.qkv_proj",
+        "row_order_ms": [
+          214.473084,
+          26.331833,
+          26.985249999999997
+        ],
+        "words": 115605504,
+        "row_warm_median_ms": 26.6585415,
+        "blocked_median_ms": 30.911541
+      },
+      {
+        "blocked_order_ms": [
+          9.454374999999999,
+          10.06175,
+          10.386417
+        ],
+        "hash": "6ded9a1695d9f816",
+        "projection": "attn.out_proj",
+        "row_order_ms": [
+          71.109375,
+          8.615792,
+          8.796042
+        ],
+        "words": 38535168,
+        "row_warm_median_ms": 8.705917,
+        "blocked_median_ms": 10.06175
+      },
+      {
+        "blocked_order_ms": [
+          39.299792,
+          39.183292,
+          39.903332999999996
+        ],
+        "hash": "2d532dc4382000bb",
+        "projection": "mlp.fc1",
+        "row_order_ms": [
+          281.179208,
+          35.46475,
+          36.075375
+        ],
+        "words": 154140672,
+        "row_warm_median_ms": 35.7700625,
+        "blocked_median_ms": 39.299792
+      },
+      {
+        "blocked_order_ms": [
+          19.242792,
+          19.694583,
+          20.230292000000002
+        ],
+        "hash": "7e9837f4609c6ab0",
+        "projection": "mlp.fc2",
+        "row_order_ms": [
+          128.27366600000002,
+          17.934790999999997,
+          17.68675
+        ],
+        "words": 77070336,
+        "row_warm_median_ms": 17.810770499999997,
+        "blocked_median_ms": 19.694583
+      }
+    ],
+    "words": 385351680,
+    "row_warm_total_ms": 88.9452915,
+    "blocked_total_ms": 99.96766600000001,
+    "scope": "Single-thread four real layer-0 Q4 projections, mapped input, hash all converted weights and scales. First row sample cold, excluded from warm median; blocked had no cold sample. Not full multiworker preparation. Do not adopt blocked."
+  },
+  "research": [
+    {
+      "url": "https://github.com/philipturner/metal-benchmarks",
+      "revision": "dc2adc640a1588246f4471d415aa6873cb6e3499",
+      "reviewed": "Existing clone CommandConcurrency/Kernels.metal throughput and workgroup barriers."
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx",
+      "revision": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+      "reviewed": "Existing clone steel/gemm/mma.h register fragment load and lane arrangement. No runtime dependency."
+    }
+  ]
+}

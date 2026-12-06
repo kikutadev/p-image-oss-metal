@@ -1009,6 +1009,105 @@
           "note": "Exact same PNG. No named competitor at sampled boundaries; sequential runs, one observation. Batch8 may require smaller batch under GPU contention."
         }
       ]
+    },
+    {
+      "id": "refine-774",
+      "title": "7.74MP · Q4 latent refinement",
+      "width": 2304,
+      "height": 3360,
+      "operation": "refine",
+      "steps": 1,
+      "scope": "Actual GUI refine, 4MP source latent enlarged to 2304×3360, seed42, one step/50 layers, H3/Anima overlap. Not a controlled speed ranking.",
+      "reference": "Row-major and tiled final latent byte-identical; PNG comparison pending.",
+      "rows": [
+        {
+          "id": "refine-tiled",
+          "label": "Speed · tiled Q4",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "q4_preparation": "tiled",
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 480.133355083,
+          "footprint_bytes": 3261699616,
+          "rss_bytes": 3802300416,
+          "ssim": null,
+          "source": "independent-metal-highres-refine.json",
+          "samples": 1,
+          "note": "Actual GUI generation and saved latent/recipe; concurrent generators."
+        }
+      ]
+    },
+    {
+      "id": "stack-8mp-tiled",
+      "title": "8MP · tiled layout (2 layers)",
+      "width": 3456,
+      "height": 2304,
+      "operation": "stack",
+      "scope": "Actual 7995-token input, row-major/tiled8/tiled16 and reverse, 2 layers each. Stable low-load timing. Setup separate. No full-generation prediction.",
+      "reference": "Exact intermediate BF16 output; no image SSIM. Combined process memory, not per-route peaks.",
+      "rows": [
+        {
+          "id": "row-major",
+          "label": "Row-major · fused Q4",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "q4_preparation": "fused",
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 2.9134555,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-highres-refine.json",
+          "samples": 2,
+          "seconds_min": 2.896452833,
+          "seconds_max": 2.930458167,
+          "note": "Exact 42,981,120 output words; combined process memory only in JSON."
+        },
+        {
+          "id": "tiled8",
+          "label": "Tiled8 · current Speed",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "q4_preparation": "tiled",
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 2.7158755625,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-highres-refine.json",
+          "samples": 2,
+          "seconds_min": 2.715875458,
+          "seconds_max": 2.715875667,
+          "note": "Exact 42,981,120 output words; combined process memory only in JSON."
+        }
+      ]
     }
   ]
 }

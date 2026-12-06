@@ -166,7 +166,7 @@ function metricBar(row,key,max,unit,divisor=1,digits=2){
   }
   return node;
 }
-const cacheOnly=group=>group.operation==="stack"&&!group.rows.some(r=>measured(r,"footprint_bytes"));
+const cacheOnly=group=>group.operation==="stack"&&group.rows.some(r=>measured(r,"additional_bytes"))&&!group.rows.some(r=>measured(r,"footprint_bytes"));
 function appendMetrics(node,row,group,compact=false){
   const memoryKey=cacheOnly(group)?"additional_bytes":"footprint_bytes";
   const keys=[["seconds"," s",1,2],[memoryKey," GiB",1073741824,3],["rss_bytes"," GiB",1073741824,3],["ssim","",1,4]];
