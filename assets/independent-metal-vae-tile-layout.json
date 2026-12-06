@@ -19,8 +19,17 @@
       "max_rss_bytes": 1764900864,
       "wall_seconds": 237.06,
       "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
-      "context": "Mon Dec  7 01:25:15 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 36%\nvm.swapusage: total = 5120.00M  used = 3707.81M  free = 1412.19M  (encrypted)\n18461       03:42 /usr/bin/time -l outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n18463       03:42 outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n19197       02:02 bash -c set -e; f=\"$1\"; b=\"$2\"; qt=\"$3\"; lora=\"$4\"; exe=rust-metal/target/release/anima-metal\\012\"$exe\" generate \"$b/text_\n19200       02:02 rust-metal/target/release/anima-metal generate local-path-redacted\n19221       01:58 local-path-redacted denoise local-path-redacted\n",
-      "renderer_revision": "b734f25"
+      "renderer_revision": "b734f25",
+      "context": [
+        "Mon Dec  7 01:25:15 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 36%",
+        "vm.swapusage: total = 5120.00M  used = 3707.81M  free = 1412.19M  (encrypted)"
+      ],
+      "competing_generators_sampled": [
+        "Anima",
+        "H3"
+      ]
     },
     "tiled8": {
       "decode_seconds": 110.498958417,
@@ -35,8 +44,21 @@
       "max_rss_bytes": 5123702784,
       "wall_seconds": 111.68,
       "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
-      "context": "Mon Dec  7 01:30:14 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 32%\nvm.swapusage: total = 5120.00M  used = 4569.12M  free = 550.88M  (encrypted)\n23108       00:12 bash -c set -e\\012f=rust-metal/fixtures; o=works/rust-native/2k-recovery-study\\012test -f \"$f/recovered.done\"; cp \"$f/reco\n23118       00:11 rust-metal/target/release/anima-metal generate local-path-redacted\n23137       00:07 local-path-redacted denoise local-path-redacted\nexit=0\nMon Dec  7 01:32:06 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 86%\nvm.swapusage: total = 3072.00M  used = 2067.62M  free = 1004.38M  (encrypted)\n",
-      "renderer_revision": "0f8bbbc"
+      "renderer_revision": "0f8bbbc",
+      "context": [
+        "Mon Dec  7 01:30:14 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 32%",
+        "vm.swapusage: total = 5120.00M  used = 4569.12M  free = 550.88M  (encrypted)",
+        "exit=0",
+        "Mon Dec  7 01:32:06 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 86%",
+        "vm.swapusage: total = 3072.00M  used = 2067.62M  free = 1004.38M  (encrypted)"
+      ],
+      "competing_generators_sampled": [
+        "Anima"
+      ]
     },
     "8": {
       "decode_seconds": 98.7048345,
@@ -51,8 +73,19 @@
       "max_rss_bytes": 5129945088,
       "wall_seconds": 99.16,
       "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
-      "context": "Mon Dec  7 01:32:06 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 85%\nvm.swapusage: total = 3072.00M  used = 2067.62M  free = 1004.38M  (encrypted)\nexit=0\nMon Dec  7 01:33:45 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2043.62M  free = 1028.38M  (encrypted)\n",
-      "renderer_revision": "0f8bbbc"
+      "renderer_revision": "0f8bbbc",
+      "context": [
+        "Mon Dec  7 01:32:06 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 85%",
+        "vm.swapusage: total = 3072.00M  used = 2067.62M  free = 1004.38M  (encrypted)",
+        "exit=0",
+        "Mon Dec  7 01:33:45 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 87%",
+        "vm.swapusage: total = 3072.00M  used = 2043.62M  free = 1028.38M  (encrypted)"
+      ],
+      "competing_generators_sampled": []
     },
     "8-b8": {
       "decode_seconds": 47.015221625,
@@ -67,8 +100,19 @@
       "max_rss_bytes": 5131714560,
       "wall_seconds": 47.59,
       "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
-      "context": "Mon Dec  7 01:34:30 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)\nexit=0\nMon Dec  7 01:35:18 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)\n",
-      "renderer_revision": "0f8bbbc"
+      "renderer_revision": "0f8bbbc",
+      "context": [
+        "Mon Dec  7 01:34:30 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 87%",
+        "vm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)",
+        "exit=0",
+        "Mon Dec  7 01:35:18 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 87%",
+        "vm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)"
+      ],
+      "competing_generators_sampled": []
     },
     "tiled8-b8": {
       "decode_seconds": 61.906169458,
@@ -83,8 +127,21 @@
       "max_rss_bytes": 4774313984,
       "wall_seconds": 62.04,
       "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
-      "context": "Mon Dec  7 01:35:18 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 87%\nvm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)\nexit=0\nMon Dec  7 01:36:20 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 71%\nvm.swapusage: total = 3072.00M  used = 2019.62M  free = 1052.38M  (encrypted)\n25513       00:26 /usr/bin/time -l outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n25515       00:26 outputs/fhd-production-recovery3-build-v1/target/release/h3-metal-native rollout-fl2va local-path-redacted\n",
-      "renderer_revision": "0f8bbbc"
+      "renderer_revision": "0f8bbbc",
+      "context": [
+        "Mon Dec  7 01:35:18 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 87%",
+        "vm.swapusage: total = 3072.00M  used = 2027.62M  free = 1044.38M  (encrypted)",
+        "exit=0",
+        "Mon Dec  7 01:36:20 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 71%",
+        "vm.swapusage: total = 3072.00M  used = 2019.62M  free = 1052.38M  (encrypted)"
+      ],
+      "competing_generators_sampled": [
+        "H3"
+      ]
     }
   },
   "prepare": {
@@ -172,5 +229,16 @@
     "url": "https://github.com/ml-explore/mlx",
     "revision": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
     "reviewed": "Existing local clone steel/gemm/loader.h vectorized block loading; independent CPU packing and biased tiled kernel; no new dependency."
+  },
+  "gui_validation": {
+    "actual_browser": true,
+    "displayed_seconds": [
+      98.7,
+      47.02
+    ],
+    "applied": {
+      "vae_batch": 8,
+      "vae_precision": "half8"
+    }
   }
 }
