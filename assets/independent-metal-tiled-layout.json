@@ -1,0 +1,699 @@
+{
+  "machine": "Apple M1 Max, 32 GiB",
+  "reference": {
+    "size": [
+      1664,
+      2432
+    ],
+    "tokens": 4039,
+    "seed": 42,
+    "layers_per_pass": 20,
+    "passes_per_process": 2,
+    "output_hashes": [
+      "dd7b3e064aa7ec65",
+      "1feea765edd33f97"
+    ]
+  },
+  "cache_sweep": {
+    "cache-0": {
+      "extra_cache_bytes": 0,
+      "layers": 20,
+      "output_hashes": [
+        "dd7b3e064aa7ec65",
+        "1feea765edd33f97"
+      ],
+      "pass_seconds": [
+        15.390051417,
+        21.867002375
+      ],
+      "resident_blocks": 0,
+      "setup_seconds": 0.113274416,
+      "tokens": 4039,
+      "words_per_pass": 21713664,
+      "peak_footprint_bytes": 2422919056,
+      "max_rss_bytes": 1991442432,
+      "median_seconds": 18.628526896,
+      "context": [
+        "System-wide memory free percentage: 83%",
+        "vm.swapusage: total = 3072.00M  used = 2009.19M  free = 1062.81M  (encrypted)",
+        "System-wide memory free percentage: 80%",
+        "vm.swapusage: total = 3072.00M  used = 2009.19M  free = 1062.81M  (encrypted)"
+      ],
+      "other_generators_at_boundary": true
+    },
+    "cache-4": {
+      "extra_cache_bytes": 3082901504,
+      "layers": 20,
+      "output_hashes": [
+        "dd7b3e064aa7ec65",
+        "1feea765edd33f97"
+      ],
+      "pass_seconds": [
+        21.414966625,
+        19.330056833
+      ],
+      "resident_blocks": 4,
+      "setup_seconds": 0.462906709,
+      "tokens": 4039,
+      "words_per_pass": 21713664,
+      "peak_footprint_bytes": 5515532360,
+      "max_rss_bytes": 4918116352,
+      "median_seconds": 20.372511729000003,
+      "context": [
+        "System-wide memory free percentage: 81%",
+        "vm.swapusage: total = 3072.00M  used = 2009.19M  free = 1062.81M  (encrypted)",
+        "System-wide memory free percentage: 81%",
+        "vm.swapusage: total = 3072.00M  used = 1985.19M  free = 1086.81M  (encrypted)"
+      ],
+      "other_generators_at_boundary": true
+    },
+    "cache-8": {
+      "extra_cache_bytes": 6165803008,
+      "layers": 20,
+      "output_hashes": [
+        "dd7b3e064aa7ec65",
+        "1feea765edd33f97"
+      ],
+      "pass_seconds": [
+        17.275530834,
+        22.4109335
+      ],
+      "resident_blocks": 8,
+      "setup_seconds": 1.390095375,
+      "tokens": 4039,
+      "words_per_pass": 21713664,
+      "peak_footprint_bytes": 8600969496,
+      "max_rss_bytes": 4318380032,
+      "median_seconds": 19.843232167,
+      "context": [
+        "System-wide memory free percentage: 83%",
+        "vm.swapusage: total = 3072.00M  used = 1985.19M  free = 1086.81M  (encrypted)",
+        "System-wide memory free percentage: 81%",
+        "vm.swapusage: total = 3072.00M  used = 1985.19M  free = 1086.81M  (encrypted)"
+      ],
+      "other_generators_at_boundary": true
+    },
+    "cache-16": {
+      "extra_cache_bytes": 12331606016,
+      "layers": 20,
+      "output_hashes": [
+        "dd7b3e064aa7ec65",
+        "1feea765edd33f97"
+      ],
+      "pass_seconds": [
+        20.905892625,
+        20.640309708
+      ],
+      "resident_blocks": 16,
+      "setup_seconds": 3.147101292,
+      "tokens": 4039,
+      "words_per_pass": 21713664,
+      "peak_footprint_bytes": 14795862592,
+      "max_rss_bytes": 5558583296,
+      "median_seconds": 20.7731011665,
+      "context": [
+        "System-wide memory free percentage: 81%",
+        "vm.swapusage: total = 3072.00M  used = 1985.19M  free = 1086.81M  (encrypted)",
+        "System-wide memory free percentage: 77%",
+        "vm.swapusage: total = 3072.00M  used = 1945.19M  free = 1126.81M  (encrypted)"
+      ],
+      "other_generators_at_boundary": true
+    },
+    "cache-0-repeat": {
+      "extra_cache_bytes": 0,
+      "layers": 20,
+      "output_hashes": [
+        "dd7b3e064aa7ec65",
+        "1feea765edd33f97"
+      ],
+      "pass_seconds": [
+        20.919918791,
+        20.709252875
+      ],
+      "resident_blocks": 0,
+      "setup_seconds": 0.097936458,
+      "tokens": 4039,
+      "words_per_pass": 21713664,
+      "peak_footprint_bytes": 2416955352,
+      "max_rss_bytes": 1990475776,
+      "median_seconds": 20.814585833000002,
+      "context": [
+        "System-wide memory free percentage: 79%",
+        "vm.swapusage: total = 3072.00M  used = 1945.19M  free = 1126.81M  (encrypted)",
+        "System-wide memory free percentage: 80%",
+        "vm.swapusage: total = 3072.00M  used = 1945.19M  free = 1126.81M  (encrypted)"
+      ],
+      "other_generators_at_boundary": true
+    }
+  },
+  "cache_scope": "Separate processes, two timestep tables with identical actual input; concurrent Anima, no isolated speed ranking. Cache sizes add immutable FP16 buffers. All output hashes identical.",
+  "projection_layout": {
+    "projections": [
+      {
+        "k": 5376,
+        "n": 21504,
+        "projection": "attn.qkv_proj",
+        "tokens": 4039,
+        "variants": [
+          {
+            "activation_repack_ms": 0.0,
+            "baseline_ms": [
+              125.18675000000002,
+              124.6735,
+              124.714459,
+              124.676833
+            ],
+            "candidate_ms": [
+              120.802458,
+              120.863125,
+              120.795667,
+              120.80825
+            ],
+            "exact": true,
+            "layout": "weight8",
+            "weight_pack_ms": 9.610833,
+            "baseline_median_ms": 124.69564600000001,
+            "candidate_median_ms": 120.805354,
+            "including_repack_ms": 130.41618699999998
+          },
+          {
+            "activation_repack_ms": 1.776542,
+            "baseline_ms": [
+              125.055458,
+              124.667125,
+              124.656167,
+              124.631584
+            ],
+            "candidate_ms": [
+              120.394917,
+              120.467667,
+              120.392917,
+              120.42125
+            ],
+            "exact": true,
+            "layout": "both8",
+            "weight_pack_ms": 1.8827500000000001,
+            "baseline_median_ms": 124.66164599999999,
+            "candidate_median_ms": 120.4080835,
+            "including_repack_ms": 124.06737550000001
+          },
+          {
+            "activation_repack_ms": 0.485541,
+            "baseline_ms": [
+              125.061,
+              124.705667,
+              124.699,
+              124.77516700000001
+            ],
+            "candidate_ms": [
+              133.40512500000003,
+              133.415125,
+              133.383625,
+              133.50087499999998
+            ],
+            "exact": true,
+            "layout": "both16",
+            "weight_pack_ms": 1.8912090000000001,
+            "baseline_median_ms": 124.74041700000001,
+            "candidate_median_ms": 133.410125,
+            "including_repack_ms": 135.786875
+          },
+          {
+            "activation_repack_ms": 0.49387499999999995,
+            "baseline_ms": [
+              125.04716699999999,
+              124.781125,
+              124.720125,
+              124.736625
+            ],
+            "candidate_ms": [
+              123.608958,
+              123.603584,
+              123.632667,
+              123.64966600000001
+            ],
+            "exact": true,
+            "layout": "both32",
+            "weight_pack_ms": 1.942792,
+            "baseline_median_ms": 124.758875,
+            "candidate_median_ms": 123.6208125,
+            "including_repack_ms": 126.0574795
+          }
+        ]
+      },
+      {
+        "k": 7168,
+        "n": 5376,
+        "projection": "attn.out_proj",
+        "tokens": 4039,
+        "variants": [
+          {
+            "activation_repack_ms": 0.0,
+            "baseline_ms": [
+              42.313541,
+              41.904166,
+              41.917708,
+              41.892041
+            ],
+            "candidate_ms": [
+              40.602417,
+              40.638167,
+              40.574542,
+              40.600249999999996
+            ],
+            "exact": true,
+            "layout": "weight8",
+            "weight_pack_ms": 3.18575,
+            "baseline_median_ms": 41.910937,
+            "candidate_median_ms": 40.601333499999996,
+            "including_repack_ms": 43.787083499999994
+          },
+          {
+            "activation_repack_ms": 2.120875,
+            "baseline_ms": [
+              41.959541,
+              41.924208,
+              41.924749999999996,
+              41.937583000000004
+            ],
+            "candidate_ms": [
+              40.500208,
+              40.476416,
+              40.533042,
+              40.534667000000006
+            ],
+            "exact": true,
+            "layout": "both8",
+            "weight_pack_ms": 0.854209,
+            "baseline_median_ms": 41.9311665,
+            "candidate_median_ms": 40.516625000000005,
+            "including_repack_ms": 43.491709
+          },
+          {
+            "activation_repack_ms": 0.563875,
+            "baseline_ms": [
+              41.933625,
+              41.88375,
+              41.87925,
+              41.941832999999995
+            ],
+            "candidate_ms": [
+              44.8085,
+              44.86625,
+              44.843,
+              44.854625
+            ],
+            "exact": true,
+            "layout": "both16",
+            "weight_pack_ms": 0.782041,
+            "baseline_median_ms": 41.9086875,
+            "candidate_median_ms": 44.8488125,
+            "including_repack_ms": 46.194728500000004
+          },
+          {
+            "activation_repack_ms": 0.571583,
+            "baseline_ms": [
+              41.975125000000006,
+              41.905167,
+              41.894542,
+              41.867416
+            ],
+            "candidate_ms": [
+              41.537333000000004,
+              41.541000000000004,
+              41.54625,
+              41.567667
+            ],
+            "exact": true,
+            "layout": "both32",
+            "weight_pack_ms": 0.7616670000000001,
+            "baseline_median_ms": 41.899854500000004,
+            "candidate_median_ms": 41.543625000000006,
+            "including_repack_ms": 42.876875000000005
+          }
+        ]
+      },
+      {
+        "k": 5376,
+        "n": 28672,
+        "projection": "mlp.fc1",
+        "tokens": 4039,
+        "variants": [
+          {
+            "activation_repack_ms": 0.0,
+            "baseline_ms": [
+              166.45475000000002,
+              166.00695900000002,
+              166.07445800000002,
+              166.054584
+            ],
+            "candidate_ms": [
+              160.846417,
+              160.821708,
+              160.888542,
+              160.886958
+            ],
+            "exact": true,
+            "layout": "weight8",
+            "weight_pack_ms": 11.885,
+            "baseline_median_ms": 166.064521,
+            "candidate_median_ms": 160.8666875,
+            "including_repack_ms": 172.7516875
+          },
+          {
+            "activation_repack_ms": 2.336625,
+            "baseline_ms": [
+              166.517125,
+              166.057208,
+              166.10316699999998,
+              166.242208
+            ],
+            "candidate_ms": [
+              160.293833,
+              160.467417,
+              160.37075000000002,
+              160.288
+            ],
+            "exact": true,
+            "layout": "both8",
+            "weight_pack_ms": 2.323,
+            "baseline_median_ms": 166.1726875,
+            "candidate_median_ms": 160.3322915,
+            "including_repack_ms": 164.9919165
+          },
+          {
+            "activation_repack_ms": 0.47437500000000005,
+            "baseline_ms": [
+              166.43704200000002,
+              166.140542,
+              166.316709,
+              166.117083
+            ],
+            "candidate_ms": [
+              177.7495,
+              177.686667,
+              177.716792,
+              177.701084
+            ],
+            "exact": true,
+            "layout": "both16",
+            "weight_pack_ms": 2.344417,
+            "baseline_median_ms": 166.22862550000002,
+            "candidate_median_ms": 177.708938,
+            "including_repack_ms": 180.52773
+          },
+          {
+            "activation_repack_ms": 0.482416,
+            "baseline_ms": [
+              166.416833,
+              166.080541,
+              166.123417,
+              166.063042
+            ],
+            "candidate_ms": [
+              164.715375,
+              164.634041,
+              164.659542,
+              164.668584
+            ],
+            "exact": true,
+            "layout": "both32",
+            "weight_pack_ms": 2.316791,
+            "baseline_median_ms": 166.101979,
+            "candidate_median_ms": 164.664063,
+            "including_repack_ms": 167.46327
+          }
+        ]
+      },
+      {
+        "k": 14336,
+        "n": 5376,
+        "projection": "mlp.fc2",
+        "tokens": 4039,
+        "variants": [
+          {
+            "activation_repack_ms": 0.0,
+            "baseline_ms": [
+              89.63312499999999,
+              90.05466700000001,
+              88.662458,
+              90.160667
+            ],
+            "candidate_ms": [
+              80.714292,
+              80.70675,
+              80.73908300000001,
+              80.746542
+            ],
+            "exact": true,
+            "layout": "weight8",
+            "weight_pack_ms": 6.285833,
+            "baseline_median_ms": 89.843896,
+            "candidate_median_ms": 80.7266875,
+            "including_repack_ms": 87.0125205
+          },
+          {
+            "activation_repack_ms": 4.629125,
+            "baseline_ms": [
+              90.848333,
+              90.274333,
+              90.553208,
+              90.15325
+            ],
+            "candidate_ms": [
+              80.406167,
+              80.370083,
+              80.46779099999999,
+              80.408958
+            ],
+            "exact": true,
+            "layout": "both8",
+            "weight_pack_ms": 1.222625,
+            "baseline_median_ms": 90.4137705,
+            "candidate_median_ms": 80.4075625,
+            "including_repack_ms": 86.2593125
+          },
+          {
+            "activation_repack_ms": 0.885,
+            "baseline_ms": [
+              90.88975,
+              89.224333,
+              89.37625,
+              89.74887500000001
+            ],
+            "candidate_ms": [
+              89.424583,
+              89.484208,
+              89.479292,
+              89.380125
+            ],
+            "exact": true,
+            "layout": "both16",
+            "weight_pack_ms": 1.186583,
+            "baseline_median_ms": 89.56256250000001,
+            "candidate_median_ms": 89.4519375,
+            "including_repack_ms": 91.5235205
+          },
+          {
+            "activation_repack_ms": 0.875125,
+            "baseline_ms": [
+              90.060041,
+              90.13716600000001,
+              90.069958,
+              89.01079200000001
+            ],
+            "candidate_ms": [
+              82.5275,
+              82.557084,
+              82.54400000000001,
+              82.491709
+            ],
+            "exact": true,
+            "layout": "both32",
+            "weight_pack_ms": 1.206625,
+            "baseline_median_ms": 90.0649995,
+            "candidate_median_ms": 82.53575000000001,
+            "including_repack_ms": 84.6175
+          }
+        ]
+      }
+    ],
+    "combined_peak_footprint_bytes": 2884962536,
+    "combined_max_rss_bytes": 1547141120,
+    "scope": "Actual first block four projections, packed FP16 operands and exact BF16 output; four alternating samples per variant, wall dispatch times excluding initial half packing. Separate repack cost measured once; final runtime writes tile layout directly. No competing generator sampled at start."
+  },
+  "integrated_layout": {
+    "runs": {
+      "integrated-tile": {
+        "extra_cache_bytes": 0,
+        "layers": 20,
+        "output_hashes": [
+          "dd7b3e064aa7ec65",
+          "1feea765edd33f97"
+        ],
+        "pass_seconds": [
+          10.180620292,
+          10.16427925
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.063016334,
+        "tile_layout": true,
+        "tokens": 4039,
+        "words_per_pass": 21713664,
+        "peak_footprint_bytes": 2424213464,
+        "max_rss_bytes": 1996636160,
+        "median_seconds": 10.172449771,
+        "context": [
+          "System-wide memory free percentage: 89%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)"
+        ],
+        "other_generators_at_boundary": false
+      },
+      "base1": {
+        "extra_cache_bytes": 0,
+        "layers": 20,
+        "output_hashes": [
+          "dd7b3e064aa7ec65",
+          "1feea765edd33f97"
+        ],
+        "pass_seconds": [
+          10.535458459,
+          10.527460167
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.051160834,
+        "tile_layout": false,
+        "tokens": 4039,
+        "words_per_pass": 21713664,
+        "peak_footprint_bytes": 2422247312,
+        "max_rss_bytes": 1995161600,
+        "median_seconds": 10.531459313,
+        "context": [
+          "System-wide memory free percentage: 89%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)",
+          "System-wide memory free percentage: 84%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)"
+        ],
+        "other_generators_at_boundary": false
+      },
+      "base2": {
+        "extra_cache_bytes": 0,
+        "layers": 20,
+        "output_hashes": [
+          "dd7b3e064aa7ec65",
+          "1feea765edd33f97"
+        ],
+        "pass_seconds": [
+          10.535010584,
+          10.527035834
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.051365167,
+        "tile_layout": false,
+        "tokens": 4039,
+        "words_per_pass": 21713664,
+        "peak_footprint_bytes": 2420887464,
+        "max_rss_bytes": 1993785344,
+        "median_seconds": 10.531023209,
+        "context": [
+          "System-wide memory free percentage: 85%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)",
+          "System-wide memory free percentage: 84%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)"
+        ],
+        "other_generators_at_boundary": false
+      },
+      "tile2": {
+        "extra_cache_bytes": 0,
+        "layers": 20,
+        "output_hashes": [
+          "dd7b3e064aa7ec65",
+          "1feea765edd33f97"
+        ],
+        "pass_seconds": [
+          10.186417542,
+          10.173534541
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.060379583,
+        "tile_layout": true,
+        "tokens": 4039,
+        "words_per_pass": 21713664,
+        "peak_footprint_bytes": 2423820248,
+        "max_rss_bytes": 1995063296,
+        "median_seconds": 10.1799760415,
+        "context": [
+          "System-wide memory free percentage: 86%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)",
+          "System-wide memory free percentage: 84%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)"
+        ],
+        "other_generators_at_boundary": false
+      },
+      "resident-base": {
+        "extra_cache_bytes": 6165803008,
+        "layers": 20,
+        "output_hashes": [
+          "dd7b3e064aa7ec65",
+          "1feea765edd33f97"
+        ],
+        "pass_seconds": [
+          10.69609675,
+          10.658219417
+        ],
+        "resident_blocks": 8,
+        "setup_seconds": 0.438500291,
+        "tile_layout": false,
+        "tokens": 4039,
+        "words_per_pass": 21713664,
+        "peak_footprint_bytes": 8591794456,
+        "max_rss_bytes": 8161558528,
+        "median_seconds": 10.6771580835,
+        "context": [
+          "System-wide memory free percentage: 85%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)",
+          "System-wide memory free percentage: 86%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)"
+        ],
+        "other_generators_at_boundary": false
+      },
+      "resident-tile": {
+        "extra_cache_bytes": 6165803008,
+        "layers": 20,
+        "output_hashes": [
+          "dd7b3e064aa7ec65",
+          "1feea765edd33f97"
+        ],
+        "pass_seconds": [
+          10.318160708,
+          10.315060292
+        ],
+        "resident_blocks": 8,
+        "setup_seconds": 0.526556208,
+        "tile_layout": true,
+        "tokens": 4039,
+        "words_per_pass": 21713664,
+        "peak_footprint_bytes": 8592990368,
+        "max_rss_bytes": 8161214464,
+        "median_seconds": 10.3166105,
+        "context": [
+          "System-wide memory free percentage: 87%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)",
+          "System-wide memory free percentage: 84%",
+          "vm.swapusage: total = 3072.00M  used = 1929.19M  free = 1142.81M  (encrypted)"
+        ],
+        "other_generators_at_boundary": false
+      }
+    },
+    "scope": "Separate processes in tiled/base/base/tiled order, then resident8 base/tiled. Actual 20 layers, two timestep tables, same initial input; includes preparation overlap. No competing named generation sampled at comparison boundaries; stable step timing and swap. Per-process lifetime peaks. Not a full render.",
+    "baseline_median_seconds": 10.5312353755,
+    "tiled_median_seconds": 10.177077416500001,
+    "reduction_percent": 3.362928909783136,
+    "resident8_reduction_percent": 3.3768122629669994
+  },
+  "research": {
+    "url": "https://github.com/philipturner/metal-benchmarks",
+    "reviewed": "Existing local clone, memory hierarchy and matrix instruction throughput; no private instructions or dependency added.",
+    "commit": "dc2adc640a1588246f4471d415aa6873cb6e3499"
+  }
+}

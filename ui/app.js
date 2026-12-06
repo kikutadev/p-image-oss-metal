@@ -166,8 +166,9 @@ function metricBar(row,key,max,unit,divisor=1,digits=2){
   }
   return node;
 }
+const cacheOnly=group=>group.operation==="stack"&&!group.rows.some(r=>measured(r,"footprint_bytes"));
 function appendMetrics(node,row,group,compact=false){
-  const memoryKey=group.operation==="stack"?"additional_bytes":"footprint_bytes";
+  const memoryKey=cacheOnly(group)?"additional_bytes":"footprint_bytes";
   const keys=[["seconds"," s",1,2],[memoryKey," GiB",1073741824,3],["rss_bytes"," GiB",1073741824,3],["ssim","",1,4]];
   for(const [key,unit,div,digits] of keys){
     const max=key==="ssim"?1:Math.max(0,...group.rows.map(r=>r[key]??0));
@@ -293,9 +294,9 @@ function renderBenchmarks(){
   if(!group)return;
   $("#benchmark-scope").textContent=group.scope;
   $("#benchmark-reference").textContent=group.reference;
-  $("#benchmark-memory-heading").textContent=group.operation==="stack"?"Extra cache ↓":"Peak footprint ↓";
-  $("#benchmark-sort option[value=footprint_bytes]").textContent=group.operation==="stack"?"Extra cache (lower)":"Peak memory (lower)";
-  const sort=$("#benchmark-sort").value==="footprint_bytes" && group.operation==="stack"?"additional_bytes":$("#benchmark-sort").value;
+  $("#benchmark-memory-heading").textContent=cacheOnly(group)?"Extra cache ↓":"Peak footprint ↓";
+  $("#benchmark-sort option[value=footprint_bytes]").textContent=cacheOnly(group)?"Extra cache (lower)":"Peak memory (lower)";
+  const sort=$("#benchmark-sort").value==="footprint_bytes" && cacheOnly(group)?"additional_bytes":$("#benchmark-sort").value;
   const rows=[...group.rows];
   if(sort!=="settings")rows.sort((a,b)=>{
     if(!measured(a,sort))return measured(b,sort)?1:0;
@@ -320,7 +321,7 @@ function renderBenchmarks(){
     appendMetrics(tr,row,group);
     const td=document.createElement("td"),button=document.createElement("button");
     button.type="button";button.className="benchmark-apply";
-    button.textContent=group.id==="presets"?"Use preset":group.operation==="decode"?"Apply VAE":group.operation==="stack"?"Apply cache":"Apply settings";
+    button.textContent=group.id==="presets"?"Use preset":group.operation==="decode"?"Apply VAE":cacheOnly(group)?"Apply cache":"Apply settings";
     if(!row.samples)button.textContent="Try unmeasured";
     const active=!$("#composer").hidden;
     const op=state.draft.operation;
