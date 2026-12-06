@@ -105,5 +105,51 @@
     "url": "https://github.com/philipturner/metal-flash-attention",
     "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
     "reviewed": "Existing local clone, AttentionKernel+Caching.swift, operand staging and register caching. No new runtime dependency."
+  },
+  "diagnostic_8mp": {
+    "width": 3456,
+    "height": 2304,
+    "tokens": 7995,
+    "layers": 4,
+    "output_words": 42981120,
+    "all_exact": true,
+    "scope": "Real observatory input; fused Q4 CPU streaming, no resident cache, normal production block layout. Two samples per route; concurrent Anima/H3; not a controlled ranking. No full render or adoption.",
+    "routes": [
+      {
+        "name": "baseline",
+        "seconds": [
+          21.566691959,
+          16.638045959
+        ],
+        "median_seconds": 19.102368959
+      },
+      {
+        "name": "wide_attention",
+        "seconds": [
+          31.741897917,
+          17.905591875
+        ],
+        "median_seconds": 24.823744896
+      },
+      {
+        "name": "wide_gemm",
+        "seconds": [
+          20.5678685,
+          23.050712334
+        ],
+        "median_seconds": 21.809290417
+      },
+      {
+        "name": "both",
+        "seconds": [
+          21.497655958,
+          23.894332333
+        ],
+        "median_seconds": 22.695994145500002
+      }
+    ],
+    "combined_peak_footprint_bytes": 3733146960,
+    "combined_max_rss_bytes": 1949515776,
+    "wall_seconds": 184.35
   }
 }

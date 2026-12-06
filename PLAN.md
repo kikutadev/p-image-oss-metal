@@ -5,7 +5,7 @@ Source snapshot: p-image-oss-mlx 13f9709 (2026-12-06). Independent release candi
 Completion gates:
 - Default build links no MLX, Python or Node runtime; no MLX-only source or examples.
 - Explicit publisher-license acceptance and pinned BF16 installation; native Q4 converter integrated; sampled 37,440 groups across all 208 projections with exact packed words, scales and biases. Full conversion completed in 167.98 s, all 947 tensors match the existing G64 pack in dtype, shape and payload. GUI verification completed. Full standalone Q4 renders have subsequently passed (milestone 34 below); fresh publisher download remains unverified.
-- Native CLI, local UI and gallery tests; standalone 4MP Q4 parity confirmed. Final BF16/8MP and production fused-path qualification remain.
+- Native CLI, local UI and gallery tests; standalone 4MP Q4 parity confirmed. 4MP BF16 GUI parity and production fused Q4 confirmed; final binary and 8MP qualification remain.
 - English/Japanese README with scoped measured memory/time/quality and model license terms. Follow the existing MLX source-only release candidate (cdf8eed, 78e1c45); retain artwork internally.
 - Review tracked files, dependency licenses and public model terms. Reuse existing release licensing boundary; do not change visibility as part of this preparation.
 
@@ -54,13 +54,13 @@ established. Clean own jobs and duplicate outputs.
 
 - 9cdf9ed: Metal 専用リポジトリへ分離。テキストエンコーダー、DiT、VAE、ノイズ、重み管理を独立実装。MLX / Python / Node / CMake を推論ビルドに要求しない。
 - 7dffe98 / 3686ed6: 独自 G64 Q4 変換器。公式 BF16 から全量変換 167.98 秒、15 シャード、947 テンソル全て既存 Q4 と型・形状・バイト完全一致。ピーク物理メモリ 0.82 GiB、RSS 10.38 GiB。CLI/GUI のモデル導入・検証に統合。既存モデルを用いた検証であり、新規ネットワーク取得は未確認。比較用複製は削除済み。[根拠](assets/independent-metal-q4-conversion.json)
-- 47d8a2d / 267e59e: 独立候補で 1664×2432、8 ステップの Q4 CPU/GPU 経路とも基準 PNG・latent 完全一致。実測は上の milestone 34 および [経路比較](assets/independent-metal-route-qualification.json) を参照。Speed は CPU 準備、Compact は GPU 準備で、現時点の測定では Compact が速い。名称を速度の保証としない。
-- c27e3db 以降: milestone 35 の実装担当が作業中。融合 CPU 準備は診断で完全一致、フル生成の合格は最新記録を確認するまで未確定。未コミット変更・実行中ジョブには干渉しない。
+- 47d8a2d / 267e59e: 独立候補で 1664×2432、8 ステップの Q4 CPU/GPU 経路とも基準 PNG・latent 完全一致。実測は上の milestone 34 および [経路比較](assets/independent-metal-route-qualification.json) を参照。旧測定では Compact が速かったが、milestone 35 の同セッション実測では融合 CPU + 8 層常駐の Speed が最短。名称を速度の保証としない。
+- milestone 35 は完了。融合 CPU + 8 層常駐で 4MP 全生成・完全一致を確認し、Speed に採用済み。[根拠](assets/independent-metal-fused-qualification.json)。
 
 ### 公開までの残作業（優先順）
 
-1. **現在進行中の最適化担当**: milestone 35 を完了。融合準備・必要な重み常駐を同条件で比較し、8 ステップの全出力 parity と実測を記録。採用するものだけ標準経路に反映し、CLI/GUI/README のプリセットを同期する。近接する別作業による負荷が大きい場合は厳密な速度順位を主張しない。
-2. **公開候補の動作検証**: 最終コミットから release ビルドと自動テスト、BF16 と Q4 の 4MP / 8MP 完走を確認。画像品質は実画像の原寸確認と既存基準との比較を分けて記録する。既存重みを参照し、再ダウンロードや重み複製を無意味に繰り返さない。新規ユーザー向けのダウンロード導線は実際の取得と既存ファイルによる確認を区別する。
+1. **最適化（milestone 35 完了）**:融合準備・必要な重み常駐を同条件で比較し、8 ステップの全出力 parity と実測を記録。採用するものだけ標準経路に反映し、CLI/GUI/README のプリセットを同期する。近接する別作業による負荷が大きい場合は厳密な速度順位を主張しない。
+2. **公開候補の動作検証**: 4MP の BF16/Q4 全生成は確認済み。最終コミットからの再検証、8MP BF16/Q4 完走が残る。画像品質は実画像の原寸確認と既存基準との比較を分けて記録する。既存重みを参照し、再ダウンロードや重み複製を無意味に繰り返さない。新規ユーザー向けのダウンロード導線は実際の取得と既存ファイルによる確認を区別する。
 3. **README・GUI の公開品質**: 日英 README を揃え、先頭に独立実装の特徴が伝わる図、実際の GUI スクリーンショット、速度・メモリ・画質・解像度の比較を載せる。旧 MLX のスクリーンショット・数値を Metal の結果として扱わない。生成作品は既存の内部成果を使い、ソース公開候補へ同梱する範囲は上記既存方針と揃える。GUI の実画面で生成、キャンセル、モデル検証、プリセット切替、latent refine を確認する。API のみの成功と区別する。
 4. **最終整理**: 追跡ファイルと依存の確認、不要なログ・テスト複製の削除、README の再現手順、コミット・private push。公開可能な成果と未対応機能（任意画像・参照画像編集等）を区別して報告。公開設定変更は別途指示があるまで行わない。
 
@@ -97,3 +97,5 @@ Test fresh BF16 generation if the host remains available. Capture
 a real settings/comparison UI screenshot without generated artwork
 or private paths; sync README and UI evidence. Preserve private
 visibility and the existing licensing boundary.
+
+- Milestone 36: 4MP Quality actual GUI full render exact PNG/latent; model verification and cancellation exercised; README real GUI capture and resolution-aware comparison added. 8MP Speed cancelled due to concurrent memory pressure, no full-run result. Four-layer real 8MP wide-attention/GEMM diagnostic exact but no demonstrated speed gain; retain baseline. Half projection bounded recovery exact regression only. [Evidence](assets/independent-metal-release-acceptance.json). Remaining: quiet-host 8MP full BF16/Q4, final binary full render, GUI latent refine, fresh download path, isolated kernel/cache ablation.

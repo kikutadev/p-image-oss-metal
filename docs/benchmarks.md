@@ -79,3 +79,39 @@ Custom --q4-preparation direct|fused (fused requires Q4 fast
 profile; active at >=2048 tokens) and --resident-blocks 0..16.
 Speed preset generation only, because single-step refine
 does not benefit from resident reuse.
+
+## Release acceptance: actual GUI, 4MP and high-resolution diagnostic
+
+[Evidence](../assets/independent-metal-release-acceptance.json).
+Named Quality from actual browser, 1664×2432, seed42, eight steps:
+655.366 s request, 621.469 s DiT, 30.514 s VAE, peak physical
+footprint 2.337 GiB, RSS 4.776 GiB. PNG and latent byte-identical
+to prior BF16 reference; no nonfinite values. Original-resolution
+face and hand crops visually inspected, no new major artifacts.
+Concurrent H3/Anima load; do not rank against earlier Q4 timings.
+The later bounded half-projection recovery was not in this render binary.
+
+Speed 3456×2304 was cancelled through the browser after one
+118.389 s step because of concurrent memory pressure. No full image,
+full time or peak memory claim. Own child exited, no partial gallery
+entry. Installed BF16 and Q4 verified through the UI; new network
+download and GUI latent refine are not yet exercised.
+
+Real 3456×2304 observatory input, 7995 tokens, four DiT layers,
+Q4 fused CPU preparation, no resident weights, normal production
+block layout, two samples per route:
+
+| Route | Samples (s) | Median (s) |
+|---|---:|---:|
+| Baseline | 21.567 / 16.638 | 19.102 |
+| Wide attention | 31.742 / 17.906 | 24.824 |
+| Wide GEMM | 20.568 / 23.051 | 21.809 |
+| Both | 21.498 / 23.894 | 22.696 |
+
+All 42,981,120 output words per trial match exactly. Combined
+diagnostic peak footprint 3.477 GiB, RSS 1.816 GiB, wall 184.35 s;
+not per-route peaks. Concurrent generators varied load. No
+demonstrated speed gain; keep existing kernels. Half projection
+512/64-row recovery arithmetic exact at 7995 tokens (synthetic
+128×128 narrow projection regression, not throughput or full recovery).
+Existing Metal Flash Attention clone reviewed; no new runtime dependency.
