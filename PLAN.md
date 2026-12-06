@@ -193,3 +193,10 @@ matched real layers; do not add unverified presets.
   Next focus FC1/QKV projection throughput (48% together), and
   matched 50-layer high-resolution attention comparison before
   claiming whole-render speedup. Keep release gates and presets.
+
+## Milestone 42: projection fragment staging
+Target FC1 and QKV (48% of measured 8MP GPU time). Keep the packed
+weights and accumulation order, but stage B as paired columns for
+32-bit SIMD fragment loads and reduce address arithmetic. Compare
+individual projection GPU time and real 8MP layers against current
+Speed; qualify before changing default or adding presets.
