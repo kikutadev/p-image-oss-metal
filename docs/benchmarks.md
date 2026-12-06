@@ -188,3 +188,31 @@ Actual anonymous pinned VAE config and license download
 succeeded; config byte-identical. Fresh full model setup remains
 unqualified. Existing MLX steel loader clone inspected;
 no runtime dependency added.
+
+### VAE final RGB unpack (CPU-only)
+
+The decoder emits three planar 16×16 channels per spatial token.
+Walk patch-local contiguous rows, interleave RGB, and check finite
+values in the same pass. Exclude the five register tokens as before.
+ABBA on synthetic 216 × 256×256 tiles, release Rust, M1 Max:
+old 39.465/35.883 ms; patch-major 8.234/8.359 ms (median
+37.674→8.297 ms). Every test float matches bitwise; nonfinite input
+is rejected. This saves only about 29 ms in this microbenchmark;
+no end-to-end speed or new peak-memory claim. Real PNG requalification
+is pending. Reproduce with `cargo test --release --locked --lib
+patch_major_unpack_benchmark -- --ignored --nocapture`.
+
+### External GEMM comparison
+
+Reviewed a sparse clone of [llama.cpp](https://github.com/ggml-org/llama.cpp)
+revision `8e821c7292c94a291e9b8e8ae4b4bf0debcb0e5b`, specifically
+`ggml/src/ggml-metal/kernels/mul_mm.metal` and `dequantize.h`.
+Its pre-tensor path stages 64×32 output tiles with K=32, decodes
+quantized weights into threadgroup memory, and uses four SIMD groups
+with FP32 accumulators. Our G64 affine BF16 rounding, per-64-row
+FP16 scaling and BF16 epilogue differ, so its kernel cannot be used
+as an exact substitute. The current engine already has direct Q4
+staging diagnostics; prioritize profiling prepared FP16 tile GEMM
+and VAE batch8 rather than blindly porting GGUF kernels. No third-party
+code imported into the renderer; reference clone stays outside this
+repository in ignored research storage.
