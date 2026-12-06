@@ -1,0 +1,287 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "renderer_revision": "f5fea9f",
+  "diagnostic_revision": "1eed696",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "seed": 42,
+  "steps": 8,
+  "scope": "Fresh standalone Metal-only repository, two complete Q4 runs with explicit options matching renamed presets. Same prompt, seed, all 400 layers and decoder. Sequential, changing host load including Anima; not a controlled speed ranking. Both PNG and latent exact to prior Q4 baseline. No interactivity retries. No MLX runtime linkage.",
+  "runs": {
+    "speed": {
+      "condition_seconds": 2.231134375,
+      "decode_seconds": 30.761067,
+      "denoise_seconds": 430.444067875,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 5148131328,
+      "peak_footprint_bytes": 2504050752,
+      "prepare_seconds": 0.150087875,
+      "q4_cpu_mode": 1,
+      "q4_prefetch": false,
+      "request_seconds": 464.043588708,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        75.830042916,
+        73.936041625,
+        76.4470345,
+        43.499302375,
+        31.400056958,
+        32.769998542,
+        62.87898175,
+        33.520558917
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 464.42,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+      "settings": {
+        "model": "q4",
+        "profile": "fast",
+        "attention_staging": "auto",
+        "checked_attention": false,
+        "resident_blocks": 0,
+        "vae_precision": "half8",
+        "vae_overlap": 64,
+        "vae_batch": 4,
+        "reuse_step": null,
+        "reuse_max_rel_l2": null
+      },
+      "png_exact": true,
+      "latent_exact": true
+    },
+    "compact": {
+      "condition_seconds": 2.374995375,
+      "decode_seconds": 34.075611667,
+      "denoise_seconds": 336.88733775,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 5132304384,
+      "peak_footprint_bytes": 1836274296,
+      "prepare_seconds": 0.117320708,
+      "q4_cpu_mode": null,
+      "q4_prefetch": true,
+      "request_seconds": 373.631149875,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        32.653589,
+        32.711299542,
+        47.611025583,
+        35.185961083,
+        55.012300416,
+        53.062754292,
+        45.28634025,
+        35.227027333
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 373.68,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+      "settings": {
+        "model": "q4",
+        "profile": "balanced",
+        "attention_staging": "auto",
+        "checked_attention": false,
+        "resident_blocks": 0,
+        "vae_precision": "half8",
+        "vae_overlap": 64,
+        "vae_batch": 4,
+        "reuse_step": null,
+        "reuse_max_rel_l2": null
+      },
+      "png_exact": true,
+      "latent_exact": true
+    }
+  },
+  "pack": {
+    "direct_seconds": [
+      0.043927792,
+      0.04477675,
+      0.043772833
+    ],
+    "fused_seconds": [
+      0.026934959,
+      0.027558459,
+      0.028235583
+    ],
+    "hash": "db636a6c22e99961",
+    "inplace_seconds": [
+      0.050148125,
+      0.049942917,
+      0.051420209
+    ],
+    "separate_seconds": [
+      0.312623208,
+      0.072329875,
+      0.071896709
+    ],
+    "striped_seconds": [
+      0.035802584,
+      0.037061292,
+      0.036216292
+    ],
+    "weight_elements": 385351680,
+    "peak_footprint_bytes": 820610896,
+    "max_rss_bytes": 1049427968
+  },
+  "stack": {
+    "runs": [
+      {
+        "exact_elements": 43427328,
+        "layers": 8,
+        "mode": 1,
+        "pass_seconds": [
+          8.1656495,
+          8.823965084
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.086097583,
+        "tokens": 4039
+      },
+      {
+        "exact_elements": 43427328,
+        "layers": 8,
+        "mode": 3,
+        "pass_seconds": [
+          9.141249833,
+          7.460685958
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.063576583,
+        "tokens": 4039
+      },
+      {
+        "exact_elements": 43427328,
+        "layers": 8,
+        "mode": 3,
+        "pass_seconds": [
+          5.698023416,
+          5.661798292
+        ],
+        "resident_blocks": 4,
+        "setup_seconds": 0.267646125,
+        "tokens": 4039
+      },
+      {
+        "exact_elements": 43427328,
+        "layers": 8,
+        "mode": 3,
+        "pass_seconds": [
+          5.665555583,
+          5.644641875
+        ],
+        "resident_blocks": 4,
+        "setup_seconds": 0.250921792,
+        "tokens": 4039
+      },
+      {
+        "exact_elements": 43427328,
+        "layers": 8,
+        "mode": 3,
+        "pass_seconds": [
+          5.638185792,
+          5.589282458
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.053357166,
+        "tokens": 4039
+      },
+      {
+        "exact_elements": 43427328,
+        "layers": 8,
+        "mode": 1,
+        "pass_seconds": [
+          5.5952994579999995,
+          10.837445334
+        ],
+        "resident_blocks": 0,
+        "setup_seconds": 0.071537625,
+        "tokens": 4039
+      }
+    ],
+    "groups": [
+      {
+        "mode": 1,
+        "resident_blocks": 0,
+        "median_seconds": 8.494807292,
+        "min_seconds": 5.5952994579999995,
+        "max_seconds": 10.837445334,
+        "samples": 4,
+        "setup_median_seconds": 0.078817604,
+        "extra_weight_bytes": 0
+      },
+      {
+        "mode": 3,
+        "resident_blocks": 0,
+        "median_seconds": 6.549435875,
+        "min_seconds": 5.589282458,
+        "max_seconds": 9.141249833,
+        "samples": 4,
+        "setup_median_seconds": 0.0584668745,
+        "extra_weight_bytes": 0
+      },
+      {
+        "mode": 3,
+        "resident_blocks": 4,
+        "median_seconds": 5.6636769375,
+        "min_seconds": 5.644641875,
+        "max_seconds": 5.698023416,
+        "samples": 4,
+        "setup_median_seconds": 0.25928395849999997,
+        "extra_weight_bytes": 3082901504
+      }
+    ],
+    "peak_footprint_bytes": 6440048544,
+    "max_rss_bytes": 5716426752,
+    "scope": "Real 4039-token input generated by independent engine, 8 layers x 2 passes, A/B/C/C/B/A. Entire intermediate outputs exactly equal across modes. Combined process memory only; candidate is tuning-only. Variable load, overlapping timings, no full-generation gain established."
+  },
+  "research": {
+    "url": "https://github.com/ml-explore/mlx",
+    "commit": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+    "reviewed": "Existing local clone quantized.h affine expansion; independent CPU SIMD lookup and exact BF16 scaling."
+  }
+}

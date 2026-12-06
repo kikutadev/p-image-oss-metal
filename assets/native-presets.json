@@ -24,7 +24,7 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 CPU-prepared half operands with direct bounded reads and overlapped next-layer preparation. Speed-oriented; uses more physical memory than GPU streaming. Full eight steps, reference overlap.",
+    "description": "Q4 CPU-prepared half operands with overlapped next-layer preparation. Throughput-oriented, not always faster than Compact; historical 311 s full render. Full eight steps, exact Q4 reference.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
@@ -46,7 +46,7 @@
   {
     "id": "compact",
     "label": "Compact",
-    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. Lower physical footprint, same checkpoint and exact Q4 reference output. GPU interactivity can affect throughput.",
+    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. Lower physical footprint; latest 4MP run was faster than Speed. Same Q4 checkpoint and reference output.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
