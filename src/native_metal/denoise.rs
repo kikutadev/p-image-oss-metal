@@ -980,8 +980,22 @@ mod tests {
                 })
                 .collect::<Result<Vec<_>>>()?;
             let mut expected = None;
-            for index in [0usize, 1, 2, 3, 4, 4, 3, 2, 1, 0] {
-                gpu.replace_tiled_gemm_for_test(pipelines[index].clone());
+            let focused = std::env::var("P_IMAGE_TEST_TILED_FOCUSED").as_deref() == Ok("1");
+            let order: &[usize] = if focused {
+                &[5, 0, 2, 2, 0, 5]
+            } else {
+                &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
+            };
+            for &index in order {
+                gpu.q4_direct = if index == 5 { 3 } else { 4 };
+                let route = if index == 5 {
+                    "row_major"
+                } else {
+                    names[index]
+                };
+                if index != 5 {
+                    gpu.replace_tiled_gemm_for_test(pipelines[index].clone());
+                }
                 let (seconds, output) = objc::rc::autoreleasepool(|| -> Result<_> {
                     let mods = modulation(&cp, 0, &emb[0])?;
                     let mut b = gpu.core_block_render(
@@ -1013,13 +1027,13 @@ mod tests {
                     ))
                 })?;
                 if let Some(ref a) = expected {
-                    assert_eq!(a, &output, "{}", names[index]);
+                    assert_eq!(a, &output, "{route}");
                 } else {
                     expected = Some(output);
                 }
                 println!(
                     "{}",
-                    serde_json::json!({"route":names[index],"width":width,"height":height,"tokens":tokens,"layers":2,"seconds":seconds,"exact_words":tokens as usize*H})
+                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":2,"seconds":seconds,"exact_words":tokens as usize*H})
                 );
             }
             Ok(())
