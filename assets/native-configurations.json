@@ -6,7 +6,7 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "Full 8-step generation; same prompt/seed, varying GPU load. Fresh standalone Q4 runs, historical BF16 and Draft. Speed uses CPU preparation; Compact lowers physical footprint. No guaranteed speed ranking.",
+      "scope": "Full 8-step 4MP generation; same prompt/seed. Speed: fused CPU + 8 cached blocks; Compact: GPU streaming. Historical Quality/Draft and differing load; no universal speed ranking.",
       "reference": "SSIM vs original BF16 image; Speed and Compact both use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
@@ -43,20 +43,20 @@
             "profile": "fast",
             "attention_staging": "auto",
             "checked_attention": false,
-            "resident_blocks": 0,
+            "resident_blocks": 8,
             "vae_precision": "half8",
             "vae_overlap": 64,
             "vae_batch": 4,
             "reuse_step": null,
             "reuse_max_rel_l2": null,
-            "q4_preparation": "direct"
+            "q4_preparation": "fused"
           },
-          "seconds": 464.043588708,
-          "footprint_bytes": 2504050752,
-          "rss_bytes": 5148131328,
+          "seconds": 241.651441333,
+          "footprint_bytes": 8694458160,
+          "rss_bytes": 8376221696,
           "ssim": 0.7025700242711873,
-          "source": "independent-metal-route-qualification.json",
-          "note": "Fresh standalone full render, exact Q4 PNG/latent. CPU preparation; historical 311.15 s under different load.",
+          "source": "independent-metal-fused-qualification.json",
+          "note": "New 4MP full render; fused CPU + 8 resident blocks; exact Q4 PNG and latent. No competing named generator at launch. Generation only.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -117,6 +117,45 @@
       ],
       "operation": "generate",
       "steps": 8
+    },
+    {
+      "id": "cpu-direct-history",
+      "title": "4MP · CPU preparation (historical)",
+      "width": 1664,
+      "height": 2432,
+      "scope": "Previous full 8-step run, different host load. Not a controlled speedup comparison.",
+      "reference": "Exact Q4 reference PNG and latent, SSIM relative to BF16.",
+      "operation": "generate",
+      "steps": 8,
+      "rows": [
+        {
+          "id": "cpu-direct",
+          "label": "Q4 CPU two-pass (historical)",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "direct"
+          },
+          "seconds": 464.043588708,
+          "footprint_bytes": 2504050752,
+          "rss_bytes": 5148131328,
+          "ssim": 0.7025700242711873,
+          "source": "independent-metal-route-qualification.json",
+          "note": "Prior standalone 8-step CPU two-pass run, no resident cache. Different GPU load from current runs.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        }
+      ]
     },
     {
       "id": "generate",
@@ -279,7 +318,7 @@
       "rows": [
         {
           "id": "refine-speed",
-          "label": "Speed · CPU half",
+          "label": "Q4 CPU two-pass",
           "settings": {
             "model": "q4",
             "profile": "fast",

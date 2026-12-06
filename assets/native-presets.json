@@ -24,24 +24,23 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 CPU-prepared half operands with overlapped next-layer preparation. Throughput-oriented, not always faster than Compact; historical 311 s full render. Full eight steps, exact Q4 reference.",
+    "description": "Q4 fused CPU half preparation, eight resident DiT blocks. 4MP 8-step full render 241.65 s, exact Q4 PNG and latent; peak physical footprint 8.10 GiB. Higher memory than Compact; fastest observed full render, not a guarantee on other resolutions.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
       "profile": "fast",
       "attention_staging": "auto",
       "checked_attention": false,
-      "resident_blocks": 0,
+      "resident_blocks": 8,
       "vae_precision": "half8",
       "vae_overlap": 64,
       "vae_batch": 4,
       "reuse_step": null,
       "reuse_max_rel_l2": null,
-      "q4_preparation": "direct"
+      "q4_preparation": "fused"
     },
     "operations": [
-      "generate",
-      "refine"
+      "generate"
     ]
   },
   {
