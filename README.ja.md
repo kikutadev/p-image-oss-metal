@@ -30,6 +30,12 @@ SpeedとCompactを同一実行ファイル・プロンプト・seed・復元設�
 
 [詳細な測定根拠](docs/benchmarks.md)
 
+## 実際の設定比較画面
+
+![Metal版の実測比較GUI](assets/native-gui-benchmarks.png)
+
+解像度別の実測を速度・物理メモリ・RSS・基準画像とのSSIM・DiT重み容量で比較し、その設定を適用できます。数値は計測済みの条件のみ。スクリーンショットは現行のMetal版で、生成作品は含めていません。
+
 ## インストール
 
 Apple Silicon Mac、Rust安定版（2024 edition対応）、macOS開発ツール、モデル取得用のHugging Face CLI（`hf`）が必要です。37.69GiBのBF16 DiTとテキスト・VAEの保存容量を確保してください。

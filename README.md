@@ -30,6 +30,12 @@ Speed and Compact were measured sequentially with the same standalone renderer, 
 
 [Detailed evidence and limitations](docs/benchmarks.md)
 
+## Actual performance comparison
+
+![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)
+
+Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results. This screenshot is from the independent Metal UI and contains no generated artwork.
+
 ## Install
 
 Apple silicon Mac, stable Rust (2024 edition), a working macOS developer toolchain and the Hugging Face CLI (`hf`) for downloading the models. Allow sufficient disk space for the original 37.69 GiB DiT plus text and VAE components.
