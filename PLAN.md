@@ -4,8 +4,8 @@ Source snapshot: p-image-oss-mlx 13f9709 (2026-12-06). Independent release candi
 
 Completion gates:
 - Default build links no MLX, Python or Node runtime; no MLX-only source or examples.
-- Explicit publisher-license acceptance and pinned BF16 installation; native Q4 converter integrated; sampled 37,440 groups across all 208 projections with exact packed words, scales and biases. Full conversion completed in 167.98 s, all 947 tensors match the existing G64 pack in dtype, shape and payload. GUI verification completed. No fresh download or full render in this extracted candidate yet.
-- Native CLI, local UI and gallery tests; fresh high-resolution output verification and Speed qualification.
+- Explicit publisher-license acceptance and pinned BF16 installation; native Q4 converter integrated; sampled 37,440 groups across all 208 projections with exact packed words, scales and biases. Full conversion completed in 167.98 s, all 947 tensors match the existing G64 pack in dtype, shape and payload. GUI verification completed. Full standalone Q4 renders have subsequently passed (milestone 34 below); fresh publisher download remains unverified.
+- Native CLI, local UI and gallery tests; standalone 4MP Q4 parity confirmed. Final BF16/8MP and production fused-path qualification remain.
 - English/Japanese README with scoped measured memory/time/quality and model license terms. Follow the existing MLX source-only release candidate (cdf8eed, 78e1c45); retain artwork internally.
 - Review tracked files, dependency licenses and public model terms. Reuse existing release licensing boundary; do not change visibility as part of this preparation.
 
@@ -38,3 +38,42 @@ Qualify the fused CPU preparation in a production-equivalent full
 before choosing a preset. Use exact Q4 parity, elapsed time and
 physical footprint; label routes descriptively if fastest is not
 established. Clean own jobs and duplicate outputs.
+
+
+## 公開準備の引き継ぎ（2026-12-06）
+
+### ゴール・作業の正本
+
+独立した Rust / Metal 実装を、画質を優先しつつ高解像度で実用的な速度まで作り込み、第三者が導入・操作・再現できる形で公開する。速度改善のための実装コストは制約としない。メモリ増加を許容するが、速度・画質・物理メモリ・RSS・画像サイズの実測とトレードオフを示す。
+
+- 正本: `imagen/models/p-image-oss-metal`（GitHub: `kikutadev/p-image-oss-metal`、private、main）。独立実装の変更はここで行う。旧 `p-image-oss-mlx` は参照・既存モデル保存先として扱い、同じ機能を二重開発しない。
+- この PLAN.md を引き継ぎの入口とする。現行のユーザー向け操作は README.md / README.ja.md、技術・性能根拠は docs/benchmarks.md と assets の実測 JSON、実際のプリセットは assets/native-presets.json を参照する。会話履歴に依存しない。
+- 既存の公開方針は MLX 版の cdf8eed / 78e1c45 を引き継ぐ。コードは MIT、由来のある部分の notice を保持し、モデル重みは同梱しない。同じライセンス論点の再調査を毎回繰り返さず、新たな由来や配布範囲の変更だけ確認する。既存方針では生成サンプルはソース公開候補に同梱しない。公開設定の変更自体は未実施。
+
+### 引き継ぐ成果と根拠
+
+- 9cdf9ed: Metal 専用リポジトリへ分離。テキストエンコーダー、DiT、VAE、ノイズ、重み管理を独立実装。MLX / Python / Node / CMake を推論ビルドに要求しない。
+- 7dffe98 / 3686ed6: 独自 G64 Q4 変換器。公式 BF16 から全量変換 167.98 秒、15 シャード、947 テンソル全て既存 Q4 と型・形状・バイト完全一致。ピーク物理メモリ 0.82 GiB、RSS 10.38 GiB。CLI/GUI のモデル導入・検証に統合。既存モデルを用いた検証であり、新規ネットワーク取得は未確認。比較用複製は削除済み。[根拠](assets/independent-metal-q4-conversion.json)
+- 47d8a2d / 267e59e: 独立候補で 1664×2432、8 ステップの Q4 CPU/GPU 経路とも基準 PNG・latent 完全一致。実測は上の milestone 34 および [経路比較](assets/independent-metal-route-qualification.json) を参照。Speed は CPU 準備、Compact は GPU 準備で、現時点の測定では Compact が速い。名称を速度の保証としない。
+- c27e3db 以降: milestone 35 の実装担当が作業中。融合 CPU 準備は診断で完全一致、フル生成の合格は最新記録を確認するまで未確定。未コミット変更・実行中ジョブには干渉しない。
+
+### 公開までの残作業（優先順）
+
+1. **現在進行中の最適化担当**: milestone 35 を完了。融合準備・必要な重み常駐を同条件で比較し、8 ステップの全出力 parity と実測を記録。採用するものだけ標準経路に反映し、CLI/GUI/README のプリセットを同期する。近接する別作業による負荷が大きい場合は厳密な速度順位を主張しない。
+2. **公開候補の動作検証**: 最終コミットから release ビルドと自動テスト、BF16 と Q4 の 4MP / 8MP 完走を確認。画像品質は実画像の原寸確認と既存基準との比較を分けて記録する。既存重みを参照し、再ダウンロードや重み複製を無意味に繰り返さない。新規ユーザー向けのダウンロード導線は実際の取得と既存ファイルによる確認を区別する。
+3. **README・GUI の公開品質**: 日英 README を揃え、先頭に独立実装の特徴が伝わる図、実際の GUI スクリーンショット、速度・メモリ・画質・解像度の比較を載せる。旧 MLX のスクリーンショット・数値を Metal の結果として扱わない。生成作品は既存の内部成果を使い、ソース公開候補へ同梱する範囲は上記既存方針と揃える。GUI の実画面で生成、キャンセル、モデル検証、プリセット切替、latent refine を確認する。API のみの成功と区別する。
+4. **最終整理**: 追跡ファイルと依存の確認、不要なログ・テスト複製の削除、README の再現手順、コミット・private push。公開可能な成果と未対応機能（任意画像・参照画像編集等）を区別して報告。公開設定変更は別途指示があるまで行わない。
+
+### 再開の手順
+
+pj セッションで AGENTS.md を読み、Metal リポジトリの `git status` / `git log` と本書の最新 milestone を確認。既に作業中ならその担当の変更を優先し、完了済み項目は再実装しない。既存モデルは旧リポジトリのルートを `P_IMAGE_MODEL_DIR` に指定して利用できる。
+
+```sh
+cargo test --locked -- --test-threads=1
+cargo build --release --locked
+cargo tree --locked
+P_IMAGE_MODEL_DIR=../p-image-oss-mlx target/release/p-image-oss-metal setup --verify-only --model q4
+P_IMAGE_MODEL_DIR=../p-image-oss-mlx target/release/p-image-oss-metal presets
+```
+
+作業終了時は本書の未完了項目・最新検証のリンク・次の具体的な一手を更新してコミットする。測定記録の詳細は docs/benchmarks.md / JSON に残し、PLAN に重複転記しない。
