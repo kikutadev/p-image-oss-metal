@@ -6,8 +6,8 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "Full 8-step generation; same prompt/seed, varying GPU load. Quality and Compact are qualified; Speed and Draft are experimental. No guaranteed speed ranking.",
-      "reference": "SSIM vs the original BF16 image. Speed and Compact are Q4; Draft is approximate. Checkpoint capacity is not RAM.",
+      "scope": "Full 8-step generation; same prompt/seed, varying GPU load. Speed prioritizes CPU preparation throughput; Compact prioritizes lower physical memory. Draft is approximate. No guaranteed speed ranking.",
+      "reference": "SSIM vs original BF16 image; Speed and Compact both use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
           "id": "quality",
@@ -37,33 +37,7 @@
         },
         {
           "id": "speed",
-          "label": "Speed (experimental)",
-          "settings": {
-            "model": "q4",
-            "profile": "balanced",
-            "attention_staging": "auto",
-            "checked_attention": false,
-            "resident_blocks": 0,
-            "vae_precision": "half8",
-            "vae_overlap": 64,
-            "vae_batch": 4,
-            "reuse_step": null,
-            "reuse_max_rel_l2": null
-          },
-          "seconds": null,
-          "footprint_bytes": null,
-          "rss_bytes": null,
-          "ssim": null,
-          "source": "independent-metal-speed-preset-benchmark.json",
-          "note": "Historical GPU Q4 route: 271.45 s with older decoder. New Speed failed/cancelled; no completed full-run measurements.",
-          "samples": 0,
-          "seconds_min": null,
-          "seconds_max": null,
-          "checkpoint_gib": 10.862402874976397
-        },
-        {
-          "id": "compact",
-          "label": "Compact",
+          "label": "Speed",
           "settings": {
             "model": "q4",
             "profile": "fast",
@@ -81,8 +55,34 @@
           "rss_bytes": 5119934464,
           "ssim": 0.7025700242711873,
           "source": "independent-metal-presets-benchmark.json",
-          "note": "New full CLI run, 400 layers. Exact Q4 reference PNG and latent; BF16 differs. Metal interactivity retry recovered.",
+          "note": "Historical CPU-prepared Q4 full generation; exact Q4 reference. Fresh standalone run pending record.",
           "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "compact",
+          "label": "Compact",
+          "settings": {
+            "model": "q4",
+            "profile": "balanced",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": null,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-speed-preset-benchmark.json",
+          "note": "GPU streaming; lower physical footprint. Full standalone qualification pending record.",
+          "samples": 0,
           "seconds_min": null,
           "seconds_max": null,
           "checkpoint_gib": 10.862402874976397
@@ -277,32 +277,7 @@
       "rows": [
         {
           "id": "refine-speed",
-          "label": "Speed · GPU prefetch",
-          "settings": {
-            "model": "q4",
-            "profile": "balanced",
-            "attention_staging": "auto",
-            "checked_attention": false,
-            "reuse_step": null,
-            "reuse_max_rel_l2": null,
-            "resident_blocks": 0,
-            "vae_batch": 4,
-            "vae_overlap": 64,
-            "vae_precision": "half8"
-          },
-          "seconds": 105.53038925,
-          "footprint_bytes": 1813893752,
-          "rss_bytes": 5133795328,
-          "ssim": 1.0,
-          "source": "independent-metal-prefetch-reuse-benchmark.json",
-          "note": "Current GPU route; reused staging. Exact Q4 output.",
-          "samples": 1,
-          "seconds_min": null,
-          "seconds_max": null
-        },
-        {
-          "id": "refine-compact",
-          "label": "Compact · CPU half",
+          "label": "Speed · CPU half",
           "settings": {
             "model": "q4",
             "profile": "fast",
@@ -321,6 +296,31 @@
           "ssim": 1.0,
           "source": "independent-metal-prefetch-reuse-benchmark.json",
           "note": "Exact Q4 output; different load during VAE.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "refine-compact",
+          "label": "Compact · GPU prefetch",
+          "settings": {
+            "model": "q4",
+            "profile": "balanced",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 105.53038925,
+          "footprint_bytes": 1813893752,
+          "rss_bytes": 5133795328,
+          "ssim": 1.0,
+          "source": "independent-metal-prefetch-reuse-benchmark.json",
+          "note": "Current GPU route; reused staging. Exact Q4 output.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null

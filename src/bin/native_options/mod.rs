@@ -431,6 +431,8 @@ mod preset_tests {
         let (a, id) = expand(&["prompt", "--preset", "speed"], false)?;
         assert_eq!(id.as_deref(), Some("speed"));
         assert!(a.windows(2).any(|x| x == ["--model", "q4"]));
+        assert!(a.windows(2).any(|x| x == ["--profile", "fast"]));
+        let (a, _) = expand(&["prompt", "--preset", "compact"], false)?;
         assert!(a.windows(2).any(|x| x == ["--profile", "balanced"]));
         assert!(a.windows(2).any(|x| x == ["--vae-precision", "half8"]));
         let (a, _) = expand(&["prompt", "--preset", "draft"], false)?;

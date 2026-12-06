@@ -23,12 +23,12 @@
   },
   {
     "id": "speed",
-    "label": "Speed (experimental)",
-    "description": "Q4 GPU expansion with packed-weight prefetch on M1 Max at high resolution, Half8 decoder, all layers and reference overlap. Historical fast path; current qualification interrupted. Compact is the verified alternative.",
+    "label": "Speed",
+    "description": "Q4 CPU-prepared half operands with direct bounded reads and overlapped next-layer preparation. Speed-oriented; uses more physical memory than GPU streaming. Full eight steps, reference overlap.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
-      "profile": "balanced",
+      "profile": "fast",
       "attention_staging": "auto",
       "checked_attention": false,
       "resident_blocks": 0,
@@ -41,17 +41,16 @@
     "operations": [
       "generate",
       "refine"
-    ],
-    "experimental": true
+    ]
   },
   {
     "id": "compact",
     "label": "Compact",
-    "description": "Q4 CPU-prepared half operands at high resolution, all layers, reference overlap. Smaller checkpoint and bounded weight reads.",
+    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. Lower physical footprint, same checkpoint and exact Q4 reference output. GPU interactivity can affect throughput.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
-      "profile": "fast",
+      "profile": "balanced",
       "attention_staging": "auto",
       "checked_attention": false,
       "resident_blocks": 0,
