@@ -69,7 +69,9 @@
         "H3"
       ]
     },
-    "visual_review": "Face, dress, floral bouquet and composition remain coherent; finer texture, no major new defects on overview."
+    "visual_review": "Face, dress, floral bouquet and composition remain coherent; finer texture, no major new defects on overview.",
+    "png_exact": true,
+    "latent_exact": true
   },
   "staging_initial": {
     "routes": [
@@ -268,5 +270,81 @@
       "revision": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
       "reviewed": "Existing clone steel/gemm/mma.h register fragment load and lane arrangement. No runtime dependency."
     }
-  ]
+  ],
+  "row_refine": {
+    "condition_seconds": 1.306580833,
+    "decode_seconds": 250.028805792,
+    "denoise_seconds": 115.608723083,
+    "evaluated_layers": 50,
+    "height": 3360,
+    "max_rss_bytes": 2304278528,
+    "peak_footprint_bytes": 3296384616,
+    "prepare_seconds": 0.072126166,
+    "q4_cpu_mode": 3,
+    "q4_prefetch": false,
+    "request_seconds": 367.524087667,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      0.528718,
+      0.0
+    ],
+    "steps": 1,
+    "steps_seconds": [
+      115.508152542
+    ],
+    "tokens": 83,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 216,
+    "width": 2304,
+    "settings": {
+      "model": "q4",
+      "profile": "fast",
+      "attention_staging": "auto",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "q4_preparation": "fused",
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": null,
+      "reuse_max_rel_l2": null
+    },
+    "png_sha256": "2ac833da08599f693b636b465e9acfae66b6b60c78b4b67906d3f4dd5ca512d3",
+    "latent_sha256": "e8de6428a7e4c8e9fa1fd68d8a0625d3f83b7d213ab91da5c63f8c077ee1604c",
+    "context": {
+      "system": [
+        "Mon Dec  7 02:52:52 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 86%",
+        "vm.swapusage: total = 3072.00M  used = 2005.31M  free = 1066.69M  (encrypted)",
+        "Mon Dec  7 02:59:40 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 68%",
+        "vm.swapusage: total = 4096.00M  used = 2465.56M  free = 1630.44M  (encrypted)"
+      ],
+      "competing_generators_sampled": [
+        "Anima"
+      ]
+    },
+    "renderer_revision": "b9f65e6",
+    "scope": "Public CLI same source latent, seed, prompt, target size, schedule and decoder settings; H3/Anima began during job. Exact PNG/latent versus tiled GUI. Not a controlled full-run speed ranking.",
+    "png_exact": true,
+    "latent_exact": true
+  },
+  "gui_validation": {
+    "actual_browser_refine": true,
+    "saved_gallery_recipe": true,
+    "speed_preset_after_update": {
+      "q4_preparation": "tiled",
+      "resident_blocks": 0,
+      "displayed_request_seconds": 480.13,
+      "measurement_group": "refine-774"
+    }
+  }
 }

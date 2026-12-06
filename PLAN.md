@@ -149,3 +149,14 @@ contended observations from matched speed measurements. Enable
 Speed for refinement only after validation. Full 8MP generation
 remains separate. Investigate high-resolution tiled GEMM throughput
 without changing precision or reducing evaluated layers.
+
+- Milestone 39: actual 7.74MP GUI latent refinement complete,
+  50 DiT/36 VAE layers and saved recipe. Tiled/row-major same
+  PNG and latent exactly; contended full-run 480.133/367.524 s.
+  Speed now supports refinement, tested CLI expansion and real
+  GUI selection. Low-load 8MP two-layer row/tile 2.913→2.716 s
+  (6.78% shorter, exact), 16-element staging and blocked CPU
+  write order rejected. [Evidence](assets/independent-metal-highres-refine.json).
+  Remaining release gates: 8MP full eight-step BF16/Q4, fresh full
+  model download, final release verification. Next performance
+  target: larger output-tile GPU reuse; avoid unverified presets.

@@ -1017,8 +1017,8 @@
       "height": 3360,
       "operation": "refine",
       "steps": 1,
-      "scope": "Actual GUI refine, 4MP source latent enlarged to 2304×3360, seed42, one step/50 layers, H3/Anima overlap. Not a controlled speed ranking.",
-      "reference": "Row-major and tiled final latent byte-identical; PNG comparison pending.",
+      "scope": "Actual GUI and CLI refine, identical 4MP source latent enlarged to 2304×3360, seed42, one step/50 layers, variable H3/Anima overlap. Not a controlled speed ranking.",
+      "reference": "Row-major and tiled final PNG and latent byte-identical.",
       "rows": [
         {
           "id": "refine-tiled",
@@ -1039,10 +1039,34 @@
           "seconds": 480.133355083,
           "footprint_bytes": 3261699616,
           "rss_bytes": 3802300416,
-          "ssim": null,
+          "ssim": 1.0,
           "source": "independent-metal-highres-refine.json",
           "samples": 1,
-          "note": "Actual GUI generation and saved latent/recipe; concurrent generators."
+          "note": "Actual GUI generation, exact PNG/latent; concurrent generators."
+        },
+        {
+          "id": "refine-row",
+          "label": "Row-major · fused Q4",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "q4_preparation": "fused",
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 367.524087667,
+          "footprint_bytes": 3296384616,
+          "rss_bytes": 2304278528,
+          "ssim": 1.0,
+          "source": "independent-metal-highres-refine.json",
+          "samples": 1,
+          "note": "Exact PNG/latent; different competing load."
         }
       ]
     },

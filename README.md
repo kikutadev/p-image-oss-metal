@@ -34,6 +34,8 @@ The standalone GUI also completed Quality at 4 MP / 8 steps, matching the previo
 
 For decoder-only 2304 × 3360 reconstruction (same latent, 36 layers, overlap64), Half8 batch4/8 took 98.70/47.02 s in sequential low-load observations (one each), with byte-identical PNGs and peak footprint 0.817/0.920 GiB. Compare in Custom and Benchmarks; curated presets retain batch4 for GPU interactivity. [Details](docs/benchmarks.md)
 
+Speed now supports saved-latent refinement. Actual GUI 4MP→2304 × 3360, one step/50 layers: 480.13 s, 3.038 GiB footprint, 3.541 GiB RSS under competing generators. Final PNG and latent match row-major Q4 exactly. Separate low-load 8MP two-layer comparison: 2.913→2.716 s (6.78% shorter, exact intermediate output). Neither is a full eight-step 8MP render. [Details](docs/benchmarks.md)
+
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)
@@ -74,7 +76,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-Quality uses BF16, Speed uses fused tiled CPU Q4 preparation with no resident cache (generation only), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. The previous eight-resident route and cache sizes 0/4/8/16 remain available in Custom and Benchmarks. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
+Quality uses BF16, Speed uses fused tiled CPU Q4 preparation with no resident cache (generation and saved-latent refinement), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. The previous eight-resident route and cache sizes 0/4/8/16 remain available in Custom and Benchmarks. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
 
 ## License
 

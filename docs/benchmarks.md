@@ -77,8 +77,8 @@ attribute the entire gain to either alone.
 Speed is now the fastest observed full-generation preset.
 Custom --q4-preparation direct|fused (fused requires Q4 fast
 profile; active at >=2048 tokens) and --resident-blocks 0..16.
-Speed preset generation only, because single-step refine
-does not benefit from resident reuse.
+The historical eight-resident Speed was generation-only. The current
+streamed tiled Speed supports refinement (milestone 39).
 
 ## Release acceptance: actual GUI, 4MP and high-resolution diagnostic
 
@@ -216,3 +216,47 @@ staging diagnostics; prioritize profiling prepared FP16 tile GEMM
 and VAE batch8 rather than blindly porting GGUF kernels. No third-party
 code imported into the renderer; reference clone stays outside this
 repository in ignored research storage.
+
+## High-resolution refinement and tiled staging
+
+[Evidence](../assets/independent-metal-highres-refine.json).
+Actual GUI refinement of the retained 1664×2432 Q4 reference
+PNG/latent, seeded in an isolated test gallery, to 2304×3360.
+Seed42, same prompt, one final step, all 50 DiT/36 VAE layers,
+mode4 tiled, zero resident, Half8 batch4 overlap64.
+480.133 s request, 260.625 s denoise, 215.384 s decode,
+3.038 GiB peak footprint, 3.541 GiB RSS. Saved gallery recipe
+and finite 725,760 FP32 values verified. Overview visually
+coherent, no new major defects observed; not an aesthetic
+quality score. Concurrent H3/Anima; not a speed ranking.
+
+Real 3456×2304 observatory input, 7995 tokens, two layers,
+same production compact activations and prefetched weights.
+Initial five-route sweep (two samples each) exact but competing
+H3 varied load. Focused low-load six-run symmetric order:
+
+| Route | Samples (s) | Median (s) |
+|---|---:|---:|
+| Row-major fused | 2.896453 / 2.930458 | 2.913456 |
+| Existing tiled8 | 2.715876 / 2.715875 | 2.715876 |
+| Tiled8 with 16-element reduction staging | 2.921093 / 2.922984 | 2.922039 |
+
+All 42,981,120 intermediate BF16 words match exactly.
+Existing tiled8 is 6.78% shorter than row-major in this test.
+Combined focused process peak footprint 3.398 GiB, RSS 2.671
+GiB; not individual route peaks. Do not extrapolate to full render.
+Larger stages and ping-pong variants did not demonstrate a gain
+over existing tiled8 at low load; no new preset. CPU tile write
+ordering test on all 385,351,680 layer-0 weights exact, warm
+serial median sums 88.95→99.97 ms (cold first row sample excluded),
+so no adoption. Existing metal-benchmarks and MLX Steel fragment
+source inspected; no new runtime dependency. Standard DiT now
+reports every five completed layers through existing progress UI.
+
+The same 7.74MP refinement was then completed through the public
+CLI with row-major fused Q4, identical seed, input, schedule and
+decoder: 367.524 s request, 115.609 s denoise, 250.029 s decode,
+3.070 GiB peak footprint, 2.146 GiB RSS. Final PNG and latent
+byte-identical to the tiled GUI run. Different competing load;
+no whole-request ranking. Speed now supports refine and its
+selection/measurement display was verified in the actual browser.

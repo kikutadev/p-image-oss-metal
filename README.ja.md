@@ -34,6 +34,8 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 高解像度のVAE復元のみ（2304 × 3360、同じlatent・36層・overlap64）ではHalf8のbatch4が98.70秒、batch8が47.02秒（各1回、低負荷時の連続実測）。PNGは完全一致、ピーク物理メモリは0.817→0.920 GiB。CustomとBenchmarksで比較できます。標準プリセットはGPU応答性を考慮してbatch4のままです。[詳細](docs/benchmarks.md)
 
+現行Speedはlatent再拡散にも対応しました。4MPの保存済み画像から2304 × 3360へ拡大し、GUIで1ステップ・50層を完走（480.13秒、物理メモリ3.038 GiB、RSS 3.541 GiB、他の生成処理と競合）。従来Q4行優先版とPNG・latentは完全一致。別の8MP・2層の低負荷比較では行優先2.913秒→タイル2.716秒（6.78%短縮、出力完全一致）。全8ステップの8MP生成時間ではありません。[詳細](docs/benchmarks.md)
+
 ## 実際の設定比較画面
 
 ![Metal版の実測比較GUI](assets/native-gui-benchmarks.png)
@@ -74,7 +76,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-QualityはBF16、SpeedはQ4融合タイル配置・常駐なし（新規生成用）、Compactは物理メモリを抑えたGPU先読みQ4です。SpeedとCompactは同一のQ4出力を確認済み。旧8層常駐方式や0・4・8・16層の比較はCustomとBenchmarksから利用できます。Draft（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
+QualityはBF16、SpeedはQ4融合タイル配置・常駐なし（新規生成・latent再拡散対応）、Compactは物理メモリを抑えたGPU先読みQ4です。SpeedとCompactは同一のQ4出力を確認済み。旧8層常駐方式や0・4・8・16層の比較はCustomとBenchmarksから利用できます。Draft（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
 
 ## ライセンス
 
