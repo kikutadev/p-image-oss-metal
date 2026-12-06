@@ -24,7 +24,7 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 fused CPU tile preparation, no resident blocks. 4MP full render 228.11 s, 2.37 GiB peak footprint; exact Q4 output. Matched 20-layer tests 3.36% faster than row-major. Generation only; CPU fusion requires >=2048 tokens.",
+    "description": "Q4 fused CPU tile preparation, no resident blocks. 4MP full render 228.11 s, 2.37 GiB peak footprint; exact Q4 output. Matched 20-layer tests 3.36% faster than row-major. Also supports saved-latent refinement; CPU fusion requires >=2048 tokens.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
@@ -40,7 +40,8 @@
       "q4_preparation": "tiled"
     },
     "operations": [
-      "generate"
+      "generate",
+      "refine"
     ]
   },
   {

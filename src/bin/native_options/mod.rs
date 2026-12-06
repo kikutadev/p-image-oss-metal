@@ -456,7 +456,10 @@ mod preset_tests {
         assert!(a.windows(2).any(|x| x == ["--profile", "fast"]));
         assert!(a.windows(2).any(|x| x == ["--q4-preparation", "tiled"]));
         assert!(a.windows(2).any(|x| x == ["--resident-blocks", "0"]));
-        assert!(expand(&["prompt", "--preset", "speed"], true).is_err());
+        let (a, id) = expand(&["prompt", "--preset", "speed"], true)?;
+        assert_eq!(id.as_deref(), Some("speed"));
+        assert!(a.windows(2).any(|x| x == ["--q4-preparation", "tiled"]));
+        assert!(a.windows(2).any(|x| x == ["--resident-blocks", "0"]));
         let (a, _) = expand(&["prompt", "--preset", "compact"], false)?;
         assert!(a.windows(2).any(|x| x == ["--profile", "balanced"]));
         assert!(a.windows(2).any(|x| x == ["--vae-precision", "half8"]));
