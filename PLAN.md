@@ -87,3 +87,13 @@ P_IMAGE_MODEL_DIR=../p-image-oss-mlx target/release/p-image-oss-metal presets
   or cache ablation at full generation. Next: compare fused
   0/4/8/16 resident blocks under matched load; improve DiT
   matrix throughput rather than adding more presets.
+
+## Milestone 36: high-resolution release acceptance
+Continue the release handoff above. Qualify the current Speed preset
+at 8MP through the actual local UI, with the existing observatory
+prompt/seed for comparison. Record measured time, memory, image and
+latent validity; distinguish Q4-vs-BF16 similarity from exact parity.
+Test fresh BF16 generation if the host remains available. Capture
+a real settings/comparison UI screenshot without generated artwork
+or private paths; sync README and UI evidence. Preserve private
+visibility and the existing licensing boundary.
