@@ -123,6 +123,31 @@ fn fbytes(x: &[f32]) -> &[u8] {
 fn fwords(b: &BufferRef) -> &[f32] {
     unsafe { std::slice::from_raw_parts(b.contents().cast(), b.length() as usize / 4) }
 }
+// Decoder emits planar 16x16 RGB patches. Walk each patch's three
+// contiguous planes instead of re-indexing the projection for every pixel.
+fn unpack_tile(patches: &[f32], th: usize, tw: usize) -> Result<Vec<f32>> {
+    let lw = tw / PATCH;
+    let mut tile = vec![0f32; th * tw * 3];
+    let mut finite = true;
+    for (py, patch_row) in patches.chunks_exact(lw * 768).enumerate() {
+        for (px, patch) in patch_row.chunks_exact(768).enumerate() {
+            let (r, rest) = patch.split_at(256);
+            let (g, b) = rest.split_at(256);
+            for y in 0..PATCH {
+                let src = y * PATCH;
+                let dst = ((py * PATCH + y) * tw + px * PATCH) * 3;
+                for (x, rgb) in tile[dst..dst + PATCH * 3].chunks_exact_mut(3).enumerate() {
+                    let i = src + x;
+                    rgb.copy_from_slice(&[r[i], g[i], b[i]]);
+                    finite &= r[i].is_finite() & g[i].is_finite() & b[i].is_finite();
+                }
+            }
+        }
+    }
+    ensure!(finite, "nonfinite decoded tile");
+    Ok(tile)
+}
+
 fn tiles(length: usize, overlap: usize) -> (Vec<usize>, Vec<usize>, usize) {
     if length <= 256 {
         return (vec![0], vec![], length);
@@ -642,19 +667,8 @@ impl Runtime {
             })?;
             let p = fwords(&pixels);
             for i in 0..b.count {
-                let mut t = vec![0f32; th * tw * 3];
-                for y in 0..th {
-                    for x in 0..tw {
-                        for c in 0..3 {
-                            t[(y * tw + x) * 3 + c] = p[(i * tokens + (y / 16) * lw + x / 16)
-                                * 768
-                                + c * 256
-                                + (y % 16) * 16
-                                + x % 16];
-                        }
-                    }
-                }
-                ensure!(t.iter().all(|v| v.is_finite()), "nonfinite decoded tile");
+                let start = i * tokens * 768;
+                let t = unpack_tile(&p[start..start + spatial * 768], th, tw)?;
                 stitcher.push(t)?;
             }
         }
@@ -1002,6 +1016,69 @@ mod tests {
             }
             Ok(())
         })
+    }
+    #[test]
+    fn patch_major_unpack_matches_pixel_indexing() -> Result<()> {
+        for (th, tw) in [(32, 48), (256, 256), (16, 256)] {
+            let p: Vec<f32> = (0..th * tw * 3).map(|i| (i as f32 * 0.125).sin()).collect();
+            let got = unpack_tile(&p, th, tw)?;
+            let lw = tw / PATCH;
+            for y in 0..th {
+                for x in 0..tw {
+                    for c in 0..3 {
+                        assert_eq!(
+                            got[(y * tw + x) * 3 + c].to_bits(),
+                            p[((y / 16) * lw + x / 16) * 768 + c * 256 + (y % 16) * 16 + x % 16]
+                                .to_bits()
+                        );
+                    }
+                }
+            }
+            let mut p = p;
+            p[0] = f32::NAN;
+            assert!(unpack_tile(&p, th, tw).is_err());
+        }
+        Ok(())
+    }
+    #[test]
+    #[ignore = "CPU-only 216-tile extraction timing"]
+    fn patch_major_unpack_benchmark() -> Result<()> {
+        const TH: usize = 256;
+        const TW: usize = 256;
+        let p: Vec<f32> = (0..TH * TW * 3).map(|i| (i as f32 * 0.125).sin()).collect();
+        let old = |p: &[f32]| -> Result<Vec<f32>> {
+            let mut t = vec![0f32; TH * TW * 3];
+            for y in 0..TH {
+                for x in 0..TW {
+                    for c in 0..3 {
+                        t[(y * TW + x) * 3 + c] = p[((y / 16) * (TW / 16) + x / 16) * 768
+                            + c * 256
+                            + (y % 16) * 16
+                            + x % 16];
+                    }
+                }
+            }
+            ensure!(t.iter().all(|v| v.is_finite()), "nonfinite decoded tile");
+            Ok(t)
+        };
+        assert_eq!(old(&p)?, unpack_tile(&p, TH, TW)?);
+        for tiled in [false, true, true, false] {
+            let start = Instant::now();
+            for _ in 0..216 {
+                let input = std::hint::black_box(&p);
+                let t = if tiled {
+                    unpack_tile(input, TH, TW)?
+                } else {
+                    old(input)?
+                };
+                std::hint::black_box(t);
+            }
+            println!(
+                "{}",
+                serde_json::json!({"patch_major":tiled,"tiles":216,"seconds":start.elapsed().as_secs_f64()})
+            );
+        }
+        Ok(())
     }
     #[test]
     fn row_stitch_preserves_raw_neighbour_blend() -> Result<()> {
