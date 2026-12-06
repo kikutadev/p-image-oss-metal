@@ -915,6 +915,103 @@ mod tests {
         })
     }
 
+    #[cfg(not(feature = "native-gemm-tuning"))]
+    #[test]
+    #[ignore = "requires installed Q4 checkpoint; run each cache count in a separate process"]
+    fn q4_resident_native_real() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+            let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+            let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+                "P_IMAGE_TEST_CHECKPOINT",
+            )?))?;
+            ensure!(cp.format == (Format::AffineQ4 { group: 64 }), "Q4 required");
+            let count: usize = std::env::var("P_IMAGE_TEST_RESIDENT")?.parse()?;
+            ensure!(matches!(count, 0 | 4 | 8 | 16), "expected 0/4/8/16");
+            let mut gpu = Runtime::new()?;
+            gpu.q4_cpu = true;
+            gpu.half_variant = Some(9);
+            gpu.q4_direct = 3;
+            let NativeFixture {
+                tokens,
+                x,
+                rows,
+                cos,
+                sin,
+            } = native_fixture(&gpu, &cp, &root, &prompt, 1664, 2432, 42)?;
+            ensure!(tokens == 4039, "expected reference 4MP prompt");
+            let emb = time_embedding(&cp, &SIGMAS)?;
+            let start = Instant::now();
+            let mods = modulation(&cp, 0, &emb[0])?;
+            let mut b = gpu.core_block_render(
+                &cp,
+                BlockInput {
+                    tokens,
+                    x: &x,
+                    rows: &rows,
+                    cos: &cos,
+                    sin: &sin,
+                    modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                },
+            )?;
+            let resident = gpu.cache_core_weights(&cp, &b, count)?;
+            let mut streaming = (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
+            let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+            let setup = start.elapsed().as_secs_f64();
+            let mut times = Vec::new();
+            let mut hashes = Vec::new();
+            for (step, embedding) in emb.iter().take(2).enumerate() {
+                let start = Instant::now();
+                if step > 0 {
+                    let mods = modulation(&cp, 0, embedding)?;
+                    if let Some(first) = resident.first() {
+                        gpu.select_cached_core(
+                            &mut b,
+                            first,
+                            std::array::from_fn(|i| mods[i].as_slice()),
+                        )?;
+                    } else {
+                        gpu.restart_core_block(
+                            &cp,
+                            &mut b,
+                            std::array::from_fn(|i| mods[i].as_slice()),
+                        )?;
+                    }
+                    unsafe {
+                        std::ptr::copy_nonoverlapping(
+                            x.as_ptr(),
+                            b.x.contents().cast::<u16>(),
+                            x.len(),
+                        );
+                    }
+                }
+                gpu.run_denoise_layers(
+                    &cp,
+                    &mut b,
+                    &resident,
+                    &mut streaming,
+                    &mut spare,
+                    &mut None,
+                    embedding,
+                    20,
+                )?;
+                times.push(start.elapsed().as_secs_f64());
+                let mut hash = 0xcbf29ce484222325u64;
+                for &v in read_words(&b.output) {
+                    for byte in v.to_le_bytes() {
+                        hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+                    }
+                }
+                hashes.push(format!("{hash:016x}"));
+            }
+            println!(
+                "{}",
+                serde_json::json!({"resident_blocks":count,"tokens":tokens,"layers":20,"setup_seconds":setup,"pass_seconds":times,"output_hashes":hashes,"words_per_pass":tokens as usize*H,"extra_cache_bytes":count as u64*770725376})
+            );
+            Ok(())
+        })
+    }
+
     #[cfg(feature = "native-gemm-tuning")]
     #[test]
     #[ignore = "requires installed Q4 checkpoint and real 4MP prompt"]
