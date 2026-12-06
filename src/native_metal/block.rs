@@ -506,17 +506,24 @@ fn expand_q4_half_cpu(packed: &[u8], scales: &[u8], biases: &[u8], out: &mut [u1
         let mask = vdupq_n_u8(15);
         let mut max = 0u16;
         for (g, p) in packed.as_chunks::<32>().0.iter().enumerate() {
-            let x = vld1q_u8(p.as_ptr());
-            let y = vld1q_u8(p.as_ptr().add(16));
-            let lo = vminq_u8(vandq_u8(x, mask), vandq_u8(y, mask));
-            let hi = vminq_u8(vshrq_n_u8::<4>(x), vshrq_n_u8::<4>(y));
-            let min_q = vminvq_u8(vminq_u8(lo, hi));
-            let lo = vmaxq_u8(vandq_u8(x, mask), vandq_u8(y, mask));
-            let hi = vmaxq_u8(vshrq_n_u8::<4>(x), vshrq_n_u8::<4>(y));
-            let max_q = vmaxvq_u8(vmaxq_u8(lo, hi));
             let a = from_bf16(u16::from_le_bytes([scales[g * 2], scales[g * 2 + 1]]));
             let b = from_bf16(u16::from_le_bytes([biases[g * 2], biases[g * 2 + 1]]));
             ensure!(a.is_finite() && b.is_finite(), "nonfinite Q4 group");
+            // Affine FMA and BF16 rounding are monotonic in q. The
+            // endpoint bound can only increase the current maximum if
+            // this group contains a larger actual magnitude.
+            let bound = (bf16(0f32.mul_add(a, b)) & 0x7fff).max(bf16(15f32.mul_add(a, b)) & 0x7fff);
+            if bound <= max {
+                continue;
+            }
+            let x = vld1q_u8(p.as_ptr());
+            let y = vld1q_u8(p.as_ptr().add(16));
+            let lx = vandq_u8(x, mask);
+            let ly = vandq_u8(y, mask);
+            let hx = vshrq_n_u8::<4>(x);
+            let hy = vshrq_n_u8::<4>(y);
+            let min_q = vminvq_u8(vminq_u8(vminq_u8(lx, ly), vminq_u8(hx, hy)));
+            let max_q = vmaxvq_u8(vmaxq_u8(vmaxq_u8(lx, ly), vmaxq_u8(hx, hy)));
             max = max
                 .max(bf16((min_q as f32).mul_add(a, b)) & 0x7fff)
                 .max(bf16((max_q as f32).mul_add(a, b)) & 0x7fff);
