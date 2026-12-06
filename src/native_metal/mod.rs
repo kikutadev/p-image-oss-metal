@@ -149,7 +149,6 @@ pub struct Runtime {
     half_variant: Option<usize>,
     q4_cpu: bool,
     q4_direct: u8,
-    half_tile_layout: bool,
     #[cfg(feature = "native-gemm-tuning")]
     fusion: u8,
     wide_attention: Option<bool>,
@@ -198,6 +197,7 @@ impl Runtime {
             #[cfg(feature = "native-gemm-tuning")]
             Ok("2") => 2,
             Ok("3") => 3,
+            Ok("4") => 4,
             Err(std::env::VarError::NotPresent) => {
                 if cfg!(feature = "native-gemm-tuning") {
                     0
@@ -205,8 +205,12 @@ impl Runtime {
                     1
                 }
             }
-            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1 or 3 (0 and 2 are tuning-only)"),
+            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1, 3 or 4 (0 and 2 are tuning-only)"),
         };
+        ensure!(
+            q4_direct != 4 || (q4_cpu && half_variant == Some(9)),
+            "tiled preparation requires CPU-prepared Q4 half weights"
+        );
         let device = Device::system_default().context("Metal GPU unavailable")?;
         let opts = CompileOptions::new();
         opts.set_language_version(MTLLanguageVersion::V3_1);
@@ -275,7 +279,6 @@ impl Runtime {
             half_variant,
             q4_cpu,
             q4_direct,
-            half_tile_layout: false,
             #[cfg(feature = "native-gemm-tuning")]
             fusion: std::env::var("P_IMAGE_FUSION")
                 .ok()

@@ -936,7 +936,7 @@ impl Runtime {
                             }
                             return Ok(());
                         }
-                        if matches!(self.q4_direct, 1 | 3) {
+                        if matches!(self.q4_direct, 1 | 3 | 4) {
                             // Four workers each own a bounded staging chunk.
                             // Read 512 rows at a time, then convert each
                             // 64-row scale group while it is cache-local.
@@ -972,10 +972,10 @@ impl Runtime {
                                         &a[off / 32..(off + len) / 32],
                                         &b[off / 32..(off + len) / 32],
                                     );
-                                    if self.q4_direct == 3
+                                    if matches!(self.q4_direct, 3 | 4)
                                         && let Some(factors) = factors.as_deref_mut()
                                     {
-                                        factors[i * 8 + j] = if self.half_tile_layout {
+                                        factors[i * 8 + j] = if self.q4_direct == 4 {
                                             expand_q4_half_cpu::<true>(p, a, b, stripe, k as usize)?
                                         } else {
                                             expand_q4_half_cpu::<false>(
@@ -2427,7 +2427,7 @@ impl Runtime {
     pub fn half_workspace(&self, b: &CoreBlock) -> Result<HalfWorkspace> {
         Ok(HalfWorkspace {
             a: self.buffer(
-                ((if self.half_tile_layout {
+                ((if self.q4_direct == 4 {
                     b.tokens.div_ceil(64) * 64
                 } else {
                     b.tokens
@@ -2542,10 +2542,9 @@ impl Runtime {
         }
         let m = b.tokens;
         let shape = |n, k| Shape { m, n, k };
-        let tiled = self.half_tile_layout
+        let tiled = self.q4_direct == 4
             && b.format == (Format::AffineQ4 { group: 64 })
-            && b.weight_scales.is_some()
-            && self.q4_direct == 3;
+            && b.weight_scales.is_some();
         let h = shape(H, 0);
         let encode_phase = |cb: &CommandBufferRef, mask: u16, row_slice: Option<(u32, u32)>| {
             let gemm = |x: &BufferRef, w: &BufferRef, y: &BufferRef, n, k| {
@@ -3312,6 +3311,44 @@ mod tests {
         }
         Ok(())
     }
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn direct_q4_half_tiles_preserve_every_word_and_scale() -> Result<()> {
+        let k = 192usize;
+        let n = 64 * k;
+        let packed = (0..n / 2)
+            .map(|i| ((i * 137 + 29) % 256) as u8)
+            .collect::<Vec<_>>();
+        let scales = (0..n / 64)
+            .map(|i| bf16((i as f32 % 19. - 9.) * 0.0037))
+            .collect::<Vec<_>>();
+        let biases = (0..n / 64)
+            .map(|i| bf16((i as f32 % 23. - 11.) * 0.0029))
+            .collect::<Vec<_>>();
+        let mut row = vec![0; n];
+        let mut tile = vec![0; n];
+        let a = expand_q4_half_cpu::<false>(
+            &packed,
+            words_as_bytes(&scales),
+            words_as_bytes(&biases),
+            &mut row,
+            k,
+        )?;
+        let b = expand_q4_half_cpu::<true>(
+            &packed,
+            words_as_bytes(&scales),
+            words_as_bytes(&biases),
+            &mut tile,
+            k,
+        )?;
+        assert_eq!(a.to_bits(), b.to_bits());
+        for r in 0..64 {
+            for c in 0..k {
+                assert_eq!(row[r * k + c], tile[(c / 8) * 512 + r * 8 + c % 8]);
+            }
+        }
+        Ok(())
+    }
     #[cfg(all(feature = "native-gemm-tuning", target_arch = "aarch64"))]
     #[test]
     #[ignore = "requires actual Q4 checkpoint; CPU-only weight preparation comparison"]
@@ -3446,7 +3483,7 @@ mod tests {
             let w = fixture(s.n as usize, s.k as usize);
             let x = gpu.upload(words_as_bytes(&x))?;
             let w = gpu.upload(words_as_bytes(&w))?;
-            let a = gpu.buffer((s.m * s.k * 2) as usize)?;
+            let a = gpu.buffer((s.m.div_ceil(64) * 64 * s.k * 2) as usize)?;
             let sa = gpu.buffer((s.m.div_ceil(64) * 4) as usize)?;
             let wh = gpu.buffer((s.n * s.k * 2) as usize)?;
             let sb = gpu.buffer((s.n.div_ceil(64) * 4) as usize)?;
@@ -3466,24 +3503,41 @@ mod tests {
             gpu.submit(|cb| {
                 gpu.encode_half_projection_slice(cb, (&x, &wh, &full), (&a, &sa, &sb), s, 0, false)
             })?;
-            for chunk in [512u32, 64] {
-                for first in (0..s.m).step_by(chunk as usize) {
-                    let sub = Shape {
-                        m: (s.m - first).min(chunk),
-                        ..s
-                    };
-                    gpu.submit(|cb| {
-                        gpu.encode_half_projection_slice(
-                            cb,
-                            (&x, &wh, &sliced),
-                            (&a, &sa, &sb),
-                            sub,
-                            first,
-                            false,
-                        )
-                    })?;
+            let tw = gpu.buffer((s.n * s.k * 2) as usize)?;
+            let ts = gpu.buffer((s.n.div_ceil(64) * 4) as usize)?;
+            gpu.dispatch(
+                &gpu.core.half_tile_pack,
+                &[&w, &tw, &ts],
+                Shape {
+                    m: s.n,
+                    n: 0,
+                    k: s.k,
+                },
+                groups(s.n.div_ceil(64), 1),
+                256,
+            )?;
+            assert_eq!(read_words(&sb), read_words(&ts));
+            for tiled in [false, true] {
+                let (weights, scales) = if tiled { (&tw, &ts) } else { (&wh, &sb) };
+                for chunk in [512u32, 64] {
+                    for first in (0..s.m).step_by(chunk as usize) {
+                        let sub = Shape {
+                            m: (s.m - first).min(chunk),
+                            ..s
+                        };
+                        gpu.submit(|cb| {
+                            gpu.encode_half_projection_slice(
+                                cb,
+                                (&x, weights, &sliced),
+                                (&a, &sa, scales),
+                                sub,
+                                first,
+                                tiled,
+                            )
+                        })?;
+                    }
+                    assert_eq!(read_words(&full), read_words(&sliced), "chunk {chunk}");
                 }
-                assert_eq!(read_words(&full), read_words(&sliced), "chunk {chunk}");
             }
             Ok(())
         })

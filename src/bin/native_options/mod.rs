@@ -9,7 +9,7 @@ pub const HELP: &str = r#"Usage:
       [--size WIDTHxHEIGHT] [--seed N] [-o FILE.png] [--model-dir DIR]
       [--vae-overlap 32|48|64] [--vae-batch 1..32] [--vae-precision auto|bf16|half8|half32]
       [--attention-staging auto|wide|standard] [--resident-blocks 0..16]
-      [--q4-preparation direct|fused]
+      [--q4-preparation direct|fused|tiled]
       [--checked-attention] [--reuse-step 2..7 [--reuse-max-rel-l2 N]]
       [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
   p-image-oss-metal refine GALLERY_ID PROMPT [--steps 1..7] [--scale N | --size WIDTHxHEIGHT]
@@ -223,12 +223,12 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
         "attention staging must be auto, wide or standard"
     );
     ensure!(
-        matches!(q4_preparation.as_str(), "direct" | "fused"),
+        matches!(q4_preparation.as_str(), "direct" | "fused" | "tiled"),
         "invalid Q4 preparation"
     );
     ensure!(
-        q4_preparation != "fused" || model == Model::Q4 && profile == "fast",
-        "fused Q4 preparation requires Q4 fast profile"
+        q4_preparation == "direct" || model == Model::Q4 && profile == "fast",
+        "fused/tiled Q4 preparation requires Q4 fast profile"
     );
     ensure!(resident_blocks <= 16, "resident blocks must be 0..16");
     ensure!(
@@ -350,7 +350,12 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
         ),
         (
             "P_IMAGE_Q4_DIRECT",
-            if q4_preparation == "fused" { "3" } else { "1" }.into(),
+            match q4_preparation.as_str() {
+                "tiled" => "4",
+                "fused" => "3",
+                _ => "1",
+            }
+            .into(),
         ),
         ("P_IMAGE_HALF_QK", if checked { "2" } else { "0" }.into()),
         ("P_IMAGE_TEXT_PREFETCH", "1".into()),

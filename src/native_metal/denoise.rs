@@ -972,7 +972,9 @@ mod tests {
             gpu.q4_cpu = true;
             gpu.half_variant = Some(9);
             gpu.q4_direct = 3;
-            gpu.half_tile_layout = std::env::var("P_IMAGE_TEST_TILE_LAYOUT").as_deref() == Ok("1");
+            if std::env::var("P_IMAGE_TEST_TILE_LAYOUT").as_deref() == Ok("1") {
+                gpu.q4_direct = 4;
+            }
             let NativeFixture {
                 tokens,
                 x,
@@ -1047,7 +1049,7 @@ mod tests {
             }
             println!(
                 "{}",
-                serde_json::json!({"resident_blocks":count,"tile_layout":gpu.half_tile_layout,"tokens":tokens,"layers":20,"setup_seconds":setup,"pass_seconds":times,"output_hashes":hashes,"words_per_pass":tokens as usize*H,"extra_cache_bytes":count as u64*770725376})
+                serde_json::json!({"resident_blocks":count,"tile_layout":gpu.q4_direct==4,"tokens":tokens,"layers":20,"setup_seconds":setup,"pass_seconds":times,"output_hashes":hashes,"words_per_pass":tokens as usize*H,"extra_cache_bytes":count as u64*770725376})
             );
             Ok(())
         })

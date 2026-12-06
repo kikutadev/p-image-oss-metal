@@ -246,12 +246,12 @@ impl GenerationRequest {
         }
         if let Some(v) = self.q4_preparation {
             ensure!(
-                matches!(v.as_str(), "direct" | "fused"),
+                matches!(v.as_str(), "direct" | "fused" | "tiled"),
                 "invalid Q4 preparation"
             );
             ensure!(
-                v != "fused" || self.model == Model::Q4 && self.profile == "fast",
-                "fused Q4 preparation requires Q4 fast profile"
+                v == "direct" || self.model == Model::Q4 && self.profile == "fast",
+                "fused/tiled Q4 preparation requires Q4 fast profile"
             );
             args.extend(["--q4-preparation".into(), v]);
         }
