@@ -22,10 +22,11 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Compact (Q4) | 1664 × 2432 | 311.15秒 | 2.36 GiB | 4.77 GiB | 10.86 GiB |
+| Speed (Q4 CPU準備) | 1664 × 2432 | 464.04秒 | 2.33 GiB | 4.79 GiB | 10.86 GiB |
+| Compact (Q4 GPU先読み) | 1664 × 2432 | 373.63秒 | 1.71 GiB | 4.78 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-4MPは各精度の過去の基準PNG・latentと完全一致しました。Q4とBF16間は一致せず、輝度SSIMは0.703です。8MPは別プロンプト・seedで、他の作業が並行した測定です。これらは同じ独立エンジンの過去の実測であり、この公開候補での再測定や厳密な速度比較ではありません。プロセスのメモリはMac全体やGPU全体の使用量ではなく、DiT重み容量には他のモデルを含みません。
+SpeedとCompactはこのMetal専用リポジトリで新たに完走し、両方のPNG・latentが過去のQ4基準と完全一致しました。BF16との輝度SSIMは0.703です。Qualityと8MPは抽出前の同一エンジンの過去測定。GPU負荷が変動したため、速度順位は保証しません。プロセスのメモリはMac全体やGPU全体の使用量ではなく、DiT重み容量には他のモデルを含みません。
 
 [詳細な測定根拠](docs/benchmarks.md)
 
@@ -63,7 +64,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-QualityとCompactは4MP完走済み。Speed（GPU Q4プリフェッチ）は最新の完走検証が未完了、Draft（残差再利用）は出力が変化するため、ともに実験扱いです。任意画像の編集・参照画像エンコードには未対応です。
+QualityはBF16、SpeedはCPU準備済みQ4、Compactは物理メモリを抑えたGPU先読みQ4です。SpeedとCompactは同一のQ4出力を確認済み。過去と今回の測定で速度順位が変わるため、実測を参照してください。Draft（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
 
 ## ライセンス
 

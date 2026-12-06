@@ -1,37 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" role="img">
-<rect width="1000" height="520" rx="20" fill="#10151d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" role="img">
+<rect width="1000" height="610" rx="20" fill="#10151d"/>
 <g font-family="Arial, Hiragino Sans, sans-serif" fill="#f2f4f8">
-<text x="38" y="48" font-size="28" font-weight="700">4 MP generation · measured</text>
-<text x="38" y="78" font-size="16" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · same prompt / seed</text>
-<rect x="38" y="100" width="12" height="12" rx="2" fill="#63b3ff"/><text x="59" y="111" font-size="15">Quality · BF16</text><rect x="255" y="100" width="12" height="12" rx="2" fill="#f5bd70"/><text x="276" y="111" font-size="15">Compact · Q4</text>
-<text x="38" y="150" font-size="18" font-weight="600">Generation time</text>
+<text x="38" y="48" font-size="28">4 MP generation · measured</text>
+<text x="38" y="78" font-size="16" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · seed 42</text>
+<rect x="38" y="100" width="12" height="12" rx="2" fill="#63b3ff"/>
+<text x="59" y="111" font-size="15">Quality · BF16</text>
+<rect x="338" y="100" width="12" height="12" rx="2" fill="#f5bd70"/>
+<text x="359" y="111" font-size="15">Speed · CPU Q4</text>
+<rect x="638" y="100" width="12" height="12" rx="2" fill="#8ed0a7"/>
+<text x="659" y="111" font-size="15">Compact · GPU Q4</text>
+<text x="38" y="150" font-size="18">Generation time</text>
 <rect x="38" y="166" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="166" width="267.7" height="17" rx="4" fill="#63b3ff"/>
-<text x="358" y="180" font-size="16">351.04 s</text>
+<rect x="38" y="166" width="214.1" height="17" rx="4" fill="#63b3ff"/>
+<text x="358" y="180" font-size="15">351.04 s</text>
 <rect x="38" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="197" width="237.3" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="211" font-size="16">311.15 s</text>
-<text x="523" y="150" font-size="18" font-weight="600">Peak physical footprint</text>
+<rect x="38" y="197" width="283.1" height="17" rx="4" fill="#f5bd70"/>
+<text x="358" y="211" font-size="15">464.04 s</text>
+<rect x="38" y="228" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="38" y="228" width="227.9" height="17" rx="4" fill="#8ed0a7"/>
+<text x="358" y="242" font-size="15">373.63 s</text>
+<text x="523" y="150" font-size="18">Peak physical footprint</text>
 <rect x="523" y="166" width="305" height="17" rx="4" fill="#283342"/>
 <rect x="523" y="166" width="237.1" height="17" rx="4" fill="#63b3ff"/>
-<text x="843" y="180" font-size="16">2.33 GiB</text>
+<text x="843" y="180" font-size="15">2.33 GiB</text>
 <rect x="523" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="197" width="239.8" height="17" rx="4" fill="#f5bd70"/>
-<text x="843" y="211" font-size="16">2.36 GiB</text>
-<text x="38" y="283" font-size="18" font-weight="600">Peak RSS</text>
-<rect x="38" y="299" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="299" width="242.9" height="17" rx="4" fill="#63b3ff"/>
-<text x="358" y="313" font-size="16">4.78 GiB</text>
-<rect x="38" y="330" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="330" width="242.4" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="344" font-size="16">4.77 GiB</text>
-<text x="523" y="283" font-size="18" font-weight="600">DiT checkpoint</text>
-<rect x="523" y="299" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="299" width="287.4" height="17" rx="4" fill="#63b3ff"/>
-<text x="843" y="313" font-size="16">37.69 GiB</text>
-<rect x="523" y="330" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="330" width="82.8" height="17" rx="4" fill="#f5bd70"/>
-<text x="843" y="344" font-size="16">10.86 GiB</text>
-<text x="38" y="442" font-size="16">Exact to each precision’s reference PNG and latent. Q4 vs BF16 luma SSIM: 0.703.</text>
-<text x="38" y="471" font-size="15" fill="#aeb9ca">Variable host load. Memory is process-level; checkpoint size is DiT only.</text>
+<rect x="523" y="197" width="237.1" height="17" rx="4" fill="#f5bd70"/>
+<text x="843" y="211" font-size="15">2.33 GiB</text>
+<rect x="523" y="228" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="523" y="228" width="173.8" height="17" rx="4" fill="#8ed0a7"/>
+<text x="843" y="242" font-size="15">1.71 GiB</text>
+<text x="38" y="325" font-size="18">Peak RSS</text>
+<rect x="38" y="341" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="38" y="341" width="242.9" height="17" rx="4" fill="#63b3ff"/>
+<text x="358" y="355" font-size="15">4.78 GiB</text>
+<rect x="38" y="372" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="38" y="372" width="243.7" height="17" rx="4" fill="#f5bd70"/>
+<text x="358" y="386" font-size="15">4.79 GiB</text>
+<rect x="38" y="403" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="38" y="403" width="243.0" height="17" rx="4" fill="#8ed0a7"/>
+<text x="358" y="417" font-size="15">4.78 GiB</text>
+<text x="523" y="325" font-size="18">DiT checkpoint</text>
+<rect x="523" y="341" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="523" y="341" width="287.4" height="17" rx="4" fill="#63b3ff"/>
+<text x="843" y="355" font-size="15">37.69 GiB</text>
+<rect x="523" y="372" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="523" y="372" width="82.8" height="17" rx="4" fill="#f5bd70"/>
+<text x="843" y="386" font-size="15">10.86 GiB</text>
+<rect x="523" y="403" width="305" height="17" rx="4" fill="#283342"/>
+<rect x="523" y="403" width="82.8" height="17" rx="4" fill="#8ed0a7"/>
+<text x="843" y="417" font-size="15">10.86 GiB</text>
+<text x="38" y="535" font-size="16">Both Q4 routes match the reference PNG and latent exactly. Q4 vs BF16 SSIM 0.703.</text>
+<text x="38" y="564" font-size="15" fill="#aeb9ca">Quality: historical. Q4: standalone Metal runs. Variable host load; no speed ranking.</text>
 </g></svg>

@@ -1,10 +1,10 @@
 # Native benchmark evidence
 
-Measurements from the independent engine before extraction into this repository. Revisions refer to the source repository. No new full-render timing is claimed.
+Measurements from the independent engine before extraction into this repository. Revisions refer to the source repository. The standalone Q4 follow-up below includes new full-render timing.
 
 - [4 MP full Quality / Compact / historical Draft](../assets/independent-metal-presets-benchmark.json): same 1664×2432 prompt and seed 42, 8 steps, 400 layers. Exact PNG and latent compared to respective same-precision references; Q4 versus BF16 similarity is not aesthetic evaluation. Variable load and an interactivity retry prevent a controlled speed ranking.
 - [8 MP artwork and kernel measurements](../assets/independent-metal-highres-benchmark.json): 3456×2304, seed 173, 8 steps, different prompt and concurrent workloads. No matched MLX render. Actual artwork hash is retained; the artwork itself is not bundled due to territorial license restrictions.
-- [Speed qualification](../assets/independent-metal-speed-preset-benchmark.json): historical GPU Q4 route 271.45 s; current named preset failed or was interrupted. Not a qualified current speed result.
+- [Speed qualification](../assets/independent-metal-speed-preset-benchmark.json): historical GPU Q4 route 271.45 s; earlier GPU-route attempts failed or were interrupted; now this route is named Compact and has completed (see below).
 - [Configuration matrix](../assets/independent-metal-config-matrix-benchmark.json): distinguish decoder-only, projection-only and full-render results. CLI/UI data in [native-configurations.json](../assets/native-configurations.json).
 - [Model similarity](../assets/independent-metal-model-similarity.json): matched reference comparisons, not aesthetic ratings.
 
@@ -15,3 +15,41 @@ All memory values in the README are process measurements, not total machine cons
 ## Independent Q4 conversion
 
 [Full conversion evidence](../assets/independent-metal-q4-conversion.json). Local official BF16 → G64 in 167.98 s; 15 shards, 947 tensors all byte-identical to the earlier reference. Peak physical footprint 883,291,896 bytes; peak RSS 11,148,853,248 bytes. This is a one-time conversion, not an inference measurement. Host load was not controlled. Reproduce with the setup command and compare independently using `cargo run --release --example compare_checkpoints -- NEW_Q4 REFERENCE_Q4`.
+
+## Standalone Q4 routes and fused preparation
+
+[Fresh measurements](../assets/independent-metal-route-qualification.json).
+Both 1664×2432 / 8-step / seed42 full renders match the earlier
+Q4 PNG and latent exactly. No retry in either render. CPU route
+now Speed, GPU route now Compact; identical Q4 checkpoint storage.
+
+| Route | Request (s) | DiT (s) | Decode (s) | Footprint (GiB) | RSS (GiB) |
+|---|---:|---:|---:|---:|---:|
+| Speed | 464.044 | 430.444 | 30.761 | 2.332 | 4.795 |
+| Compact | 373.631 | 336.887 | 34.076 | 1.710 | 4.780 |
+
+Variable host load, including concurrent Anima during the CPU run.
+Past CPU route 311.152 s, past GPU route 271.452 s (older decoder);
+do not claim a controlled ranking. Compact lowers physical footprint
+by 26.7% in the fresh pair. Speed is throughput-oriented, not guaranteed
+fastest. No approximation in either route.
+
+New independent CPU Q4-to-FP16 fusion computes the exact BF16 maximum
+from actual packed nibble extrema, skipping scans when the affine
+endpoints cannot increase it. Uses the same BF16 rounding and 64-row
+scale, then emits FP16 from a 16-entry lookup. All 385,351,680
+first-block prepared weight words and scales match by hash; median
+preparation 43.928→27.558 ms (-37.3%), three measurements each.
+Combined pack benchmark footprint 0.764 GiB, RSS 0.977 GiB.
+
+Real 4039-token 8-layer diagnostic, four passes per variant:
+baseline median 8.495 s (5.595–10.837), fused 6.549 s
+(5.589–9.141), fused + four resident blocks 5.664 s
+(5.645–5.698). Entire 43,427,328 output words per trial match
+exactly. Combined diagnostic peak 5.998 GiB, RSS 5.324 GiB;
+resident adds approximately 2.871 GiB of immutable weights.
+Load varied; timing ranges overlap. Fusion remains tuning-only
+(mode 3) and residency is not promoted. Full fusion render not
+yet qualified. Existing MLX quantized.h reference inspected,
+no new runtime dependency. New native diagnostic builds its own
+4MP input, without MLX fixtures.

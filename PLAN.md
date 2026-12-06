@@ -20,3 +20,14 @@ test fresh 4MP eight-step generation in this release candidate.
 Investigate resident CPU-prepared weights as an exact speed candidate,
 and record output equality, memory and elapsed time. Do not promote
 unmeasured combinations. Keep the small shared CLI/UI preset catalog.
+
+- Milestone 34: Metal-only repository authoritative; standalone
+  Q4 CPU/GPU full pair exact to reference, 464.044/373.631 s,
+  footprint 2.332/1.710 GiB. Presets renamed Speed CPU and
+  Compact GPU; current Compact faster, load varied. Fused CPU
+  prepare 43.928→27.558 ms, actual weight hash exact; 8-layer
+  real input diagnostic exact, but variable load and no full
+  fused render. Keep mode 3 tuning-only. Resident4 adds 2.871
+  GiB; not promoted. Next: qualify full fused run and quiet
+  matched comparison; consider higher-memory speed only if
+  sustained throughput improves. No runtime MLX dependency.

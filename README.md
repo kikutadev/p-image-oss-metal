@@ -22,10 +22,11 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Compact (Q4) | 1664 × 2432 | 311.15 s | 2.36 GiB | 4.77 GiB | 10.86 GiB |
+| Speed (CPU-prepared Q4) | 1664 × 2432 | 464.04 s | 2.33 GiB | 4.79 GiB | 10.86 GiB |
+| Compact (GPU-prefetched Q4) | 1664 × 2432 | 373.63 s | 1.71 GiB | 4.78 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-The 4 MP runs reproduced their respective earlier PNG and latent exactly. Compact differs from BF16 (luminance SSIM 0.703); similarity is not aesthetic quality. The 8 MP image uses a different prompt and seed. Host load varied, and the 8 MP run had concurrent work. These are earlier measurements of the same native engine, not a controlled speed ranking or a fresh benchmark of this release snapshot. Process memory is not total system or GPU memory; weight size excludes other components.
+Speed and Compact were rerun in this standalone repository; both PNGs and latents match the earlier Q4 reference exactly. Q4 versus BF16 luminance SSIM is 0.703, not an aesthetic rating. Quality and the 8 MP image use historical measurements of the same engine before extraction. Host load varied; no controlled speed ranking is claimed. Process memory is not total system or GPU memory; weight size excludes other components.
 
 [Detailed evidence and limitations](docs/benchmarks.md)
 
@@ -63,7 +64,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-Quality and Compact have completed 4 MP runs. Speed (GPU Q4 prefetch) and Draft (approximate residual reuse) are experimental; Speed's latest full qualification is incomplete and Draft changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
+Quality uses BF16, Speed uses CPU-prepared Q4, and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Actual throughput depends on host load; compare measured results. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
 
 ## License
 
