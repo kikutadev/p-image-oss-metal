@@ -22,11 +22,11 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Speed (tiled Q4, no resident cache) | 1664 × 2432 | 228.11 s | 2.37 GiB | 4.96 GiB | 10.86 GiB |
+| Speed (tiled Q4, shared FP32 Attention) | 1664 × 2432 | 256.29 s | 2.35 GiB | 4.95 GiB | 10.86 GiB |
 | Compact (GPU-prefetched Q4) | 1664 × 2432 | 260.30 s | 1.71 GiB | 4.95 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-Speed writes Q4 weights directly into a GPU-friendly tile layout during CPU preparation, and packs activations into the same layout. Matched 4 MP 20-layer measurements are 3.36% shorter with identical output hashes. A full tiled render completed in 228.11 s at 2.37 GiB footprint with exact Q4 PNG and latent. Previous Speed (241.65 s, 8.10 GiB) and Compact are separate-session full measurements, not a controlled ranking. Q4 versus BF16 luminance SSIM is 0.703, not an aesthetic rating. Quality and the 8 MP image are historical pre-extraction measurements. Process memory is not total system memory; DiT weight size excludes other components.
+The previous tiled Speed writes Q4 weights directly into a GPU-friendly tile layout during CPU preparation, and packs activations into the same layout. Matched 4 MP 20-layer measurements are 3.36% shorter with identical output hashes. A full tiled render completed in 228.11 s at 2.37 GiB footprint with exact Q4 PNG and latent. Previous Speed (241.65 s, 8.10 GiB) and Compact are separate-session full measurements, not a controlled ranking. Q4 versus BF16 luminance SSIM is 0.703, not an aesthetic rating. Quality and the 8 MP image are historical pre-extraction measurements. Process memory is not total system memory; DiT weight size excludes other components.
 
 [Detailed evidence and limitations](docs/benchmarks.md)
 
@@ -36,11 +36,13 @@ For decoder-only 2304 × 3360 reconstruction (same latent, 36 layers, overlap64)
 
 Speed now supports saved-latent refinement. Actual GUI 4MP→2304 × 3360, one step/50 layers: 480.13 s, 3.038 GiB footprint, 3.541 GiB RSS under competing generators. Final PNG and latent match row-major Q4 exactly. Separate low-load 8MP two-layer comparison: 2.913→2.716 s (6.78% shorter, exact intermediate output). Neither is a full eight-step 8MP render. [Details](docs/benchmarks.md)
 
+Current Speed shares the exact FP32 K/V conversion across SIMD groups and skips identity rescaling on M1 Max high-resolution tiled Q4. Matched eight-layer tests: 4MP 4.480→4.308 s; 8MP 10.022→9.365 s, exact intermediate words. A fresh 4MP eight-step run completed in 256.29 s, footprint 2.35 GiB, RSS 4.95 GiB; PNG and latent match the old Q4 reference byte-for-byte. Steps slowed from 25.30 s to around 30 s in the second half; no controlled full-render improvement over the historical 228.11 s best. Custom Attention Standard selects the prior path. [Evidence](assets/independent-metal-attention-stage.json).
+
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)
 
-Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results. This screenshot is from the independent Metal UI and contains no generated artwork.
+Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results. This screenshot is from a previous measurement in the independent Metal UI and contains no generated artwork.
 
 ## Install
 

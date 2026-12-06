@@ -182,3 +182,14 @@ Measure each production block phase on real 8MP input and verify the
 profiled path against the normal output. Target the largest measured
 phase, preserving BF16 rounding and accumulation order. Qualify with
 matched real layers; do not add unverified presets.
+
+- Milestone 41: profiled actual 8MP GPU phases; Attention 29.9%,
+  FC1 27.4%, QKV 20.6%, other projections 21.0%. Exact shared FP32
+  K/V + identity rescale skip improves matched 8-layer 4MP/8MP
+  by 3.85%/6.56%. Auto Speed integrated; full 4MP 400 layers
+  256.288s, 2.354 GiB footprint, PNG/latent exact. Full speed gain
+  over historical 228.108s not established (steps varied). Extra
+  native loads/tiled fragments not promoted. [Evidence](assets/independent-metal-attention-stage.json).
+  Next focus FC1/QKV projection throughput (48% together), and
+  matched 50-layer high-resolution attention comparison before
+  claiming whole-render speedup. Keep release gates and presets.

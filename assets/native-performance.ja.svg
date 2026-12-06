@@ -14,8 +14,8 @@
 <rect x="38" y="166" width="267.7" height="17" rx="4" fill="#63b3ff"/>
 <text x="358" y="180" font-size="15">351.04 s</text>
 <rect x="38" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="197" width="173.9" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="211" font-size="15">228.11 s</text>
+<rect x="38" y="197" width="195.4" height="17" rx="4" fill="#f5bd70"/>
+<text x="358" y="211" font-size="15">256.29 s</text>
 <rect x="38" y="228" width="305" height="17" rx="4" fill="#283342"/>
 <rect x="38" y="228" width="198.5" height="17" rx="4" fill="#8ed0a7"/>
 <text x="358" y="242" font-size="15">260.30 s</text>
@@ -24,8 +24,8 @@
 <rect x="523" y="166" width="79.0" height="17" rx="4" fill="#63b3ff"/>
 <text x="843" y="180" font-size="15">2.33 GiB</text>
 <rect x="523" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="197" width="80.4" height="17" rx="4" fill="#f5bd70"/>
-<text x="843" y="211" font-size="15">2.37 GiB</text>
+<rect x="523" y="197" width="79.8" height="17" rx="4" fill="#f5bd70"/>
+<text x="843" y="211" font-size="15">2.35 GiB</text>
 <rect x="523" y="228" width="305" height="17" rx="4" fill="#283342"/>
 <rect x="523" y="228" width="58.0" height="17" rx="4" fill="#8ed0a7"/>
 <text x="843" y="242" font-size="15">1.71 GiB</text>
@@ -34,8 +34,8 @@
 <rect x="38" y="341" width="162.0" height="17" rx="4" fill="#63b3ff"/>
 <text x="358" y="355" font-size="15">4.78 GiB</text>
 <rect x="38" y="372" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="372" width="168.0" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="386" font-size="15">4.96 GiB</text>
+<rect x="38" y="372" width="167.9" height="17" rx="4" fill="#f5bd70"/>
+<text x="358" y="386" font-size="15">4.95 GiB</text>
 <rect x="38" y="403" width="305" height="17" rx="4" fill="#283342"/>
 <rect x="38" y="403" width="167.7" height="17" rx="4" fill="#8ed0a7"/>
 <text x="358" y="417" font-size="15">4.95 GiB</text>

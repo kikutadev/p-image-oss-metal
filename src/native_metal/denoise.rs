@@ -1002,7 +1002,56 @@ mod tests {
             let access = std::env::var("P_IMAGE_TEST_TILED_ACCESS").as_deref() == Ok("1");
             let stripe = std::env::var("P_IMAGE_TEST_TILED_STRIPE").as_deref() == Ok("1");
             let pad = std::env::var("P_IMAGE_TEST_TILED_PAD").as_deref() == Ok("1");
-            let order: &[usize] = if pad {
+            let profile = std::env::var("P_IMAGE_TEST_PHASE_PROFILE").as_deref() == Ok("1");
+            let attn = std::env::var("P_IMAGE_TEST_ATTENTION_STAGE").as_deref() == Ok("1");
+            let attn_names = [
+                "attention_register8_pad8",
+                "attention_float_stage8",
+                "attention_float_stage4",
+                "attention_float_stage8_pad0",
+                "attention_float_stage8_skip",
+                "attention_skip_rescale",
+                "attention_float_native8",
+                "attention_float_tile8",
+                "attention_float_tile_native8",
+            ];
+            let attn_pipelines = if attn || profile {
+                let l = gpu
+                    .device
+                    .new_library_with_source(
+                        concat!(
+                            "#define NATIVE_GEMM_TUNING 1\n",
+                            include_str!("projection.metal"),
+                            "\n",
+                            include_str!("block.metal")
+                        ),
+                        &opts,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                attn_names
+                    .iter()
+                    .map(|n| {
+                        let f = l.get_function(n, None).map_err(anyhow::Error::msg)?;
+                        gpu.device
+                            .new_compute_pipeline_state_with_function(&f)
+                            .map_err(anyhow::Error::msg)
+                    })
+                    .collect::<Result<Vec<_>>>()?
+            } else {
+                Vec::new()
+            };
+            let attn_focus = std::env::var("P_IMAGE_TEST_ATTENTION_FOCUS").as_deref() == Ok("1");
+            let attn_tile = std::env::var("P_IMAGE_TEST_ATTENTION_TILE").as_deref() == Ok("1");
+            let layers = if attn_focus { 8 } else { 2 };
+            let order: &[usize] = if attn && attn_tile {
+                &[4, 6, 7, 8, 8, 7, 6, 4]
+            } else if attn && attn_focus {
+                &[0, 4, 5, 5, 4, 0]
+            } else if attn {
+                &[0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1, 0]
+            } else if profile {
+                &[0, 1, 1, 0]
+            } else if pad {
                 &[0, 15, 16, 17, 17, 16, 15, 0]
             } else if stripe {
                 &[0, 14, 14, 0, 14, 0]
@@ -1015,9 +1064,27 @@ mod tests {
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };
-            for &index in order {
+            for &trial in order {
+                let index = trial;
+                if profile {
+                    gpu.set_phase_profile_for_test(attn || index == 1);
+                    if !attn {
+                        gpu.replace_attention_for_test(attn_pipelines[0].clone(), 8);
+                    }
+                }
+                if attn {
+                    gpu.replace_attention_for_test(
+                        attn_pipelines[index].clone(),
+                        if index == 2 { 4 } else { 8 },
+                    );
+                }
+                let index = if attn || profile { 0 } else { index };
                 gpu.q4_direct = if index == names.len() { 3 } else { 4 };
-                let route = if index == names.len() {
+                let route = if attn {
+                    attn_names[trial]
+                } else if profile {
+                    if trial == 1 { "profile" } else { "normal" }
+                } else if index == names.len() {
                     "row_major"
                 } else {
                     names[index]
@@ -1055,7 +1122,7 @@ mod tests {
                         &mut spare,
                         &mut None,
                         &emb[0],
-                        2,
+                        layers,
                     )?;
                     Ok((
                         start.elapsed().as_secs_f64(),
@@ -1069,7 +1136,7 @@ mod tests {
                 }
                 println!(
                     "{}",
-                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":2,"seconds":seconds,"exact_words":tokens as usize*H})
+                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":tokens as usize*H})
                 );
             }
             Ok(())

@@ -6,7 +6,7 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "4MP full 8-step generation. Speed: current tiled full run, Compact and Quality: historical sessions, Draft: approximate. One full observation each; no controlled full-render ranking. Matched layout tests in the 20-layer workload.",
+      "scope": "4MP full 8-step generation. Speed: current FP32 shared Attention run; previous tiled run 228.11 s. Compact and Quality historical. Draft approximate. One full observation each; no controlled full-render ranking.",
       "reference": "SSIM vs original BF16 image; Speed and Compact both use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
@@ -51,12 +51,12 @@
             "reuse_max_rel_l2": null,
             "q4_preparation": "tiled"
           },
-          "seconds": 228.107908375,
-          "footprint_bytes": 2547189824,
-          "rss_bytes": 5323636736,
+          "seconds": 256.28758375,
+          "footprint_bytes": 2528053288,
+          "rss_bytes": 5320114176,
           "ssim": 0.7025700242711873,
-          "source": "independent-metal-tiled-layout.json",
-          "note": "Full standalone tiled Q4, exact PNG/latent; no resident cache. Separate session from Compact.",
+          "source": "independent-metal-attention-stage.json",
+          "note": "Current auto Attention, exact Q4 PNG/latent. Later steps slowed; previous tiled run 228.11 s. Matched 8-layer tests improved, not a controlled full-render speedup.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -1107,11 +1107,11 @@
         },
         {
           "id": "tiled8",
-          "label": "Tiled8 · current Speed",
+          "label": "Tiled8 · previous Speed",
           "settings": {
             "model": "q4",
             "profile": "fast",
-            "attention_staging": "auto",
+            "attention_staging": "standard",
             "checked_attention": false,
             "resident_blocks": 0,
             "q4_preparation": "tiled",
@@ -1130,6 +1130,132 @@
           "seconds_min": 2.715875458,
           "seconds_max": 2.715875667,
           "note": "Exact 42,981,120 output words; combined process memory only in JSON."
+        }
+      ]
+    },
+    {
+      "id": "stack-4mp-attention-stage",
+      "title": "4MP · Attention staging (8 layers)",
+      "width": 1664,
+      "height": 2432,
+      "operation": "stack",
+      "scope": "Actual high-resolution Q4 model, 8 layers, symmetric comparison; two observations per route, no full generation prediction.",
+      "reference": "Exact intermediate BF16 output. No image SSIM or per-route memory measured.",
+      "rows": [
+        {
+          "id": "standard",
+          "label": "Standard · previous Attention",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "standard",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "tiled"
+          },
+          "seconds": 4.480158084,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-attention-stage.json",
+          "samples": 2,
+          "seconds_min": 4.465751209,
+          "seconds_max": 4.494564959,
+          "note": "Exact 22,423,296 intermediate BF16 words. Explicit Standard retains the old arithmetic path. Combined sweep memory only in evidence."
+        },
+        {
+          "id": "float-stage",
+          "label": "FP32 shared staging + exact skip",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "tiled"
+          },
+          "seconds": 4.3078443955,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-attention-stage.json",
+          "samples": 2,
+          "seconds_min": 4.258870708,
+          "seconds_max": 4.356818083,
+          "note": "Exact 22,423,296 intermediate BF16 words. Auto uses this route for tiled Q4 on M1 Max. Combined sweep memory only in evidence."
+        }
+      ]
+    },
+    {
+      "id": "stack-8mp-attention-stage",
+      "title": "8MP · Attention staging (8 layers)",
+      "width": 3456,
+      "height": 2304,
+      "operation": "stack",
+      "scope": "Actual high-resolution Q4 model, 8 layers, symmetric comparison; two observations per route, no full generation prediction.",
+      "reference": "Exact intermediate BF16 output. No image SSIM or per-route memory measured.",
+      "rows": [
+        {
+          "id": "standard",
+          "label": "Standard · previous Attention",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "standard",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "tiled"
+          },
+          "seconds": 10.0218320625,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-attention-stage.json",
+          "samples": 2,
+          "seconds_min": 9.669651542,
+          "seconds_max": 10.374012583,
+          "note": "Exact 42,981,120 intermediate BF16 words. Explicit Standard retains the old arithmetic path. Combined sweep memory only in evidence."
+        },
+        {
+          "id": "float-stage",
+          "label": "FP32 shared staging + exact skip",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "tiled"
+          },
+          "seconds": 9.364779791499998,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-attention-stage.json",
+          "samples": 2,
+          "seconds_min": 9.278925,
+          "seconds_max": 9.450634583,
+          "note": "Exact 42,981,120 intermediate BF16 words. Auto uses this route for tiled Q4 on M1 Max. Combined sweep memory only in evidence."
         }
       ]
     }

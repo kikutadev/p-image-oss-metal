@@ -280,3 +280,39 @@ Reproduce with the existing ignored `q4_tiled_staging_real` test
 and `P_IMAGE_TEST_TILED_RECT`, `P_IMAGE_TEST_TILED_ACCESS`,
 `P_IMAGE_TEST_TILED_STRIPE`, or `P_IMAGE_TEST_TILED_PAD` set to 1;
 optional `P_IMAGE_TEST_TILED_4MP=1`. No new runtime preset.
+
+## DiT phase profile and exact shared FP32 Attention
+
+[Raw measurements](../assets/independent-metal-attention-stage.json).
+8MP actual 7995-token Q4 input, median GPU command buffer duration
+per phase: attention 342.93 ms, FC1 313.99 ms, QKV 236.13 ms,
+FC2 160.67 ms, output projection 80.39 ms, other 13.55 ms.
+Profiling uses separate submissions; profiled and normal output exact.
+Attention is the largest single phase; four projections sum to 69%.
+Share exact BF16-to-FP32 K/V conversion in threadgroup memory,
+retain FP32 MMA/softmax and original 16-key order, skip rescaling
+only if all lanes have factor one. No new device buffers. 8-layer
+symmetric comparison, actual inputs, 2 samples per route:
+
+| Resolution | Previous | FP32 staging + skip | Reduction |
+|---|---:|---:|---:|
+| 3456x2304 | 10.022 s | 9.365 s | 6.56% |
+| 1664x2432 | 4.480 s | 4.308 s | 3.85% |
+
+All output words exact (42,981,120 / 22,423,296). Sweep memory
+combined 4.243/3.406 GiB footprint, not per route. Native SIMD loads
+and 8x8 fragment-major staging also exact; no clear additional win.
+Current Speed auto uses FP32 staging+skip on M1 Max tiled Q4, >=2048
+sequence tokens, if 256-thread pipeline available. Explicit Standard
+retains old path; BF16, checked and wide routes unchanged.
+Full named Speed CLI 1664x2432, seed42, all 400 layers: 256.288 s
+(221.202 s DiT, 33.249 s VAE), 2.354 GiB footprint, 4.955 GiB RSS.
+PNG and latent SHA-256 match previous Q4 reference. First four steps
+25.30-25.33 s, later 28.88-30.47 s; no full-render speed improvement
+over historical 228.108 s is established. New kernel chosen for
+matched layer evidence, not cross-session speed ranking.
+Existing metal-flash-attention source (8671cdd) inspected, no imported
+implementation. Reproduce with ignored q4_tiled_staging_real and
+P_IMAGE_TEST_PHASE_PROFILE=1, or P_IMAGE_TEST_ATTENTION_STAGE=1 with
+P_IMAGE_TEST_ATTENTION_FOCUS=1 (8 layers) / P_IMAGE_TEST_ATTENTION_TILE=1
+(2 layers); optional P_IMAGE_TEST_TILED_4MP=1. All raw data retained.

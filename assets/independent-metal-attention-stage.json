@@ -1,0 +1,760 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "scope": "Production Q4 tiled Speed, real observatory model input. GPU time from Metal command-buffer timestamps with a separate submission per phase; per-phase profiling changes scheduling. All matched layer outputs exact BF16 words. Memory peaks are whole-process sweep peaks, not route-specific.",
+  "profiles": {
+    "profile": {
+      "phase_samples": [
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 0.7861251942813396,
+              "phase": "rms",
+              "wall_ms": 1.160875
+            },
+            {
+              "gpu_ms": 236.0142502002418,
+              "phase": "qkv_projection",
+              "wall_ms": 241.06745800000002
+            },
+            {
+              "gpu_ms": 8.59924964606762,
+              "phase": "qkv_rope",
+              "wall_ms": 9.039916999999999
+            },
+            {
+              "gpu_ms": 342.9557499475777,
+              "phase": "attention",
+              "wall_ms": 343.37483299999997
+            },
+            {
+              "gpu_ms": 80.38525003939867,
+              "phase": "out_projection",
+              "wall_ms": 82.057667
+            },
+            {
+              "gpu_ms": 1.544875092804432,
+              "phase": "residual_rms",
+              "wall_ms": 1.899083
+            },
+            {
+              "gpu_ms": 313.83095821365714,
+              "phase": "fc1",
+              "wall_ms": 318.2785
+            },
+            {
+              "gpu_ms": 1.8254583701491356,
+              "phase": "swiglu",
+              "wall_ms": 2.2622079999999998
+            },
+            {
+              "gpu_ms": 160.38995794951916,
+              "phase": "fc2",
+              "wall_ms": 163.50537500000002
+            },
+            {
+              "gpu_ms": 0.7621250115334988,
+              "phase": "residual",
+              "wall_ms": 2.2192499999999997
+            }
+          ],
+          "tokens": 7995
+        },
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 2.274874597787857,
+              "phase": "rms",
+              "wall_ms": 8.397083
+            },
+            {
+              "gpu_ms": 242.2935413196683,
+              "phase": "qkv_projection",
+              "wall_ms": 273.83762499999995
+            },
+            {
+              "gpu_ms": 8.734375238418579,
+              "phase": "qkv_rope",
+              "wall_ms": 18.324625
+            },
+            {
+              "gpu_ms": 339.27166648209095,
+              "phase": "attention",
+              "wall_ms": 347.72512500000005
+            },
+            {
+              "gpu_ms": 80.45304147526622,
+              "phase": "out_projection",
+              "wall_ms": 81.99075
+            },
+            {
+              "gpu_ms": 1.5449170023202896,
+              "phase": "residual_rms",
+              "wall_ms": 2.000959
+            },
+            {
+              "gpu_ms": 313.9914167113602,
+              "phase": "fc1",
+              "wall_ms": 318.402875
+            },
+            {
+              "gpu_ms": 1.8347916193306446,
+              "phase": "swiglu",
+              "wall_ms": 2.229417
+            },
+            {
+              "gpu_ms": 160.67441692575812,
+              "phase": "fc2",
+              "wall_ms": 163.067458
+            },
+            {
+              "gpu_ms": 0.840499997138977,
+              "phase": "residual",
+              "wall_ms": 3.752792
+            }
+          ],
+          "tokens": 7995
+        },
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 0.7848753593862057,
+              "phase": "rms",
+              "wall_ms": 1.120916
+            },
+            {
+              "gpu_ms": 236.12987529486418,
+              "phase": "qkv_projection",
+              "wall_ms": 239.70291699999999
+            },
+            {
+              "gpu_ms": 8.634125348180532,
+              "phase": "qkv_rope",
+              "wall_ms": 9.083625
+            },
+            {
+              "gpu_ms": 342.932166531682,
+              "phase": "attention",
+              "wall_ms": 343.392083
+            },
+            {
+              "gpu_ms": 80.37570817396045,
+              "phase": "out_projection",
+              "wall_ms": 82.008041
+            },
+            {
+              "gpu_ms": 1.5447079204022884,
+              "phase": "residual_rms",
+              "wall_ms": 1.905
+            },
+            {
+              "gpu_ms": 314.53341664746404,
+              "phase": "fc1",
+              "wall_ms": 318.865959
+            },
+            {
+              "gpu_ms": 1.8296665512025356,
+              "phase": "swiglu",
+              "wall_ms": 2.2083329999999997
+            },
+            {
+              "gpu_ms": 160.66566668450832,
+              "phase": "fc2",
+              "wall_ms": 163.093583
+            },
+            {
+              "gpu_ms": 0.7630833424627781,
+              "phase": "residual",
+              "wall_ms": 2.100792
+            }
+          ],
+          "tokens": 7995
+        }
+      ],
+      "median_gpu_ms": {
+        "rms": 0.7861251942813396,
+        "qkv_projection": 236.12987529486418,
+        "qkv_rope": 8.634125348180532,
+        "attention": 342.932166531682,
+        "out_projection": 80.38525003939867,
+        "residual_rms": 1.544875092804432,
+        "fc1": 313.9914167113602,
+        "swiglu": 1.8296665512025356,
+        "fc2": 160.66566668450832,
+        "residual": 0.7630833424627781
+      },
+      "sum_median_gpu_ms": 1147.662250790745,
+      "run_seconds": [
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "gemm_half_tile_both8",
+          "seconds": 2.391818375,
+          "tokens": 7995,
+          "width": 3456
+        },
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "gemm_half_tile_both8",
+          "seconds": 2.383703375,
+          "tokens": 7995,
+          "width": 3456
+        }
+      ],
+      "exact_profile_vs_normal": false
+    },
+    "profile-exact": {
+      "phase_samples": [
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 0.7906248793005943,
+              "phase": "rms",
+              "wall_ms": 16.211583
+            },
+            {
+              "gpu_ms": 299.56895811483264,
+              "phase": "qkv_projection",
+              "wall_ms": 335.298
+            },
+            {
+              "gpu_ms": 11.26524992287159,
+              "phase": "qkv_rope",
+              "wall_ms": 20.314124999999997
+            },
+            {
+              "gpu_ms": 430.4188331589103,
+              "phase": "attention",
+              "wall_ms": 439.850125
+            },
+            {
+              "gpu_ms": 100.31862510368228,
+              "phase": "out_projection",
+              "wall_ms": 102.430333
+            },
+            {
+              "gpu_ms": 3.5607917234301567,
+              "phase": "residual_rms",
+              "wall_ms": 3.9680419999999996
+            },
+            {
+              "gpu_ms": 394.0432914532721,
+              "phase": "fc1",
+              "wall_ms": 399.69125
+            },
+            {
+              "gpu_ms": 3.8206251338124275,
+              "phase": "swiglu",
+              "wall_ms": 4.268208
+            },
+            {
+              "gpu_ms": 204.33987490832806,
+              "phase": "fc2",
+              "wall_ms": 208.084459
+            },
+            {
+              "gpu_ms": 0.8179997093975544,
+              "phase": "residual",
+              "wall_ms": 5.361208
+            }
+          ],
+          "tokens": 7995
+        },
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 0.8010002784430981,
+              "phase": "rms",
+              "wall_ms": 1.192125
+            },
+            {
+              "gpu_ms": 292.8284998051822,
+              "phase": "qkv_projection",
+              "wall_ms": 297.51
+            },
+            {
+              "gpu_ms": 14.11795848980546,
+              "phase": "qkv_rope",
+              "wall_ms": 14.624959
+            },
+            {
+              "gpu_ms": 429.876625072211,
+              "phase": "attention",
+              "wall_ms": 430.229042
+            },
+            {
+              "gpu_ms": 99.27950007840991,
+              "phase": "out_projection",
+              "wall_ms": 100.835416
+            },
+            {
+              "gpu_ms": 4.047083202749491,
+              "phase": "residual_rms",
+              "wall_ms": 4.511584
+            },
+            {
+              "gpu_ms": 397.1758750267327,
+              "phase": "fc1",
+              "wall_ms": 402.896042
+            },
+            {
+              "gpu_ms": 4.625583533197641,
+              "phase": "swiglu",
+              "wall_ms": 5.147083
+            },
+            {
+              "gpu_ms": 202.10312539711595,
+              "phase": "fc2",
+              "wall_ms": 205.318375
+            },
+            {
+              "gpu_ms": 2.047250047326088,
+              "phase": "residual",
+              "wall_ms": 3.741708
+            }
+          ],
+          "tokens": 7995
+        },
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 0.7917918264865875,
+              "phase": "rms",
+              "wall_ms": 13.116083
+            },
+            {
+              "gpu_ms": 294.7982498444617,
+              "phase": "qkv_projection",
+              "wall_ms": 327.9045
+            },
+            {
+              "gpu_ms": 10.69541648030281,
+              "phase": "qkv_rope",
+              "wall_ms": 18.88525
+            },
+            {
+              "gpu_ms": 428.42137487605214,
+              "phase": "attention",
+              "wall_ms": 436.189667
+            },
+            {
+              "gpu_ms": 98.07774983346462,
+              "phase": "out_projection",
+              "wall_ms": 100.61654200000001
+            },
+            {
+              "gpu_ms": 1.9072913564741611,
+              "phase": "residual_rms",
+              "wall_ms": 2.75375
+            },
+            {
+              "gpu_ms": 398.8753748126328,
+              "phase": "fc1",
+              "wall_ms": 405.330167
+            },
+            {
+              "gpu_ms": 2.9867086559534073,
+              "phase": "swiglu",
+              "wall_ms": 3.455209
+            },
+            {
+              "gpu_ms": 202.1927502937615,
+              "phase": "fc2",
+              "wall_ms": 205.286542
+            },
+            {
+              "gpu_ms": 0.769750215113163,
+              "phase": "residual",
+              "wall_ms": 5.10175
+            }
+          ],
+          "tokens": 7995
+        },
+        {
+          "phase_profile": [
+            {
+              "gpu_ms": 0.8032498881220818,
+              "phase": "rms",
+              "wall_ms": 1.147583
+            },
+            {
+              "gpu_ms": 299.51999988406897,
+              "phase": "qkv_projection",
+              "wall_ms": 303.248
+            },
+            {
+              "gpu_ms": 10.579124558717012,
+              "phase": "qkv_rope",
+              "wall_ms": 11.226875000000001
+            },
+            {
+              "gpu_ms": 436.361416708678,
+              "phase": "attention",
+              "wall_ms": 436.67025
+            },
+            {
+              "gpu_ms": 105.77358305454254,
+              "phase": "out_projection",
+              "wall_ms": 107.811792
+            },
+            {
+              "gpu_ms": 1.8646251410245895,
+              "phase": "residual_rms",
+              "wall_ms": 2.49475
+            },
+            {
+              "gpu_ms": 394.45012528449297,
+              "phase": "fc1",
+              "wall_ms": 400.599583
+            },
+            {
+              "gpu_ms": 5.065583623945713,
+              "phase": "swiglu",
+              "wall_ms": 5.5587919999999995
+            },
+            {
+              "gpu_ms": 196.98287500068545,
+              "phase": "fc2",
+              "wall_ms": 199.799958
+            },
+            {
+              "gpu_ms": 1.3107499107718468,
+              "phase": "residual",
+              "wall_ms": 3.219917
+            }
+          ],
+          "tokens": 7995
+        }
+      ],
+      "median_gpu_ms": {
+        "rms": 0.7963960524648428,
+        "qkv_projection": 297.1591248642653,
+        "qkv_rope": 10.9803332015872,
+        "attention": 430.14772911556065,
+        "out_projection": 99.7990625910461,
+        "residual_rms": 2.734041539952159,
+        "fc1": 395.8130001556128,
+        "swiglu": 4.2231043335050344,
+        "fc2": 202.14793784543872,
+        "residual": 1.0643748100847006
+      },
+      "sum_median_gpu_ms": 1444.8651045095176,
+      "run_seconds": [
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "normal",
+          "seconds": 2.999438209,
+          "tokens": 7995,
+          "width": 3456
+        },
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "profile",
+          "seconds": 3.002071959,
+          "tokens": 7995,
+          "width": 3456
+        },
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "profile",
+          "seconds": 2.9909862499999997,
+          "tokens": 7995,
+          "width": 3456
+        },
+        {
+          "exact_words": 42981120,
+          "height": 2304,
+          "layers": 2,
+          "route": "normal",
+          "seconds": 2.96635925,
+          "tokens": 7995,
+          "width": 3456
+        }
+      ],
+      "exact_profile_vs_normal": true
+    }
+  },
+  "sweeps": {
+    "attention": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "layers": 2,
+      "tokens": 7995,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "attention_register8_pad8",
+          "seconds": [
+            2.997851625,
+            3.035176875
+          ],
+          "median_seconds": 3.01651425,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "attention_float_stage8",
+          "seconds": [
+            2.932329334,
+            2.9333415
+          ],
+          "median_seconds": 2.9328354169999997,
+          "relative_to_baseline": 0.9722597587596344
+        },
+        {
+          "route": "attention_float_stage4",
+          "seconds": [
+            3.113991458,
+            3.10845025
+          ],
+          "median_seconds": 3.111220854,
+          "relative_to_baseline": 1.031396040645258
+        },
+        {
+          "route": "attention_float_stage8_pad0",
+          "seconds": [
+            2.9158989159999997,
+            2.896523375
+          ],
+          "median_seconds": 2.9062111455,
+          "relative_to_baseline": 0.9634335874594326
+        },
+        {
+          "route": "attention_float_stage8_skip",
+          "seconds": [
+            2.79915425,
+            2.809974666
+          ],
+          "median_seconds": 2.8045644579999998,
+          "relative_to_baseline": 0.9297368504060605
+        }
+      ],
+      "peak_footprint_bytes": 3776580800,
+      "max_rss_bytes": 2795749376,
+      "context": [
+        "Host load not sampled for initial sweep."
+      ]
+    },
+    "focus-8": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "layers": 8,
+      "tokens": 7995,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "attention_register8_pad8",
+          "seconds": [
+            9.669651542,
+            10.374012583
+          ],
+          "median_seconds": 10.0218320625,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "attention_float_stage8_skip",
+          "seconds": [
+            9.278925,
+            9.450634583
+          ],
+          "median_seconds": 9.364779791499998,
+          "relative_to_baseline": 0.9344379084679956
+        },
+        {
+          "route": "attention_skip_rescale",
+          "seconds": [
+            9.65390625,
+            9.971656167
+          ],
+          "median_seconds": 9.8127812085,
+          "relative_to_baseline": 0.9791404552883867
+        }
+      ],
+      "peak_footprint_bytes": 4555837664,
+      "max_rss_bytes": 3327000576,
+      "context": [
+        "Mon Dec  7 03:21:48 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 88%"
+      ]
+    },
+    "focus-4": {
+      "resolution": [
+        1664,
+        2432
+      ],
+      "layers": 8,
+      "tokens": 4171,
+      "exact_words": 22423296,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "attention_register8_pad8",
+          "seconds": [
+            4.494564959,
+            4.465751209
+          ],
+          "median_seconds": 4.480158084,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "attention_float_stage8_skip",
+          "seconds": [
+            4.258870708,
+            4.356818083
+          ],
+          "median_seconds": 4.3078443955,
+          "relative_to_baseline": 0.9615384802792151
+        },
+        {
+          "route": "attention_skip_rescale",
+          "seconds": [
+            4.333163875,
+            4.345523708
+          ],
+          "median_seconds": 4.3393437915,
+          "relative_to_baseline": 0.9685693473623419
+        }
+      ],
+      "peak_footprint_bytes": 3656847392,
+      "max_rss_bytes": 3063267328,
+      "context": [
+        "Mon Dec  7 03:22:49 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 88%"
+      ]
+    },
+    "tile": {
+      "resolution": [
+        3456,
+        2304
+      ],
+      "layers": 2,
+      "tokens": 7995,
+      "exact_words": 42981120,
+      "all_exact": true,
+      "routes": [
+        {
+          "route": "attention_float_stage8_skip",
+          "seconds": [
+            2.875698542,
+            2.646941792
+          ],
+          "median_seconds": 2.761320167,
+          "relative_to_baseline": 1.0
+        },
+        {
+          "route": "attention_float_native8",
+          "seconds": [
+            2.941097417,
+            2.663246375
+          ],
+          "median_seconds": 2.802171896,
+          "relative_to_baseline": 1.0147942746691279
+        },
+        {
+          "route": "attention_float_tile8",
+          "seconds": [
+            2.819305958,
+            2.5982695
+          ],
+          "median_seconds": 2.708787729,
+          "relative_to_baseline": 0.9809756077445111
+        },
+        {
+          "route": "attention_float_tile_native8",
+          "seconds": [
+            2.832199125,
+            2.736811792
+          ],
+          "median_seconds": 2.7845054585,
+          "relative_to_baseline": 1.0083964517324295
+        }
+      ],
+      "peak_footprint_bytes": 3653209184,
+      "max_rss_bytes": 2796699648,
+      "context": [
+        "Mon Dec  7 03:29:30 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 87%"
+      ]
+    }
+  },
+  "research": {
+    "url": "https://github.com/philipturner/metal-flash-attention",
+    "revision": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+    "reviewed": "Existing clone AttentionKernel+OuterProduct.swift: cached device/threadgroup operand loads; no imported source or runtime dependency."
+  },
+  "decision": "FP32 shared K/V staging and skip exact multiplication by one; restrict automatic candidate to tiled Q4 high-resolution M1 Max, retain explicit standard/wide and checked routes. Further native SIMD loads and 8x8 shared fragment layout showed no reproducible material gain; keep current candidate. Full image equality established, not full speed improvement.",
+  "full_speed": {
+    "condition_seconds": 1.280394542,
+    "decode_seconds": 33.248590083,
+    "denoise_seconds": 221.201829375,
+    "evaluated_layers": 400,
+    "height": 2432,
+    "max_rss_bytes": 5320114176,
+    "peak_footprint_bytes": 2528053288,
+    "prepare_seconds": 0.072919166,
+    "q4_cpu_mode": 4,
+    "q4_prefetch": false,
+    "request_seconds": 256.28758375,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      25.301955292,
+      25.304348,
+      25.303448833,
+      25.330001875,
+      28.875472709,
+      30.10898325,
+      30.467983625,
+      30.428618875
+    ],
+    "tokens": 83,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 117,
+    "width": 1664,
+    "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+    "png_exact": true,
+    "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+    "latent_exact": true,
+    "context_start": [
+      "Mon Dec  7 03:24:52 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 89%",
+      "vm.swapusage: total = 3072.00M  used = 1972.62M  free = 1099.38M  (encrypted)"
+    ],
+    "wall_seconds": 256.33,
+    "scope": "Actual public Speed CLI, 400 DiT layers, same 4MP prompt/seed/decoder as earlier 228.108 s reference. New PNG and latent byte-identical. First four steps stable 25.30-25.33 s, later 28.88-30.47 s; load changed, no controlled full-render speed gain. No named competing generator sampled at start. Production build predates additional diagnostic-only tiled native loads."
+  }
+}

@@ -89,6 +89,13 @@ pub(super) struct Pipelines {
     attention: ComputePipelineState,
     attention_shared4: ComputePipelineState,
     attention_register8: ComputePipelineState,
+    attention_float_stage: ComputePipelineState,
+    #[cfg(test)]
+    attention_test_override: bool,
+    #[cfg(test)]
+    attention_test_groups: u32,
+    #[cfg(test)]
+    phase_profile: bool,
     attention_wide: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
     attention_mixed: [ComputePipelineState; 10],
@@ -149,6 +156,13 @@ impl Pipelines {
             attention: p("attention_online")?,
             attention_shared4: p("attention_shared4")?,
             attention_register8: p("attention_register8_pad8")?,
+            attention_float_stage: p("attention_float_stage8_skip")?,
+            #[cfg(test)]
+            attention_test_override: false,
+            #[cfg(test)]
+            attention_test_groups: 8,
+            #[cfg(test)]
+            phase_profile: false,
             attention_wide: p("attention_wide1_g8")?,
             #[cfg(feature = "native-gemm-tuning")]
             attention_pack_half: p("attention_pack_half")?,
@@ -1592,6 +1606,20 @@ impl Runtime {
     pub(super) fn set_tiled_geometry_for_test(&mut self, geometry: (u32, u32, u64)) {
         self.core.half_tile_geometry = geometry;
     }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_phase_profile_for_test(&mut self, value: bool) {
+        self.core.phase_profile = value;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn replace_attention_for_test(
+        &mut self,
+        candidate: ComputePipelineState,
+        groups: u32,
+    ) {
+        self.core.attention_test_override = true;
+        self.core.attention_register8 = candidate;
+        self.core.attention_test_groups = groups;
+    }
     pub fn run_core_block(&self, b: &mut CoreBlock) -> Result<f64> {
         if let Some(variant) = self.half_variant.filter(|_| b.tokens >= 2048) {
             #[cfg(not(feature = "native-gemm-tuning"))]
@@ -2894,7 +2922,11 @@ impl Runtime {
             }
             if mask & 2 != 0 {
                 let (attention, queries, threads) = if use_register {
-                    (&self.core.attention_register8, 64, 256)
+                    #[cfg(not(test))]
+                    let g = 8;
+                    #[cfg(test)]
+                    let g = self.core.attention_test_groups;
+                    (&self.core.attention_register8, g * 8, u64::from(g * 32))
                 } else if shared {
                     (&self.core.attention_shared4, 32, 128)
                 } else {
@@ -2922,6 +2954,24 @@ impl Runtime {
                     && self.core.attention_wide.max_total_threads_per_threadgroup() >= 256
                 {
                     &self.core.attention_wide
+                } else {
+                    attention
+                };
+                // Exact BF16 inputs, FP32 MMA and softmax ordering are
+                // unchanged. Share the BF16-to-FP32 conversion across
+                // eight query groups; skip multiplication by one only.
+                let float_stage = tiled
+                    && use_register
+                    && self.wide_attention.is_none()
+                    && self
+                        .core
+                        .attention_float_stage
+                        .max_total_threads_per_threadgroup()
+                        >= 256;
+                #[cfg(test)]
+                let float_stage = float_stage && !self.core.attention_test_override;
+                let attention = if float_stage {
+                    &self.core.attention_float_stage
                 } else {
                     attention
                 };
@@ -3185,6 +3235,45 @@ impl Runtime {
             }
             Ok(())
         };
+        #[cfg(test)]
+        if self.core.phase_profile && tiled {
+            let mut phases = Vec::new();
+            for (name, mask) in [
+                ("rms", 1u16),
+                ("qkv_projection", 32),
+                ("qkv_rope", 64),
+                ("attention", 2),
+                ("out_projection", 4),
+                ("residual_rms", 128),
+                ("fc1", 8),
+                ("swiglu", 256),
+                ("fc2", 16),
+                ("residual", 512),
+            ] {
+                let (wall_ms, gpu_ms) = objc::rc::autoreleasepool(|| -> Result<_> {
+                    use objc::{msg_send, sel, sel_impl};
+                    let t = Instant::now();
+                    let cb = self.queue.new_command_buffer();
+                    encode_phase(cb, mask, None);
+                    cb.commit();
+                    cb.wait_until_completed();
+                    ensure!(
+                        cb.status() == MTLCommandBufferStatus::Completed,
+                        "profile phase {name}: {}",
+                        Self::command_error(cb)
+                    );
+                    #[allow(unexpected_cfgs)]
+                    let a: f64 = unsafe { msg_send![cb, GPUStartTime] };
+                    #[allow(unexpected_cfgs)]
+                    let z: f64 = unsafe { msg_send![cb, GPUEndTime] };
+                    Ok((t.elapsed().as_secs_f64() * 1000.0, (z - a) * 1000.0))
+                })?;
+                phases.push(serde_json::json!({"phase":name,"wall_ms":wall_ms,"gpu_ms":gpu_ms}));
+            }
+            println!("{}", serde_json::json!({"phase_profile":phases,"tokens":m}));
+            b.ready = true;
+            return Ok(start.elapsed().as_secs_f64() * 1000.0);
+        }
         let forced = self.split_blocks.load(Ordering::Relaxed);
         let force_fine = self.split_projections;
         let mut remaining = self.split_recovery.load(Ordering::Relaxed);
@@ -3979,6 +4068,25 @@ mod tests {
                     read_words(&b),
                     "register attention mismatch at {m} tokens"
                 );
+                if gpu
+                    .core
+                    .attention_float_stage
+                    .max_total_threads_per_threadgroup()
+                    >= 256
+                {
+                    gpu.dispatch(
+                        &gpu.core.attention_float_stage,
+                        &[&qb, &kb, &vb, &b],
+                        shape,
+                        groups(m.div_ceil(64), heads * batches),
+                        256,
+                    )?;
+                    assert_eq!(
+                        read_words(&a),
+                        read_words(&b),
+                        "float-stage attention mismatch at {m} tokens"
+                    );
+                }
                 if gpu.core.attention_wide.max_total_threads_per_threadgroup() >= 256 {
                     gpu.dispatch(
                         &gpu.core.attention_wide,

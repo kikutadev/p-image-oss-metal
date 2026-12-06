@@ -24,7 +24,7 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 fused CPU tile preparation, no resident blocks. 4MP full render 228.11 s, 2.37 GiB peak footprint; exact Q4 output. Matched 20-layer tests 3.36% faster than row-major. Also supports saved-latent refinement; CPU fusion requires >=2048 tokens.",
+    "description": "Q4 fused CPU tile preparation and automatic exact FP32 shared Attention on M1 Max, no resident blocks. Current 4MP full render 256.29 s / 2.35 GiB, exact Q4 PNG/latent; prior 228.11 s. Matched 8-layer tests 3.85% (4MP) / 6.56% (8MP) shorter. No controlled full-render gain. Supports saved-latent refinement.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
