@@ -929,6 +929,7 @@ $("#benchmark-group").onchange=renderBenchmarks;
 $("#benchmark-sort").onchange=renderBenchmarks;
 $("#form").addEventListener("input",e=>{if(!["prompt","seed","preset"].includes(e.target.id))refreshConfiguration();});
 $("#model").onchange=syncMetal;
+$("#profile").onchange=syncMetal;
 $("#resident-blocks").onchange=syncMetal;
 $("#steps").onchange=syncMetal;
 $("#reuse-step").onchange=syncMetal;

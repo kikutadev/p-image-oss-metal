@@ -143,7 +143,7 @@
           <details id="advanced">
             <summary>Advanced settings</summary>
             <div id="metal-settings" hidden>
-              <p class="subtle">Fast uses CPU-prepared FP16 operands. Checked attention requires BF16 on M1 Max at high resolution. Residual reuse is approximate and may change details.</p>
+              <p class="subtle">Fast uses CPU-prepared FP16 operands at 2048 or more tokens; smaller canvases use the regular kernels. Checked attention requires BF16 on M1 Max at high resolution. Residual reuse is approximate and may change details.</p>
               <div class="fields">
                 <label>Decoder tile overlap<select id="vae-overlap">
                   <option value="64">64 px (reference)</option><option value="48">48 px (changes detail)</option><option value="32">32 px (changes detail)</option>
