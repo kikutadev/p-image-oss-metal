@@ -1469,6 +1469,13 @@ impl Runtime {
         );
         Ok(out)
     }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn replace_prepared_gemm_for_test(
+        &mut self,
+        candidate: ComputePipelineState,
+    ) -> ComputePipelineState {
+        std::mem::replace(&mut self.core.cpu_half_gemm, candidate)
+    }
     pub fn run_core_block(&self, b: &mut CoreBlock) -> Result<f64> {
         if let Some(variant) = self.half_variant.filter(|_| b.tokens >= 2048) {
             #[cfg(not(feature = "native-gemm-tuning"))]

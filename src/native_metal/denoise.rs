@@ -829,10 +829,48 @@ mod tests {
             } = native_fixture(&gpu, &cp, &root, &prompt, width, height, 173)?;
             ensure!(tokens >= 7863, "expected real high-resolution input");
             let emb = time_embedding(&cp, &SIGMAS)?;
+            // Compile only the previously implemented candidate in a separate
+            // diagnostic library. The renderer itself remains the ordinary
+            // production build, with unchanged activation reuse and recovery.
+            let opts = CompileOptions::new();
+            opts.set_language_version(MTLLanguageVersion::V3_1);
+            opts.set_fast_math_enabled(false);
+            let lib = gpu
+                .device
+                .new_library_with_source(
+                    concat!(
+                        "#define NATIVE_GEMM_TUNING 1\n",
+                        include_str!("projection.metal")
+                    ),
+                    &opts,
+                )
+                .map_err(anyhow::Error::msg)?;
+            let f = lib
+                .get_function("gemm_half_shape_wideload8_ping", None)
+                .map_err(anyhow::Error::msg)?;
+            let candidate = gpu
+                .device
+                .new_compute_pipeline_state_with_function(&f)
+                .map_err(anyhow::Error::msg)?;
+            let baseline = gpu.replace_prepared_gemm_for_test(candidate.clone());
             let mut expected = None;
-            // ABBA with the same four layers and actual first-step input.
-            for wide in [false, true, true, false] {
+            // A/B/C/D/D/C/B/A. Separate each candidate and their combination.
+            for (wide, wide_gemm) in [
+                (false, false),
+                (true, false),
+                (false, true),
+                (true, true),
+                (true, true),
+                (false, true),
+                (true, false),
+                (false, false),
+            ] {
                 gpu.wide_attention = Some(wide);
+                gpu.replace_prepared_gemm_for_test(if wide_gemm {
+                    candidate.clone()
+                } else {
+                    baseline.clone()
+                });
                 let (elapsed, output) = objc::rc::autoreleasepool(|| -> Result<_> {
                     let mods = modulation(&cp, 0, &emb[0])?;
                     let mut b = gpu.core_block_render(
@@ -864,13 +902,13 @@ mod tests {
                     ))
                 })?;
                 if let Some(ref a) = expected {
-                    assert_eq!(a, &output, "wide {wide}");
+                    assert_eq!(a, &output, "wide {wide}, wide_gemm {wide_gemm}");
                 } else {
                     expected = Some(output);
                 }
                 println!(
                     "{}",
-                    serde_json::json!({"wide":wide,"width":width,"height":height,"tokens":tokens,"layers":4,"seconds":elapsed,"exact_elements":tokens as usize*H})
+                    serde_json::json!({"wide":wide,"wide_gemm":wide_gemm,"width":width,"height":height,"tokens":tokens,"layers":4,"seconds":elapsed,"exact_elements":tokens as usize*H})
                 );
             }
             Ok(())
