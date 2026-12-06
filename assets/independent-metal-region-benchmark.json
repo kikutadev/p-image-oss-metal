@@ -1,0 +1,226 @@
+{
+  "resolution": [
+    1664,
+    2432
+  ],
+  "seed": 42,
+  "steps": 8,
+  "method": "Fixed manually selected semantic regions, same original RGB coordinates, no resampling. Reference fidelity, not aesthetic score.",
+  "sha256": {
+    "reference": "d91b3a7e4029ce6a5dad8e4b105a50c5edeb02580bb6405f8e39bbd168995285",
+    "previous": "2fb727b2149ac77f09c5d1a988b7e9e6a8a0ff0a13b9ec469bfefbcef7bbd33b",
+    "latest": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+  },
+  "regions": {
+    "face": {
+      "previous": {
+        "exact_pixels_percent": 11.435340022296543,
+        "height": 390,
+        "luma_ssim": 0.9341806355087486,
+        "max_channel_error": 223,
+        "p95_channel_error": 23,
+        "p99_channel_error": 59,
+        "pixels": 179400,
+        "psnr_db": 26.289853349076186,
+        "region_xywh": [
+          640,
+          450,
+          460,
+          390
+        ],
+        "rgb_mae": 5.092757339279078,
+        "rgb_rmse": 12.360826568025946,
+        "width": 460,
+        "within_2_rgb_levels_percent": 54.079152731326644
+      },
+      "latest": {
+        "exact_pixels_percent": 10.283723522853958,
+        "height": 390,
+        "luma_ssim": 0.9845503027686656,
+        "max_channel_error": 126,
+        "p95_channel_error": 10,
+        "p99_channel_error": 22,
+        "pixels": 179400,
+        "psnr_db": 34.12876569498798,
+        "region_xywh": [
+          640,
+          450,
+          460,
+          390
+        ],
+        "rgb_mae": 2.332608695652174,
+        "rgb_rmse": 5.013048377181132,
+        "width": 460,
+        "within_2_rgb_levels_percent": 70.57692307692308
+      }
+    },
+    "hair_ornament": {
+      "previous": {
+        "exact_pixels_percent": 8.293856209150327,
+        "height": 510,
+        "luma_ssim": 0.9812725886839209,
+        "max_channel_error": 117,
+        "p95_channel_error": 11,
+        "p99_channel_error": 24,
+        "pixels": 191250,
+        "psnr_db": 32.87618397711186,
+        "region_xywh": [
+          345,
+          185,
+          375,
+          510
+        ],
+        "rgb_mae": 3.141033551198257,
+        "rgb_rmse": 5.790698875269917,
+        "width": 375,
+        "within_2_rgb_levels_percent": 50.39058823529412
+      },
+      "latest": {
+        "exact_pixels_percent": 12.18718954248366,
+        "height": 510,
+        "luma_ssim": 0.9905006614160716,
+        "max_channel_error": 77,
+        "p95_channel_error": 8,
+        "p99_channel_error": 19,
+        "pixels": 191250,
+        "psnr_db": 35.3124007654779,
+        "region_xywh": [
+          345,
+          185,
+          375,
+          510
+        ],
+        "rgb_mae": 2.1575616557734203,
+        "rgb_rmse": 4.374416612208736,
+        "width": 375,
+        "within_2_rgb_levels_percent": 67.89281045751633
+      }
+    },
+    "hands": {
+      "previous": {
+        "exact_pixels_percent": 5.66,
+        "height": 600,
+        "luma_ssim": 0.9235150335240425,
+        "max_channel_error": 223,
+        "p95_channel_error": 25,
+        "p99_channel_error": 64,
+        "pixels": 285000,
+        "psnr_db": 25.23304707623342,
+        "region_xywh": [
+          1030,
+          1200,
+          475,
+          600
+        ],
+        "rgb_mae": 6.056156725146199,
+        "rgb_rmse": 13.96007741395114,
+        "width": 475,
+        "within_2_rgb_levels_percent": 42.023859649122805
+      },
+      "latest": {
+        "exact_pixels_percent": 3.86280701754386,
+        "height": 600,
+        "luma_ssim": 0.9040232570231743,
+        "max_channel_error": 226,
+        "p95_channel_error": 29,
+        "p99_channel_error": 76,
+        "pixels": 285000,
+        "psnr_db": 23.99489093973017,
+        "region_xywh": [
+          1030,
+          1200,
+          475,
+          600
+        ],
+        "rgb_mae": 7.037167251461988,
+        "rgb_rmse": 16.098878897438354,
+        "width": 475,
+        "within_2_rgb_levels_percent": 37.526666666666664
+      }
+    },
+    "dress_embroidery": {
+      "previous": {
+        "exact_pixels_percent": 11.075843454790823,
+        "height": 650,
+        "luma_ssim": 0.9800576318701489,
+        "max_channel_error": 129,
+        "p95_channel_error": 12,
+        "p99_channel_error": 30,
+        "pixels": 370500,
+        "psnr_db": 31.89175541972627,
+        "region_xywh": [
+          425,
+          1090,
+          570,
+          650
+        ],
+        "rgb_mae": 2.906365272154746,
+        "rgb_rmse": 6.485633592403812,
+        "width": 570,
+        "within_2_rgb_levels_percent": 64.05721997300945
+      },
+      "latest": {
+        "exact_pixels_percent": 10.035897435897436,
+        "height": 650,
+        "luma_ssim": 0.9770459890525384,
+        "max_channel_error": 147,
+        "p95_channel_error": 14,
+        "p99_channel_error": 34,
+        "pixels": 370500,
+        "psnr_db": 30.824549277386865,
+        "region_xywh": [
+          425,
+          1090,
+          570,
+          650
+        ],
+        "rgb_mae": 3.127087719298246,
+        "rgb_rmse": 7.333523982308936,
+        "width": 570,
+        "within_2_rgb_levels_percent": 65.2221322537112
+      }
+    },
+    "bouquet": {
+      "previous": {
+        "exact_pixels_percent": 2.3469565217391306,
+        "height": 460,
+        "luma_ssim": 0.9443834615454776,
+        "max_channel_error": 211,
+        "p95_channel_error": 23,
+        "p99_channel_error": 51,
+        "pixels": 230000,
+        "psnr_db": 26.962841661138608,
+        "region_xywh": [
+          1120,
+          750,
+          500,
+          460
+        ],
+        "rgb_mae": 5.664450724637681,
+        "rgb_rmse": 11.43926438042313,
+        "width": 500,
+        "within_2_rgb_levels_percent": 33.59695652173913
+      },
+      "latest": {
+        "exact_pixels_percent": 2.7604347826086957,
+        "height": 460,
+        "luma_ssim": 0.9606725493059423,
+        "max_channel_error": 219,
+        "p95_channel_error": 17,
+        "p99_channel_error": 42,
+        "pixels": 230000,
+        "psnr_db": 28.31098708110483,
+        "region_xywh": [
+          1120,
+          750,
+          500,
+          460
+        ],
+        "rgb_mae": 4.476508695652174,
+        "rgb_rmse": 9.794692958175235,
+        "width": 500,
+        "within_2_rgb_levels_percent": 41.39434782608696
+      }
+    }
+  }
+}

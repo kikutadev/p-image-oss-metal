@@ -1,0 +1,289 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "attention": {
+    "4": {
+      "elements": 28951552,
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "heads": 56,
+      "median_ms": [
+        102.396709,
+        102.467208,
+        96.543666,
+        97.2625,
+        99.783917,
+        146.637416,
+        94.27499999999999
+      ],
+      "names": [
+        "attention_shared4",
+        "attention_register4",
+        "attention_register4_pad8",
+        "attention_register4_pad16",
+        "attention_register4_pad32",
+        "attention_register2_pad8",
+        "attention_register8_pad8"
+      ],
+      "times_ms": [
+        [
+          101.73154199999999,
+          102.12,
+          102.396709,
+          102.973916,
+          103.250084
+        ],
+        [
+          102.33225,
+          102.459125,
+          102.467208,
+          102.62308300000001,
+          102.847875
+        ],
+        [
+          95.951375,
+          96.393042,
+          96.543666,
+          96.553209,
+          96.596875
+        ],
+        [
+          97.1945,
+          97.251208,
+          97.2625,
+          97.348458,
+          97.61825
+        ],
+        [
+          99.706333,
+          99.775958,
+          99.783917,
+          99.842292,
+          100.154083
+        ],
+        [
+          146.241209,
+          146.28745800000002,
+          146.637416,
+          146.645791,
+          146.92408300000002
+        ],
+        [
+          94.112875,
+          94.2355,
+          94.27499999999999,
+          94.448209,
+          94.479167
+        ]
+      ],
+      "tokens": 4039,
+      "wall_seconds": 6.27,
+      "peak_footprint_bytes": 1815021008,
+      "max_rss_bytes": 1041776640,
+      "resolution": [
+        1664,
+        2432
+      ],
+      "scope": "Five alternating-order samples; real BF16 first-layer Q/K/V. No competing generation observed before and after the qualification. Combined diagnostic footprint (includes full block and all candidate buffers), not individual attention kernel peak."
+    },
+    "8": {
+      "elements": 56361984,
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "heads": 56,
+      "median_ms": [
+        382.899666,
+        381.148125,
+        359.472833,
+        364.28804199999996,
+        374.17725,
+        549.896625,
+        334.94487499999997
+      ],
+      "names": [
+        "attention_shared4",
+        "attention_register4",
+        "attention_register4_pad8",
+        "attention_register4_pad16",
+        "attention_register4_pad32",
+        "attention_register2_pad8",
+        "attention_register8_pad8"
+      ],
+      "times_ms": [
+        [
+          381.98808299999996,
+          382.729875,
+          382.899666,
+          383.87541600000003,
+          392.295875
+        ],
+        [
+          377.50337499999995,
+          380.55375000000004,
+          381.148125,
+          382.55354200000005,
+          383.067791
+        ],
+        [
+          356.748084,
+          358.551833,
+          359.472833,
+          359.518958,
+          361.227667
+        ],
+        [
+          361.08175,
+          363.796292,
+          364.28804199999996,
+          364.48199999999997,
+          365.339333
+        ],
+        [
+          372.94375,
+          373.36420799999996,
+          374.17725,
+          374.246042,
+          374.74570800000004
+        ],
+        [
+          544.95875,
+          549.157916,
+          549.896625,
+          558.358167,
+          560.559625
+        ],
+        [
+          333.230833,
+          334.38233299999996,
+          334.94487499999997,
+          335.325541,
+          344.48
+        ]
+      ],
+      "tokens": 7863,
+      "wall_seconds": 20.51,
+      "peak_footprint_bytes": 2792031888,
+      "max_rss_bytes": 1278394368,
+      "resolution": [
+        2304,
+        3456
+      ],
+      "scope": "Five alternating-order samples; real BF16 first-layer Q/K/V. No competing generation observed before and after the qualification. Combined diagnostic footprint (includes full block and all candidate buffers), not individual attention kernel peak."
+    }
+  },
+  "vae": {
+    "old1": {
+      "decode_seconds": 59.716390417,
+      "height": 2432,
+      "layers": 36,
+      "width": 1664,
+      "wall_seconds": 61.12,
+      "peak_footprint_bytes": 807833560,
+      "max_rss_bytes": 5095227392,
+      "png_byte_identical": true
+    },
+    "new1": {
+      "decode_seconds": 34.766744417,
+      "height": 2432,
+      "layers": 36,
+      "width": 1664,
+      "wall_seconds": 34.84,
+      "peak_footprint_bytes": 807325992,
+      "max_rss_bytes": 5218549760,
+      "png_byte_identical": true
+    },
+    "new2": {
+      "decode_seconds": 30.060798375,
+      "height": 2432,
+      "layers": 36,
+      "width": 1664,
+      "wall_seconds": 30.17,
+      "peak_footprint_bytes": 808030480,
+      "max_rss_bytes": 5151080448,
+      "png_byte_identical": true
+    },
+    "old2": {
+      "decode_seconds": 67.72188975,
+      "height": 2432,
+      "layers": 36,
+      "width": 1664,
+      "wall_seconds": 68.11,
+      "peak_footprint_bytes": 807094144,
+      "max_rss_bytes": 3525771264,
+      "png_byte_identical": true
+    },
+    "scope": "ABBA order, same 4MP latent and reference PNG. Old1 and old2 overlapped H3 GPU work, so no controlled speedup established. All four images byte-identical. Candidate remains opt-in."
+  },
+  "artwork_case": {
+    "width": 3456,
+    "height": 2304,
+    "seed": 173,
+    "checkpoint": "source/comfy/diffusion_models/p-image-oss_bf16.safetensors",
+    "prompt": "An exquisite finished hand-painted Japanese fantasy illustration, wide landscape composition. A vast ancient mountaintop astronomical observatory built from pale limestone and dark copper, its open circular terrace overlooking an immense sea of clouds at sunrise. One elegant young adult female astronomer in a long layered midnight-indigo coat with fine gold embroidery stands at the left foreground beside a beautifully crafted brass armillary sphere, her hands naturally resting on its frame. Her figure is small enough to establish the monumental scale of the architecture, but her face and costume are carefully drawn. A curved colonnade frames the luminous sky, distant snowy peaks emerge above the clouds, warm peach light catches the copper roof and engraved stone, cool violet shadows, delicate banners moving gently in the wind. Sophisticated anime illustration, precise perspective, atmospheric depth, restrained indigo, pale gold, ivory and rose palette, delicate painterly detail, coherent lighting, graceful fabric folds, strong composition with an unobstructed focal point. Complete full-bleed gallery-quality illustration, no letters, no border, no collage.",
+    "status_at_component_commit": "completed and visually reviewed in follow-up"
+  },
+  "research": [
+    {
+      "url": "https://github.com/philipturner/metal-flash-attention",
+      "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+      "reviewed": "existing local clone, register caches and threadgroup scheduling"
+    },
+    {
+      "url": "https://github.com/philipturner/metal-benchmarks",
+      "reviewed": "existing local clone, register/shared memory bandwidth discussion; no private Metal instructions used"
+    }
+  ],
+  "artwork_result": {
+    "condition_seconds": 30.650826125000002,
+    "decode_seconds": 68.895028292,
+    "denoise_seconds": 818.73183225,
+    "height": 2304,
+    "prepare_seconds": 0.263361458,
+    "request_seconds": 920.317775042,
+    "resident_blocks": 0,
+    "seed": 173,
+    "steps": 8,
+    "steps_seconds": [
+      101.228170875,
+      66.316980125,
+      91.3589195,
+      129.280520417,
+      103.83756825,
+      134.604119292,
+      106.937280708,
+      84.843986167
+    ],
+    "tokens": 215,
+    "width": 3456,
+    "wall_seconds": 921.16,
+    "peak_footprint_bytes": 3500561184,
+    "max_rss_bytes": 5415223296,
+    "renderer_revision": "6040938",
+    "checkpoint": "original BF16",
+    "png_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+    "latent_sha256": "52249cc812d95ddd413d73260a2392fc97e1729ebc1930ac65772e7f2c970170",
+    "latent_elements": 746496,
+    "latent_nonfinite": 0,
+    "swap_before_mib": 1485.19,
+    "swap_after_mib": 1413.19,
+    "output_filename": "20261206-p-image-oss-independent-bf16-8mp-observatory.png",
+    "scope": "Full independent prompt-to-PNG render, concurrent H3 and other tests during inference; not isolated speed. New composition and seed, no matched MLX render.",
+    "visual_review": {
+      "whole_image": "Strong colonnade/cloud-sea/sunrise composition, coherent light and atmospheric depth. More photorealistic than requested anime illustration.",
+      "original_resolution_detail": "Face, fingers, hair ornament and embroidery plausible; small internal armillary rings have ambiguous joins. Not a universal aesthetic or reference-fidelity claim."
+    }
+  }
+}

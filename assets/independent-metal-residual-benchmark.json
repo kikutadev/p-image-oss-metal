@@ -1,0 +1,136 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "renderer_revision": "ff30bf7",
+  "historical_baseline_revision": "75d2786",
+  "baseline": {
+    "condition_seconds": 2.58493625,
+    "decode_seconds": 47.341152542,
+    "denoise_seconds": 432.98941875,
+    "height": 2432,
+    "prepare_seconds": 0.316501833,
+    "q4_cpu_mode": null,
+    "q4_prefetch": false,
+    "request_seconds": 483.483284625,
+    "resident_blocks": 0,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      59.483606166,
+      62.099178125,
+      59.709656041,
+      51.932817208,
+      50.960477917,
+      53.439703834,
+      53.37950925,
+      41.639479875
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 483.83,
+    "peak_footprint_bytes": 2502379536,
+    "max_rss_bytes": 5128028160,
+    "png_sha256": "7d08704f945f07388bc4f338f44cec18cbca9a04a82c22d40034859a18c5a2e9",
+    "latent_sha256": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49"
+  },
+  "residual_reuse": {
+    "condition_seconds": 4.088043375,
+    "decode_seconds": 41.424114875,
+    "denoise_seconds": 340.739166208,
+    "evaluated_layers": 358,
+    "height": 2432,
+    "prepare_seconds": 0.302961708,
+    "q4_cpu_mode": null,
+    "q4_prefetch": false,
+    "request_seconds": 386.832121458,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": 0.07644117214640118,
+    "residual_reuse_step": 3,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      64.314287458,
+      54.036265583,
+      7.6963001250000005,
+      38.000849083,
+      28.095470458,
+      28.423585042,
+      51.802486291,
+      68.028536792
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 387.17,
+    "peak_footprint_bytes": 2577748648,
+    "max_rss_bytes": 5127733248,
+    "png_sha256": "04af32ea5bb702e1ea74aa243126d2c6bfdac35ac35aae6b0f414bda5992e659",
+    "latent_sha256": "34a9a87c4252f2bc0e3a42d5300c33cb6793dd29a012ccb31b2117a0c7a43b3a"
+  },
+  "image_quality": {
+    "exact_pixels_percent": 0.8564690346659919,
+    "height": 2432,
+    "luma_ssim": 0.8788529016746012,
+    "max_channel_error": 255,
+    "p95_channel_error": 49,
+    "p99_channel_error": 106,
+    "pixels": 4046848,
+    "psnr_db": 20.846826349705786,
+    "region_xywh": null,
+    "rgb_mae": 12.365681636671306,
+    "rgb_rmse": 23.131237244338067,
+    "width": 1664,
+    "within_2_rgb_levels_percent": 13.814529233615891
+  },
+  "latent_quality": {
+    "elements": 379392,
+    "relative_l2": 0.2661131979140455,
+    "cosine": 0.9646369304197955,
+    "max_abs": 3.365826964378357,
+    "nonfinite": 0
+  },
+  "snapshot_bytes": 86854656,
+  "attempts": {
+    "checked_baseline_canceled_after_steps": [
+      75.475,
+      132.484
+    ],
+    "checked_reuse_failed": {
+      "wall_seconds": 26.22,
+      "peak_footprint_bytes": 2401422000,
+      "max_rss_bytes": 1715781632
+    },
+    "checked_reuse_error": "Metal Impacting Interactivity; retry failed at split phase 1 before first step",
+    "successful_retry": "QK mode 0, one actual interactivity error recovered; all 8 steps and PNG complete"
+  },
+  "research": {
+    "url": "https://github.com/vipshop/cache-dit",
+    "commit": "ba3576d862bf4b442461efc7625f1fbcfd2a3acc",
+    "reviewed": [
+      "pattern_base.py",
+      "cache_manager.py: similarity/can_cache"
+    ],
+    "implementation": "Independent Rust/Metal, no source copied or dependency added; one explicit middle residual reuse, optional sampled head L2 gate added after measured renderer."
+  },
+  "scope": "Same BF16 checkpoint, CPU half, wide FP32 attention, VAE half8 batch4, text and decoder prefetch, 1664x2432 seed42 prompt and eight sigmas. Baseline historical, different H3/Anima overlap, not controlled timing. Candidate skips 42 blocks at step 3, 358 evaluated vs 400. Gate not enabled in measured render; guarded full branch not qualified. Visual 1280 preview: face, hair, clothes, composition coherent, bouquet, hand positions, ribbons, flowers and details differ. Not pixel parity and no multi-prompt aesthetic qualification. Keep opt-in only. Retain candidate PNG and latent as research evidence, no gallery duplicate."
+}

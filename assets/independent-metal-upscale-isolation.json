@@ -1,0 +1,272 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "resize": {
+    "elements": 1517568,
+    "seconds": 0.012294458
+  },
+  "pillow_actual": {
+    "elements": 1517568,
+    "exact": 1517568,
+    "max_abs": 0.0,
+    "mean_abs": 0.0,
+    "pillow": "12.2.0"
+  },
+  "latent_statistics": {
+    "original": {
+      "elements": 379392,
+      "mean": -0.04310740860398294,
+      "rms": 0.9344494030149538,
+      "min": -4.035582542419434,
+      "max": 3.439706563949585,
+      "nonfinite": 0
+    },
+    "resized": {
+      "elements": 1517568,
+      "mean": -0.043107408581536055,
+      "rms": 0.8771777807946604,
+      "min": -3.2318897247314453,
+      "max": 3.019775390625,
+      "nonfinite": 0
+    },
+    "previous_refined": {
+      "elements": 1517568,
+      "mean": -0.04512706480989175,
+      "rms": 0.9265182016453168,
+      "min": -3.8761792182922363,
+      "max": 3.688704252243042,
+      "nonfinite": 0
+    }
+  },
+  "decoder": {
+    "native": {
+      "decode_seconds": 203.528469459,
+      "height": 4864,
+      "layers": 36,
+      "width": 3328,
+      "wall_seconds": 203.7,
+      "peak_footprint_bytes": 1335644360,
+      "max_rss_bytes": 5116248064,
+      "batch": 4,
+      "prefetch": true,
+      "png_sha256": "92ddca176dda67e4617481230a3a8a1a84e68cd636696f8288d89fb83faafd19",
+      "swap_before_mib": 1357.19,
+      "swap_after_mib": 1357.19
+    },
+    "mlx": {
+      "decode_seconds": 203.404860541,
+      "height": 4864,
+      "peak_mlx_bytes": 2153680960,
+      "width": 3328,
+      "wall_seconds": 203.8,
+      "peak_footprint_bytes": 2426258344,
+      "max_rss_bytes": 240254976
+    },
+    "image_comparison": {
+      "exact_pixels_percent": 92.29300186219002,
+      "height": 4864,
+      "luma_ssim": 0.9999319342799651,
+      "max_channel_error": 5,
+      "p95_channel_error": 0,
+      "p99_channel_error": 1,
+      "pixels": 16187392,
+      "psnr_db": 63.64036546325415,
+      "region_xywh": null,
+      "rgb_mae": 0.028061922101678474,
+      "rgb_rmse": 0.16769569249505964,
+      "width": 3328,
+      "within_2_rgb_levels_percent": 99.9996108082142
+    },
+    "scope": "Same original 16MP refined BF16 latent, same 256 tile geometry, 64 overlap and 4 tile batch; separate executions under H3 contention. Both images show same pronounced rippled artifacts, so decoder arithmetic is not the cause of the difference. No matched MLX denoise yet."
+  },
+  "research": [
+    {
+      "url": "https://github.com/mrbizarro/minimax-h3-mlx",
+      "commit": "26010372e81af2224da97e6ea27e6be3bcb6d957",
+      "reviewed": "existing local clone scripts/hires_refine.py, inverse-shift and uniform base-grid schedule, bilinear latent interpolation; H3 is a different model, hypothesis only, no runtime dependency"
+    }
+  ],
+  "custom_schedule": "opt-in P_IMAGE_REFINE_SIGMAS, defaults unchanged; test planned .75,.5714285714285714,0 at 2304x3360",
+  "no_denoise": {
+    "native": {
+      "decode_seconds": 214.1753835,
+      "height": 4864,
+      "layers": 36,
+      "width": 3328,
+      "wall_seconds": 214.99,
+      "peak_footprint_bytes": 1359055032,
+      "max_rss_bytes": 5119934464,
+      "latent_sha256": "ec50be58d612d2c1622224c3cf44dfdcfa57d288707c5c08c6d971065850d840",
+      "png_sha256": "182be2ebc012484d6ce4c8747972379053e6a17fb3a407e2130b010602281a56",
+      "batch": 4,
+      "prefetch": true
+    },
+    "downsample_comparison": {
+      "exact_pixels_percent": 0.12140312658147773,
+      "height": 2432,
+      "luma_ssim": 0.6171361105790241,
+      "max_channel_error": 249,
+      "p95_channel_error": 53,
+      "p99_channel_error": 102,
+      "pixels": 4046848,
+      "psnr_db": 20.50029979769381,
+      "region_xywh": null,
+      "rgb_mae": 13.421368762388243,
+      "rgb_rmse": 24.072721449294832,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 7.94919898152834
+    },
+    "periodic_detail": {
+      "roi_xyxy": [
+        1120,
+        700,
+        2020,
+        1600
+      ],
+      "period_pixels": 16,
+      "metrics": {
+        "lanczos": {
+          "y": {
+            "mean_adjacent_difference": 2.475993078729452,
+            "phase_rms": 0.20382398619534162,
+            "phase_peak_to_peak": 0.5250856307435252
+          },
+          "x": {
+            "mean_adjacent_difference": 3.218209121245829,
+            "phase_rms": 0.1628320523310223,
+            "phase_peak_to_peak": 0.4920238095238094
+          }
+        },
+        "no_denoise": {
+          "y": {
+            "mean_adjacent_difference": 3.3620269435174883,
+            "phase_rms": 0.3279110074664954,
+            "phase_peak_to_peak": 1.502738095238096
+          },
+          "x": {
+            "mean_adjacent_difference": 4.976218020022247,
+            "phase_rms": 0.49698618916584925,
+            "phase_peak_to_peak": 1.7272667780562507
+          }
+        },
+        "one_step": {
+          "y": {
+            "mean_adjacent_difference": 4.596953405017921,
+            "phase_rms": 0.19369630087713274,
+            "phase_peak_to_peak": 0.8597817460317456
+          },
+          "x": {
+            "mean_adjacent_difference": 6.233848720800889,
+            "phase_rms": 0.2376251840968724,
+            "phase_peak_to_peak": 1.0270833333333318
+          }
+        },
+        "mlx_same_latent": {
+          "y": {
+            "mean_adjacent_difference": 4.596667902607836,
+            "phase_rms": 0.19336293111630487,
+            "phase_peak_to_peak": 0.859404761904762
+          },
+          "x": {
+            "mean_adjacent_difference": 6.233868495859598,
+            "phase_rms": 0.23710342390878744,
+            "phase_peak_to_peak": 1.0245436507936505
+          }
+        }
+      }
+    },
+    "review": "No denoising: clearly visible regular grid pattern in eyes, hair, flowers and fabric; one-step denoise partly breaks regularity but produces rippled/embossed lines. Lanczos enlarged source has smoother details. Exact interpolation against Pillow establishes this is not a resize arithmetic bug. Same-latent decoder parity excludes native decoder discrepancy as explanation. Matched 16MP MLX denoising still untested.",
+    "scope": "16MP decode only, H3 contention; no end-to-end or comparative speed claim."
+  },
+  "resize_repeated": {
+    "trials": [
+      {
+        "elements": 1517568,
+        "seconds": 0.013586833,
+        "wall_seconds": 0.02,
+        "peak_footprint_bytes": 19202528,
+        "max_rss_bytes": 23625728,
+        "exact": true
+      },
+      {
+        "elements": 1517568,
+        "seconds": 0.015751833,
+        "wall_seconds": 0.02,
+        "peak_footprint_bytes": 19218936,
+        "max_rss_bytes": 23625728,
+        "exact": true
+      },
+      {
+        "elements": 1517568,
+        "seconds": 0.011770834,
+        "wall_seconds": 0.02,
+        "peak_footprint_bytes": 19186144,
+        "max_rss_bytes": 23609344,
+        "exact": true
+      }
+    ],
+    "medians": {
+      "seconds": 0.013586833,
+      "wall_seconds": 0.02,
+      "peak_footprint_bytes": 19202528,
+      "max_rss_bytes": 23625728
+    },
+    "scope": "Three independent CPU-only process runs on actual 4MP to 16MP latent, output bytes exact to Pillow-matched result. Concurrent GPU work, not inference timing."
+  },
+  "custom8": {
+    "result": {
+      "condition_seconds": 3.226076792,
+      "decode_seconds": 108.979564458,
+      "denoise_seconds": 207.313420541,
+      "height": 3360,
+      "prepare_seconds": 0.193635125,
+      "q4_prefetch": false,
+      "request_seconds": 319.798815083,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.75,
+        0.5714285714285714,
+        0.0
+      ],
+      "steps": 2,
+      "steps_seconds": [
+        102.0941595,
+        105.001927958
+      ],
+      "tokens": 83,
+      "width": 2304,
+      "wall_seconds": 319.82,
+      "peak_footprint_bytes": 3424260920,
+      "max_rss_bytes": 5130272768,
+      "png_sha256": "39f2857eb82e9c22f6984d20becb718664da1b7751814a5c2a9ad5b733557798",
+      "latent_sha256": "e3e21c3f8a9a8ab6f31c275bb0cd190fe8b2cd76b497f5027390396d17dd19e9",
+      "source_resolution": [
+        1664,
+        2432
+      ],
+      "checkpoint": "original BF16",
+      "vae_batch": 4,
+      "text_prefetch": true,
+      "vae_prefetch": true,
+      "latent_elements": 725760,
+      "latent_nonfinite": 0
+    },
+    "downsample_comparison": {
+      "exact_pixels_percent": 0.03798017617661943,
+      "height": 2432,
+      "luma_ssim": 0.556437623742637,
+      "max_channel_error": 255,
+      "p95_channel_error": 79,
+      "p99_channel_error": 135,
+      "pixels": 4046848,
+      "psnr_db": 17.14119408135385,
+      "region_xywh": null,
+      "rgb_mae": 22.59940814843223,
+      "rgb_rmse": 35.43891984174269,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 2.1710229788714575
+    },
+    "visual_review": "Whole portrait and original-resolution face crop visually checked against Lanczos enlargement: substantially less grid/ripple than the previous failed 16MP sample; smooth face, distinct hair strands and coherent bouquet; slightly altered facial expression, fine faint marks on cheek and overlapping hair contours. Acceptable for this experimental 8MP case; no broad aesthetic superiority claim. Both target resolution and sigma schedule changed, so isolated schedule benefit not established. Keep internal as comparison, not duplicate gallery artwork.",
+    "scope": "One completed BF16 request, concurrent H3 video inference. No matched same-resolution original sigma baseline or MLX denoise. No swap growth."
+  }
+}

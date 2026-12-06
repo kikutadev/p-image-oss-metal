@@ -1,0 +1,294 @@
+{
+  "machine": "Apple M1 Max, 32 GiB",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "tokens": 4039,
+  "trace_trials": {
+    "0": {
+      "median_ms": 612.092042,
+      "prepare_ms": 180.133625,
+      "times": [
+        607.869917,
+        612.092042,
+        1016.8444999999999
+      ],
+      "tokens": 4039,
+      "warmup_ms": 934.9154589999999,
+      "wall_seconds": 8.21,
+      "peak_footprint_bytes": 1699694104,
+      "max_rss_bytes": 1187037184
+    },
+    "1": {
+      "median_ms": 640.112958,
+      "prepare_ms": 100.528084,
+      "times": [
+        633.648375,
+        640.112958,
+        760.0675
+      ],
+      "tokens": 4039,
+      "warmup_ms": 626.0493329999999,
+      "wall_seconds": 4.04,
+      "peak_footprint_bytes": 1701103128,
+      "max_rss_bytes": 1189462016
+    },
+    "2": {
+      "median_ms": 1181.174583,
+      "prepare_ms": 107.347333,
+      "times": [
+        1170.3408749999999,
+        1181.174583,
+        1184.4916249999999
+      ],
+      "tokens": 4039,
+      "warmup_ms": 1225.03875,
+      "wall_seconds": 5.15,
+      "peak_footprint_bytes": 1700808264,
+      "max_rss_bytes": 1189101568
+    },
+    "3": {
+      "median_ms": 932.812375,
+      "prepare_ms": 112.19925,
+      "times": [
+        922.00525,
+        932.812375,
+        980.2151660000001
+      ],
+      "tokens": 4039,
+      "warmup_ms": 974.7412909999999,
+      "wall_seconds": 4.21,
+      "peak_footprint_bytes": 1700759016,
+      "max_rss_bytes": 1189117952
+    }
+  },
+  "trace_scope": "Six saved trace files byte-identical for all modes; variable GPU load, no speedup claim. Trace-preserving fusion before compact layout.",
+  "initial_abba": {
+    "1": {
+      "baseline_seconds": [
+        9.42289725,
+        13.190776583
+      ],
+      "both_prefetch": true,
+      "exact_elements": 21713664,
+      "fused_seconds": [
+        9.460082290999999,
+        9.458779625
+      ],
+      "layers": 8,
+      "mode": 1,
+      "tokens": 4039,
+      "wall_seconds": 43.27,
+      "peak_footprint_bytes": 3312667600,
+      "max_rss_bytes": 2570108928
+    },
+    "7": {
+      "baseline_seconds": [
+        8.342007125,
+        4.646744917
+      ],
+      "both_prefetch": true,
+      "exact_elements": 21713664,
+      "fused_seconds": [
+        5.827210917,
+        4.631610791
+      ],
+      "layers": 8,
+      "mode": 7,
+      "tokens": 4039,
+      "wall_seconds": 23.95,
+      "peak_footprint_bytes": 3289631600,
+      "max_rss_bytes": 2728378368
+    }
+  },
+  "reuse_abba": {
+    "0-8": {
+      "baseline_seconds": [
+        10.185249958,
+        4.649249625
+      ],
+      "both_prefetch": true,
+      "exact_elements": 21713664,
+      "fused_seconds": [
+        4.645995458,
+        4.633475875
+      ],
+      "layers": 8,
+      "mode": 8,
+      "tokens": 4039,
+      "wall_seconds": 25.88,
+      "peak_footprint_bytes": 3412118504,
+      "max_rss_bytes": 2744205312
+    },
+    "0-7": {
+      "baseline_seconds": [
+        4.652046916,
+        4.637929334
+      ],
+      "both_prefetch": true,
+      "exact_elements": 21713664,
+      "fused_seconds": [
+        4.664359542,
+        4.626807375
+      ],
+      "layers": 8,
+      "mode": 7,
+      "tokens": 4039,
+      "wall_seconds": 19.06,
+      "peak_footprint_bytes": 3095726936,
+      "max_rss_bytes": 2689548288
+    },
+    "cpu8-8": {
+      "baseline_seconds": [
+        4.278321,
+        8.911591625
+      ],
+      "both_prefetch": true,
+      "exact_elements": 21713664,
+      "fused_seconds": [
+        4.304459875,
+        6.674991375
+      ],
+      "layers": 8,
+      "mode": 8,
+      "tokens": 4039,
+      "wall_seconds": 24.88,
+      "peak_footprint_bytes": 3366243280,
+      "max_rss_bytes": 2716663808
+    },
+    "cpu8-7": {
+      "baseline_seconds": [
+        7.876345375,
+        7.597820541
+      ],
+      "both_prefetch": true,
+      "exact_elements": 21713664,
+      "fused_seconds": [
+        8.515239667,
+        8.84517725
+      ],
+      "layers": 8,
+      "mode": 7,
+      "tokens": 4039,
+      "wall_seconds": 33.56,
+      "peak_footprint_bytes": 3504409576,
+      "max_rss_bytes": 2693283840
+    }
+  },
+  "reuse_scope": "Mode 8 aliases Q/K/V into five dead activations without changing kernels. Mode 7 also fuses residual RMS and gate/value epilogue and reuses QKV scratch for FC1. BF16 mode 7 clean ABBA effectively unchanged. CPU half mode 7 contended slower. All 8-layer comparisons exact.",
+  "single_normal": {
+    "0": {
+      "elements": 21713664,
+      "layers": 8,
+      "output_hash": "49bb14a92c7d7add",
+      "seconds": 4.651353875,
+      "tokens": 4039,
+      "wall_seconds": 5.43,
+      "peak_footprint_bytes": 2476771752,
+      "max_rss_bytes": 1749401600,
+      "activation_capacity_bytes": 825119232
+    },
+    "1": {
+      "elements": 21713664,
+      "layers": 8,
+      "output_hash": "49bb14a92c7d7add",
+      "seconds": 4.6439784589999995,
+      "tokens": 4039,
+      "wall_seconds": 4.82,
+      "peak_footprint_bytes": 2259257744,
+      "max_rss_bytes": 1749024768,
+      "activation_capacity_bytes": 607982592
+    },
+    "scope": "Separate normal build processes, same 8-layer BF16 workload with prefetch, no competing generator observed at run boundaries. Equal hash, exact byte comparison in ABBA. Allocation capacity from unique Metal buffers, excludes weights/rotary/modulation."
+  },
+  "render": {
+    "pair-0": {
+      "condition_seconds": 2.164300083,
+      "decode_seconds": 21.969706375,
+      "denoise_seconds": 26.622410583,
+      "height": 2432,
+      "prepare_seconds": 0.168269458,
+      "q4_prefetch": false,
+      "request_seconds": 54.994985167,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        26.436518458
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 55.36,
+      "peak_footprint_bytes": 2714637088,
+      "max_rss_bytes": 5307056128,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c"
+    },
+    "pair-7": {
+      "condition_seconds": 2.315949208,
+      "decode_seconds": 94.314479708,
+      "denoise_seconds": 75.886992583,
+      "height": 2432,
+      "prepare_seconds": 0.225354542,
+      "q4_prefetch": false,
+      "request_seconds": 172.776594125,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        75.64491475
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 172.79,
+      "peak_footprint_bytes": 2454754080,
+      "max_rss_bytes": 5306744832,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c"
+    },
+    "default": {
+      "condition_seconds": 3.989501583,
+      "decode_seconds": 92.24626625,
+      "denoise_seconds": 31.284888667,
+      "height": 2432,
+      "prepare_seconds": 0.190412792,
+      "q4_prefetch": false,
+      "request_seconds": 128.010313042,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        31.071627292
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 128.29,
+      "peak_footprint_bytes": 2532493352,
+      "max_rss_bytes": 5310545920,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c"
+    },
+    "scope": "Same 4MP one-step refinement, CPU half, VAE half and prefetch. pair-0 quiet, pair-7 contended (earlier compact layout with three extra H buffers), default normal alias-only contended. Exact PNG/latent, not controlled timing. Default log has a failed duplicate invocation header from tool retry; use last completed time -l record and successful JSON. No swap growth within observed intervals."
+  },
+  "research": [
+    {
+      "repo": "llama.cpp",
+      "commit": "7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2",
+      "source": "ggml/src/ggml-alloc.c, reference counts and buffer reuse. Existing sparse clone; independently implemented fixed model lifetimes."
+    }
+  ],
+  "decision": "Enable alias-only activation reuse in normal M1 Max build for tokens>=2048; override P_IMAGE_REUSE_ACTIVATIONS=0 or 1. Fusion remains tuning-only. No arithmetic changes to default."
+}

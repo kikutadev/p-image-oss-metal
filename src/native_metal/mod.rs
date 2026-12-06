@@ -1,0 +1,908 @@
+//! Independent Metal execution path. No MLX arrays, scheduler or allocator.
+use crate::checkpoint::{Checkpoint, Format};
+use anyhow::{Context, Result, ensure};
+use metal::{
+    Buffer, BufferRef, CommandBufferRef, CommandQueue, CompileOptions, ComputePipelineState,
+    Device, MTLCommandBufferStatus, MTLLanguageVersion, MTLResourceOptions, MTLSize,
+};
+use std::{ffi::c_void, time::Instant};
+
+mod block;
+mod denoise;
+mod noise;
+mod text;
+mod vae;
+pub use block::{BlockInput, BlockTrace, CoreBlock};
+pub use denoise::{
+    DenoiseInput, DenoiseResult, SIGMAS, mix_refinement, prepare_refinement, validate_sigmas,
+};
+pub use vae::DecodedImage;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Shape {
+    m: u32,
+    n: u32,
+    k: u32,
+}
+
+pub const TILES: &[(u32, u32, u32, &str)] = &[
+    (64, 64, 16, "gemm_64_64_16"),
+    (64, 64, 32, "gemm_64_64_32"),
+    (64, 32, 32, "gemm_64_32_32"),
+    (32, 64, 32, "gemm_32_64_32"),
+    (64, 64, 8, "gemm_64_64_8_s4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_s4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_s8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_snake"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_s4_snake"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 128, 16, "gemm_64_128_16_s4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (128, 64, 16, "gemm_128_64_16_s4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_contig"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_contig_s4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (32, 64, 16, "gemm_32_64_16_s4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_64_64_8_pad4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_64_64_8_pad16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_64_64_8_pad32"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_64_64_8_float_a"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_64_64_8_float_b"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_64_64_8_float_ab"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_64_64_16_float_ab"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_half_64_64_8_s16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_half_64_64_16_s16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 32, "gemm_half_64_64_32_s16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_half_64_64_16_s64"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 128, 16, "gemm_half_64_128_16_s16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_ping_64_64_8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_ping_64_64_16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 32, "gemm_ping_64_64_32"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_ping_64_64_8_pad4"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 128, 8, "gemm_ping_64_128_8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (128, 64, 8, "gemm_ping_128_64_8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_direct_a8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_direct_b8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_direct_ab8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_direct_ab16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_direct_a16_ping"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_direct_b16_ping"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 128, 8, "gemm_direct_ab8_wide"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (128, 64, 8, "gemm_direct_ab8_tall"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_direct_wideload8"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 16, "gemm_direct_wideload16"),
+    #[cfg(feature = "native-gemm-tuning")]
+    (64, 64, 8, "gemm_direct_wideload8_ping"),
+];
+
+pub fn bf16(x: f32) -> u16 {
+    let u = x.to_bits();
+    if x.is_nan() {
+        return ((u >> 16) as u16) | 0x40;
+    }
+    (u.wrapping_add(0x7fff + ((u >> 16) & 1)) >> 16) as u16
+}
+pub fn from_bf16(x: u16) -> f32 {
+    f32::from_bits(u32::from(x) << 16)
+}
+
+// Reproducible, finite, nontrivial BF16 activations shared by the reference test.
+pub fn fixture(rows: usize, k: usize) -> Vec<u16> {
+    let mut x = 42u32;
+    (0..rows * k)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            bf16(((x >> 8) as f32 / 8388608.0) - 1.0)
+        })
+        .collect()
+}
+
+pub struct Runtime {
+    device: Device,
+    queue: CommandQueue,
+    expand: ComputePipelineState,
+    gemm: Vec<ComputePipelineState>,
+    swiglu: ComputePipelineState,
+    silu_table: Buffer,
+    core: block::Pipelines,
+    denoiser: denoise::Pipelines,
+    normal: ComputePipelineState,
+    vae: vae::Pipelines,
+    text: text::Pipelines,
+    half_variant: Option<usize>,
+    q4_cpu: bool,
+    q4_direct: u8,
+    #[cfg(feature = "native-gemm-tuning")]
+    fusion: u8,
+    wide_attention: Option<bool>,
+    half_qk: u8,
+    split_blocks: std::sync::atomic::AtomicBool,
+    split_projections: bool,
+    split_recovery: std::sync::atomic::AtomicU32,
+    #[cfg(feature = "native-gemm-tuning")]
+    half_shape_variant: bool,
+    #[cfg(feature = "native-gemm-tuning")]
+    group_variant: bool,
+    #[cfg(feature = "native-gemm-tuning")]
+    ping_variant: bool,
+    #[cfg(feature = "native-gemm-tuning")]
+    packed_variant: bool,
+}
+impl Runtime {
+    pub fn new() -> Result<Self> {
+        let half_variant = match std::env::var("P_IMAGE_HALF_PREPARED") {
+            #[cfg(feature = "native-gemm-tuning")]
+            Ok(v) if v == "8" => Some(0),
+            #[cfg(feature = "native-gemm-tuning")]
+            Ok(v) if v == "32" => Some(2),
+            Ok(v) if v == "cpu8" => Some(9),
+            Ok(v) if v == "0" => None,
+            Ok(_) => anyhow::bail!(
+                "P_IMAGE_HALF_PREPARED requires cpu8 or 0 (8 and 32 require native-gemm-tuning)"
+            ),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(e) => return Err(e.into()),
+        };
+        let q4_cpu = match std::env::var("P_IMAGE_Q4_CPU") {
+            Ok(v) if v == "1" => true,
+            Ok(v) if v == "0" => false,
+            Err(std::env::VarError::NotPresent) => false,
+            _ => anyhow::bail!("P_IMAGE_Q4_CPU must be 0 or 1"),
+        };
+        ensure!(
+            !q4_cpu || cfg!(target_arch = "aarch64"),
+            "CPU Q4 requires Apple Silicon"
+        );
+        let q4_direct = match std::env::var("P_IMAGE_Q4_DIRECT").as_deref() {
+            Ok("1") => 1,
+            #[cfg(feature = "native-gemm-tuning")]
+            Ok("0") => 0,
+            #[cfg(feature = "native-gemm-tuning")]
+            Ok("2") => 2,
+            Err(std::env::VarError::NotPresent) => {
+                if cfg!(feature = "native-gemm-tuning") {
+                    0
+                } else {
+                    1
+                }
+            }
+            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1 (0 and 2 are tuning-only)"),
+        };
+        let device = Device::system_default().context("Metal GPU unavailable")?;
+        let opts = CompileOptions::new();
+        opts.set_language_version(MTLLanguageVersion::V3_1);
+        opts.set_fast_math_enabled(false);
+        let source = concat!(
+            include_str!("projection.metal"),
+            "\n",
+            include_str!("block.metal"),
+            "\n",
+            include_str!("denoise.metal"),
+            "\n",
+            include_str!("noise.metal"),
+            "\n",
+            include_str!("vae.metal"),
+            "\n",
+            include_str!("text.metal")
+        );
+        #[cfg(feature = "native-gemm-tuning")]
+        let tuned_source = format!("#define NATIVE_GEMM_TUNING 1\n{source}");
+        #[cfg(feature = "native-gemm-tuning")]
+        let source = tuned_source.as_str();
+        let lib = device
+            .new_library_with_source(source, &opts)
+            .map_err(anyhow::Error::msg)?;
+        let pipeline = |name: &str| -> Result<ComputePipelineState> {
+            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+            let p = device
+                .new_compute_pipeline_state_with_function(&f)
+                .map_err(anyhow::Error::msg)?;
+            ensure!(
+                p.thread_execution_width() == 32 && p.max_total_threads_per_threadgroup() >= 128,
+                "unsupported Metal SIMD layout"
+            );
+            Ok(p)
+        };
+        let expand = pipeline("expand_g64")?;
+        let gemm = TILES
+            .iter()
+            .map(|t| pipeline(t.3))
+            .collect::<Result<Vec<_>>>()?;
+        let swiglu = pipeline("swiglu_table")?;
+        let init = pipeline("silu_table")?;
+        let core = block::Pipelines::new(&pipeline)?;
+        let denoiser = denoise::Pipelines::new(&pipeline)?;
+        let normal = pipeline("normal_from_bits")?;
+        let vae = vae::Pipelines::new(&pipeline)?;
+        let text = text::Pipelines::new(&pipeline)?;
+        let queue = device.new_command_queue();
+        let silu_table = device.new_buffer(65536 * 2, MTLResourceOptions::StorageModeShared);
+        ensure!(
+            !silu_table.contents().is_null(),
+            "SiLU table allocation failed"
+        );
+        let runtime = Self {
+            device,
+            queue,
+            expand,
+            gemm,
+            swiglu,
+            silu_table,
+            core,
+            denoiser,
+            normal,
+            vae,
+            text,
+            half_variant,
+            q4_cpu,
+            q4_direct,
+            #[cfg(feature = "native-gemm-tuning")]
+            fusion: std::env::var("P_IMAGE_FUSION")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0),
+            split_projections: match std::env::var("P_IMAGE_SPLIT_PROJECTIONS") {
+                Ok(v) if v == "1" => true,
+                Ok(v) if v == "0" => false,
+                Ok(_) => anyhow::bail!("P_IMAGE_SPLIT_PROJECTIONS must be 0 or 1"),
+                Err(std::env::VarError::NotPresent) => false,
+                Err(e) => return Err(e.into()),
+            },
+            split_recovery: std::sync::atomic::AtomicU32::new(0),
+            split_blocks: std::sync::atomic::AtomicBool::new(
+                match std::env::var("P_IMAGE_SPLIT_BLOCK").as_deref() {
+                    Ok("1") => true,
+                    Ok("0") | Err(std::env::VarError::NotPresent) => false,
+                    _ => anyhow::bail!("P_IMAGE_SPLIT_BLOCK must be 0 or 1"),
+                },
+            ),
+            half_qk: match std::env::var("P_IMAGE_HALF_QK").as_deref() {
+                #[cfg(feature = "native-gemm-tuning")]
+                Ok("1") => 1,
+                Ok("2") => 2,
+                #[cfg(feature = "native-gemm-tuning")]
+                Ok("3") => 3,
+                Ok("0") | Err(std::env::VarError::NotPresent) => 0,
+                _ => anyhow::bail!("P_IMAGE_HALF_QK must be 0 or 2 (1 and 3 are tuning-only)"),
+            },
+            wide_attention: match std::env::var("P_IMAGE_WIDE_ATTENTION") {
+                Ok(v) if v == "0" => Some(false),
+                Ok(v) if v == "1" => Some(true),
+                Ok(_) => anyhow::bail!("P_IMAGE_WIDE_ATTENTION must be 0 or 1"),
+                Err(std::env::VarError::NotPresent) => None,
+                Err(e) => return Err(e.into()),
+            },
+            #[cfg(feature = "native-gemm-tuning")]
+            group_variant: std::env::var("P_IMAGE_GROUP_TILES").as_deref() == Ok("1"),
+            #[cfg(feature = "native-gemm-tuning")]
+            half_shape_variant: std::env::var("P_IMAGE_HALF_SHAPES").as_deref() == Ok("1"),
+            #[cfg(feature = "native-gemm-tuning")]
+            ping_variant: std::env::var("P_IMAGE_PING").as_deref() == Ok("1"),
+            #[cfg(feature = "native-gemm-tuning")]
+            packed_variant: std::env::var("P_IMAGE_PACKED_GEMM").as_deref() == Ok("1"),
+        };
+        runtime.dispatch(
+            &init,
+            &[&runtime.silu_table],
+            Shape { m: 0, n: 0, k: 0 },
+            MTLSize {
+                width: 512,
+                height: 1,
+                depth: 1,
+            },
+            128,
+        )?;
+        Ok(runtime)
+    }
+    pub fn device_name(&self) -> &str {
+        self.device.name()
+    }
+    fn buffer(&self, len: usize) -> Result<Buffer> {
+        ensure!(
+            len > 0 && len as u64 <= self.device.max_buffer_length(),
+            "invalid Metal buffer size"
+        );
+        let b = self
+            .device
+            .new_buffer(len as u64, MTLResourceOptions::StorageModeShared);
+        ensure!(!b.contents().is_null(), "Metal allocation failed");
+        Ok(b)
+    }
+    fn upload(&self, bytes: &[u8]) -> Result<Buffer> {
+        let b = self.buffer(bytes.len())?;
+        // The new shared buffer is exclusively owned and not submitted to GPU yet.
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), b.contents().cast::<u8>(), bytes.len());
+        }
+        Ok(b)
+    }
+    fn encode(
+        cb: &CommandBufferRef,
+        p: &ComputePipelineState,
+        bufs: &[&BufferRef],
+        s: Shape,
+        groups: MTLSize,
+        threads: u64,
+    ) {
+        Self::encode_offsets(cb, p, (bufs, &[]), s, groups, threads);
+    }
+    // The recovery path binds aligned row slices of dense activations.
+    // Empty offsets preserve the normal dispatch without extra allocations.
+    fn encode_offsets(
+        cb: &CommandBufferRef,
+        p: &ComputePipelineState,
+        bindings: (&[&BufferRef], &[u64]),
+        s: Shape,
+        groups: MTLSize,
+        threads: u64,
+    ) {
+        let enc = cb.new_compute_command_encoder();
+        enc.set_compute_pipeline_state(p);
+        let (bufs, offsets) = bindings;
+        for (i, b) in bufs.iter().enumerate() {
+            enc.set_buffer(i as u64, Some(b), offsets.get(i).copied().unwrap_or(0));
+        }
+        enc.set_bytes(
+            bufs.len() as u64,
+            std::mem::size_of::<Shape>() as u64,
+            (&s as *const Shape).cast::<c_void>(),
+        );
+        enc.dispatch_thread_groups(
+            groups,
+            MTLSize {
+                width: threads,
+                height: 1,
+                depth: 1,
+            },
+        );
+        enc.end_encoding();
+    }
+    // metal-rs 0.29 exposes status but not NSError. The error is borrowed
+    // inside the same autorelease pool as the completed command buffer.
+    #[allow(unexpected_cfgs)]
+    fn command_error(cb: &CommandBufferRef) -> String {
+        use objc::{msg_send, runtime::Object, sel, sel_impl};
+        unsafe {
+            let err: *mut Object = msg_send![cb, error];
+            if err.is_null() {
+                return "no NSError".to_string();
+            }
+            let code: isize = msg_send![err, code];
+            let desc: *mut Object = msg_send![err, localizedDescription];
+            if desc.is_null() {
+                return format!("code {code}");
+            }
+            let bytes: *const std::ffi::c_char = msg_send![desc, UTF8String];
+            if bytes.is_null() {
+                return format!("code {code}");
+            }
+            format!(
+                "code {code}: {}",
+                std::ffi::CStr::from_ptr(bytes).to_string_lossy()
+            )
+        }
+    }
+    fn submit(&self, encode: impl FnOnce(&CommandBufferRef)) -> Result<f64> {
+        objc::rc::autoreleasepool(|| {
+            let t = Instant::now();
+            let cb = self.queue.new_command_buffer();
+            encode(cb);
+            cb.commit();
+            cb.wait_until_completed();
+            ensure!(
+                cb.status() == MTLCommandBufferStatus::Completed,
+                "Metal command failed: {:?}, {}",
+                cb.status(),
+                Self::command_error(cb)
+            );
+            Ok(t.elapsed().as_secs_f64() * 1000.0)
+        })
+    }
+    fn dispatch(
+        &self,
+        p: &ComputePipelineState,
+        bufs: &[&BufferRef],
+        s: Shape,
+        groups: MTLSize,
+        threads: u64,
+    ) -> Result<f64> {
+        self.submit(|cb| Self::encode(cb, p, bufs, s, groups, threads))
+    }
+    fn expand_weight(
+        &self,
+        cp: &Checkpoint,
+        key: &str,
+        rows: u32,
+        verify: bool,
+    ) -> Result<(Shape, Buffer, f64)> {
+        ensure!(
+            cp.format == Format::AffineQ4 { group: 64 },
+            "native projection requires G64 Q4"
+        );
+        cp.verify_linear(key)?;
+        let w = cp.view(&format!("{key}.weight"))?;
+        let a = cp.view(&format!("{key}.scales"))?;
+        let b = cp.view(&format!("{key}.biases"))?;
+        let n = u32::try_from(w.shape()[0])?;
+        let k = u32::try_from(w.shape()[1].checked_mul(8).context("K overflow")?)?;
+        ensure!(
+            rows > 0 && rows <= 16640 && n > 0 && k > 0 && k % 64 == 0,
+            "invalid shape"
+        );
+        ensure!(
+            n.checked_mul(k).is_some()
+                && rows.checked_mul(n).is_some()
+                && rows.checked_mul(k).is_some(),
+            "index overflow"
+        );
+        let s = Shape { m: rows, n, k };
+        let packed = self.upload(w.data())?;
+        let scale = self.upload(a.data())?;
+        let bias = self.upload(b.data())?;
+        let expanded = self.buffer(n as usize * k as usize * 2)?;
+        let expand_ms = self.dispatch(
+            &self.expand,
+            &[&packed, &scale, &bias, &expanded],
+            s,
+            MTLSize {
+                width: u64::from((n * (k / 8)).div_ceil(128)),
+                height: 1,
+                depth: 1,
+            },
+            128,
+        )?;
+        // Check the whole expanded buffer against original quantization data.
+        if verify {
+            let actual = read_words(&expanded);
+            for (i, &word) in actual.iter().enumerate() {
+                let group = i / 64;
+                let q = (w.data()[i / 2] >> ((i % 2) * 4)) & 15;
+                let scale = from_bf16(u16::from_le_bytes(
+                    a.data()[group * 2..group * 2 + 2].try_into()?,
+                ));
+                let bias = from_bf16(u16::from_le_bytes(
+                    b.data()[group * 2..group * 2 + 2].try_into()?,
+                ));
+                ensure!(
+                    word == bf16((q as f32).mul_add(scale, bias)),
+                    "Q4 expansion mismatch at {i}"
+                );
+            }
+        }
+        Ok((s, expanded, expand_ms))
+    }
+    pub fn projection(&self, cp: &Checkpoint, key: &str, rows: u32) -> Result<Projection> {
+        let (s, expanded, expand_ms) = self.expand_weight(cp, key, rows, true)?;
+        let (n, k) = (s.n, s.k);
+        let fixture = fixture(rows as usize, k as usize);
+        let input = self.upload(words_as_bytes(&fixture))?;
+        let output = self.buffer(rows as usize * n as usize * 2)?;
+        Ok(Projection {
+            shape: s,
+            input,
+            expanded,
+            output,
+            expand_ms,
+            ready: false,
+        })
+    }
+    fn gemm_groups(s: Shape, tile: usize) -> MTLSize {
+        let (bm, bn, _, _) = TILES[tile];
+        MTLSize {
+            width: u64::from(s.n.div_ceil(bn)),
+            height: u64::from(s.m.div_ceil(bm)),
+            depth: 1,
+        }
+    }
+    pub fn run(&self, p: &mut Projection, tile: usize) -> Result<f64> {
+        let (_, _, bk, _) = *TILES.get(tile).context("invalid tile")?;
+        let s = p.shape;
+        ensure!(s.k.is_multiple_of(bk), "K is not tile aligned");
+        p.ready = false;
+        let ms = self.dispatch(
+            &self.gemm[tile],
+            &[&p.input, &p.expanded, &p.output],
+            s,
+            Self::gemm_groups(s, tile),
+            128,
+        )?;
+        p.ready = true;
+        Ok(ms)
+    }
+    /// Entire FC1 -> SwiGLU -> FC2 graph, using resident weights and scratch.
+    pub fn mlp(&self, cp: &Checkpoint, block: usize, rows: u32) -> Result<Mlp> {
+        let (first, w1, t1) =
+            self.expand_weight(cp, &format!("blocks.{block}.mlp.fc1"), rows, false)?;
+        let (second, w2, t2) =
+            self.expand_weight(cp, &format!("blocks.{block}.mlp.fc2"), rows, false)?;
+        ensure!(
+            Some(first.n) == second.k.checked_mul(2) && first.k == second.n,
+            "invalid MLP shapes"
+        );
+        let input = self.upload(words_as_bytes(&fixture(rows as usize, first.k as usize)))?;
+        Ok(Mlp {
+            first,
+            second,
+            w1,
+            w2,
+            input,
+            gate_value: self.buffer(rows as usize * first.n as usize * 2)?,
+            hidden: self.buffer(rows as usize * second.k as usize * 2)?,
+            output: self.buffer(rows as usize * second.n as usize * 2)?,
+            expand_ms: t1 + t2,
+            ready: false,
+        })
+    }
+    pub fn run_mlp(&self, p: &mut Mlp, tile1: usize, tile2: usize) -> Result<f64> {
+        ensure!(
+            tile1 < TILES.len() && tile2 < TILES.len(),
+            "invalid MLP tile"
+        );
+        ensure!(
+            p.first.k.is_multiple_of(TILES[tile1].2) && p.second.k.is_multiple_of(TILES[tile2].2),
+            "unaligned MLP"
+        );
+        p.ready = false;
+        let ms = self.submit(|cb| {
+            Self::encode(
+                cb,
+                &self.gemm[tile1],
+                &[&p.input, &p.w1, &p.gate_value],
+                p.first,
+                Self::gemm_groups(p.first, tile1),
+                128,
+            );
+            let shape = Shape {
+                m: p.first.m,
+                n: p.second.k,
+                k: 0,
+            };
+            Self::encode(
+                cb,
+                &self.swiglu,
+                &[&p.gate_value, &p.hidden, &self.silu_table],
+                shape,
+                MTLSize {
+                    width: u64::from((shape.m * shape.n).div_ceil(128)),
+                    height: 1,
+                    depth: 1,
+                },
+                128,
+            );
+            Self::encode(
+                cb,
+                &self.gemm[tile2],
+                &[&p.hidden, &p.w2, &p.output],
+                p.second,
+                Self::gemm_groups(p.second, tile2),
+                128,
+            );
+        })?;
+        p.ready = true;
+        Ok(ms)
+    }
+}
+
+fn words_as_bytes(v: &[u16]) -> &[u8] {
+    // u16 has no padding; host is little-endian Apple silicon.
+    unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), v.len() * 2) }
+}
+fn read_words(b: &BufferRef) -> &[u16] {
+    // Internal callers read only completed, exclusively owned shared buffers.
+    unsafe { std::slice::from_raw_parts(b.contents().cast(), b.length() as usize / 2) }
+}
+pub struct Projection {
+    shape: Shape,
+    input: Buffer,
+    expanded: Buffer,
+    output: Buffer,
+    pub expand_ms: f64,
+    ready: bool,
+}
+impl Projection {
+    pub fn shape(&self) -> [u32; 3] {
+        [self.shape.m, self.shape.n, self.shape.k]
+    }
+    pub fn output(&self) -> &[u16] {
+        assert!(self.ready, "projection not executed");
+        read_words(&self.output)
+    }
+    pub fn cpu_sample_error(&self) -> f64 {
+        let s = self.shape;
+        let x = read_words(&self.input);
+        let w = read_words(&self.expanded);
+        let y = self.output();
+        let mut max = 0f64;
+        for r in [0, s.m / 2, s.m - 1] {
+            for c in [0, s.n / 2, s.n - 1] {
+                let start = r as usize * s.k as usize;
+                let wstart = c as usize * s.k as usize;
+                let mut sum = 0f64;
+                for k in 0..s.k as usize {
+                    sum += f64::from(from_bf16(x[start + k])) * f64::from(from_bf16(w[wstart + k]));
+                }
+                let actual = from_bf16(y[(r * s.n + c) as usize]);
+                max = max.max((f64::from(actual) - sum).abs());
+            }
+        }
+        max
+    }
+}
+
+pub struct Mlp {
+    first: Shape,
+    second: Shape,
+    w1: Buffer,
+    w2: Buffer,
+    input: Buffer,
+    gate_value: Buffer,
+    hidden: Buffer,
+    output: Buffer,
+    pub expand_ms: f64,
+    ready: bool,
+}
+impl Mlp {
+    pub fn output(&self) -> &[u16] {
+        assert!(self.ready, "MLP not executed");
+        read_words(&self.output)
+    }
+    pub fn activation(&self) -> &[u16] {
+        assert!(self.ready, "MLP not executed");
+        read_words(&self.hidden)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bf16_rounding_ties_to_even() {
+        assert_eq!(bf16(f32::from_bits(0x3f808000)), 0x3f80);
+        assert_eq!(bf16(f32::from_bits(0x3f818000)), 0x3f82);
+        assert_eq!(from_bf16(bf16(-1.5)), -1.5);
+        assert!(from_bf16(bf16(f32::NAN)).is_nan());
+    }
+
+    #[test]
+    #[ignore = "full 4 MP activation timing; run serially on GPU"]
+    fn swiglu_table_benchmark() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let runtime = Runtime::new()?;
+            let opts = CompileOptions::new();
+            opts.set_language_version(MTLLanguageVersion::V3_1);
+            opts.set_fast_math_enabled(false);
+            let lib = runtime
+                .device
+                .new_library_with_source(include_str!("projection.metal"), &opts)
+                .map_err(anyhow::Error::msg)?;
+            let pipeline = |name: &str| -> Result<ComputePipelineState> {
+                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                runtime
+                    .device
+                    .new_compute_pipeline_state_with_function(&f)
+                    .map_err(anyhow::Error::msg)
+            };
+            let table = runtime.buffer(65536 * 2)?;
+            let init = pipeline("silu_table")?;
+            let lookup = pipeline("swiglu_table")?;
+            let original_pipeline = pipeline("swiglu_bf16")?;
+            let init_ms = runtime.dispatch(
+                &init,
+                &[&table],
+                Shape { m: 0, n: 0, k: 0 },
+                MTLSize {
+                    width: 512,
+                    height: 1,
+                    depth: 1,
+                },
+                128,
+            )?;
+            let shape = Shape {
+                m: 4039,
+                n: 14336,
+                k: 0,
+            };
+            let count = (shape.m * shape.n) as usize;
+            let input = runtime.buffer(count * 4)?;
+            // Exclusive CPU access before submission. First rows enumerate
+            // every BF16 bit pattern; remaining values span typical activations.
+            let words = unsafe {
+                std::slice::from_raw_parts_mut(input.contents().cast::<u16>(), count * 2)
+            };
+            let mut state = 42u32;
+            for r in 0..shape.m as usize {
+                for j in 0..shape.n as usize {
+                    state ^= state << 13;
+                    state ^= state >> 17;
+                    state ^= state << 5;
+                    let v = (state >> 8) as f32 / 8388608.0 - 1.0;
+                    let i = r * shape.n as usize + j;
+                    let p = r * shape.n as usize * 2 + j;
+                    words[p] = if i < 65536 { i as u16 } else { bf16(v * 12.0) };
+                    words[p + shape.n as usize] = if i < 65536 {
+                        bf16(1.0)
+                    } else {
+                        bf16(v * 4.0 + 0.25)
+                    };
+                }
+            }
+            let a = runtime.buffer(count * 2)?;
+            let b = runtime.buffer(count * 2)?;
+            let groups = MTLSize {
+                width: (count as u64).div_ceil(128),
+                height: 1,
+                depth: 1,
+            };
+            let run_a = || runtime.dispatch(&original_pipeline, &[&input, &a], shape, groups, 128);
+            let run_b = || runtime.dispatch(&lookup, &[&input, &b, &table], shape, groups, 128);
+            run_a()?;
+            run_b()?;
+            let mut exact = 0usize;
+            let mut nan_equivalent = 0usize;
+            for (&a, &b) in read_words(&a).iter().zip(read_words(&b)) {
+                if a == b {
+                    exact += 1
+                } else if from_bf16(a).is_nan() && from_bf16(b).is_nan() {
+                    nan_equivalent += 1
+                } else {
+                    anyhow::bail!("lookup mismatch: {a:04x} vs {b:04x}")
+                }
+            }
+            let mut original = Vec::new();
+            let mut candidate = Vec::new();
+            for i in 0..7 {
+                if i % 2 == 0 {
+                    original.push(run_a()?);
+                    candidate.push(run_b()?);
+                } else {
+                    candidate.push(run_b()?);
+                    original.push(run_a()?);
+                }
+            }
+            println!(
+                "{}",
+                serde_json::json!({"elements":count,"exact":exact,"nan_equivalent":nan_equivalent,"original_ms":original,"candidate_ms":candidate,"table_bytes":table.length(),"init_ms":init_ms})
+            );
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn dense_projection_row_slices_match_original() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            // A real high-resolution token count, deliberately small projection
+            // widths for the regression suite, not a performance benchmark.
+            let s = Shape {
+                m: 4039,
+                n: 128,
+                k: 128,
+            };
+            let x: Vec<u16> = (0..s.m * s.k)
+                .map(|i| bf16(((i % 173) as f32 - 86.) / 31.))
+                .collect();
+            let w: Vec<u16> = (0..s.n * s.k)
+                .map(|i| bf16(((i % 97) as f32 - 48.) / 57.))
+                .collect();
+            let x = gpu.upload(words_as_bytes(&x))?;
+            let w = gpu.upload(words_as_bytes(&w))?;
+            let a = gpu.buffer((s.m * s.n * 2) as usize)?;
+            let b = gpu.buffer((s.m * s.n * 2) as usize)?;
+            for tile in [0, 4] {
+                gpu.dispatch(
+                    &gpu.gemm[tile],
+                    &[&x, &w, &a],
+                    s,
+                    Runtime::gemm_groups(s, tile),
+                    128,
+                )?;
+                for first in (0..s.m).step_by(512) {
+                    let sub = Shape {
+                        m: (s.m - first).min(512),
+                        ..s
+                    };
+                    gpu.submit(|cb| {
+                        Runtime::encode_offsets(
+                            cb,
+                            &gpu.gemm[tile],
+                            (
+                                &[&x, &w, &b],
+                                &[
+                                    u64::from(first) * u64::from(s.k) * 2,
+                                    0,
+                                    u64::from(first) * u64::from(s.n) * 2,
+                                ],
+                            ),
+                            sub,
+                            Runtime::gemm_groups(sub, tile),
+                            128,
+                        )
+                    })?;
+                }
+                assert_eq!(read_words(&a), read_words(&b), "tile {tile}");
+            }
+            Ok(())
+        })
+    }
+    // Small integer-valued regression only; practical speed is measured
+    // separately using the actual 4039-token projection shapes.
+    #[test]
+    fn gemm_all_tiles_cover_partial_edges() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let runtime = Runtime::new()?;
+            let shape = Shape {
+                m: 67,
+                n: 69,
+                k: 64,
+            };
+            let x: Vec<u16> = (0..shape.m * shape.k)
+                .map(|i| bf16((i % 7) as f32 - 3.0))
+                .collect();
+            let w: Vec<u16> = (0..shape.n * shape.k)
+                .map(|i| bf16((i % 5) as f32 - 2.0))
+                .collect();
+            let mut p = Projection {
+                shape,
+                input: runtime.upload(words_as_bytes(&x))?,
+                expanded: runtime.upload(words_as_bytes(&w))?,
+                output: runtime.buffer((shape.m * shape.n * 2) as usize)?,
+                expand_ms: 0.0,
+                ready: false,
+            };
+            let mut expected = Vec::new();
+            for r in x.chunks_exact(shape.k as usize) {
+                for c in w.chunks_exact(shape.k as usize) {
+                    expected.push(bf16(
+                        r.iter()
+                            .zip(c)
+                            .map(|(&a, &b)| from_bf16(a) * from_bf16(b))
+                            .sum::<f32>(),
+                    ));
+                }
+            }
+            for tile in 0..TILES.len() {
+                runtime.run(&mut p, tile)?;
+                assert_eq!(p.output(), expected, "tile {tile}");
+            }
+            Ok(())
+        })
+    }
+}

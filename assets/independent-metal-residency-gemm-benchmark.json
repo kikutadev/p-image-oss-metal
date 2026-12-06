@@ -1,0 +1,482 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "tokens": 4039,
+  "research": [
+    {
+      "url": "https://github.com/ggml-org/llama.cpp",
+      "commit": "7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2",
+      "reviewed": "ggml-metal-device.m and ggml-metal-context.m; shared/private buffer ownership, no-copy, residency sets and async command completion. No external runtime or code imported."
+    }
+  ],
+  "residency": {
+    "q4-resident": {
+      "cache_seconds": [
+        5.826317625,
+        9.368720375,
+        9.092350459
+      ],
+      "cache_setup_seconds": 0.303381083,
+      "exact_elements": 65140992,
+      "extra_bytes": 3082901504,
+      "format": "AffineQ4 { group: 64 }",
+      "layers": 8,
+      "passes": 3,
+      "resident_blocks": 4,
+      "stream_seconds": [
+        8.727138792,
+        6.810672417,
+        5.675227125
+      ],
+      "stream_setup_seconds": 0.075112333,
+      "tokens": 4039,
+      "stream_median_seconds": 6.810672417,
+      "cache_median_seconds": 9.092350459,
+      "combined_test_peak_footprint_bytes": 5091362832,
+      "combined_test_max_rss_bytes": 516030464
+    },
+    "q4-repeat": {
+      "cache_seconds": [
+        5.568304667,
+        5.55463125,
+        5.596553417
+      ],
+      "cache_setup_seconds": 0.307068791,
+      "exact_elements": 65140992,
+      "extra_bytes": 3082901504,
+      "format": "AffineQ4 { group: 64 }",
+      "layers": 8,
+      "passes": 3,
+      "resident_blocks": 4,
+      "stream_seconds": [
+        5.836737708,
+        5.688193417,
+        5.666866125
+      ],
+      "stream_setup_seconds": 0.084439,
+      "tokens": 4039,
+      "stream_median_seconds": 5.688193417,
+      "cache_median_seconds": 5.568304667,
+      "combined_test_peak_footprint_bytes": 5093689336,
+      "combined_test_max_rss_bytes": 519798784
+    },
+    "bf16-resident": {
+      "cache_seconds": [
+        5.550248458,
+        5.534244167,
+        5.542460166
+      ],
+      "cache_setup_seconds": 0.44014525,
+      "exact_elements": 65140992,
+      "extra_bytes": 3082901504,
+      "format": "PublisherBf16",
+      "layers": 8,
+      "passes": 3,
+      "resident_blocks": 4,
+      "stream_seconds": [
+        11.050599041,
+        10.126208958,
+        5.490644584
+      ],
+      "stream_setup_seconds": 0.096733333,
+      "tokens": 4039,
+      "stream_median_seconds": 10.126208958,
+      "cache_median_seconds": 5.542460166,
+      "combined_test_peak_footprint_bytes": 5776691928,
+      "combined_test_max_rss_bytes": 5054038016
+    },
+    "scope": "8 real DiT layers, 3 passes with original first-layer input and varying timestep modulation; 4 resident layers; both modes in same process; combined process peak, not per-mode peak. First Q4 and BF16 runs had external GPU contention. Q4 repeat no competing generation observed at start/end. Cache remains opt-in, default 0."
+  },
+  "tiles": {
+    "q4": {
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "median_ms": [
+        668.653834,
+        691.1375419999999,
+        693.261833,
+        738.133,
+        647.336417,
+        651.497709,
+        668.583209,
+        643.425792,
+        671.626833,
+        703.840625,
+        675.3085,
+        648.324458,
+        580.1760419999999,
+        680.491167
+      ],
+      "tiles": [
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16"
+        ],
+        [
+          64,
+          64,
+          32,
+          "gemm_64_64_32"
+        ],
+        [
+          64,
+          32,
+          32,
+          "gemm_64_32_32"
+        ],
+        [
+          32,
+          64,
+          32,
+          "gemm_32_64_32"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s8"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_snake"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4_snake"
+        ],
+        [
+          64,
+          128,
+          16,
+          "gemm_64_128_16_s4"
+        ],
+        [
+          128,
+          64,
+          16,
+          "gemm_128_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig_s4"
+        ],
+        [
+          64,
+          64,
+          8,
+          "gemm_64_64_8_s4"
+        ],
+        [
+          32,
+          64,
+          16,
+          "gemm_32_64_16_s4"
+        ]
+      ],
+      "times": [
+        [
+          668.50675,
+          668.653834,
+          669.213541
+        ],
+        [
+          690.1935,
+          691.1375419999999,
+          691.93975
+        ],
+        [
+          693.177917,
+          693.261833,
+          693.2659580000001
+        ],
+        [
+          738.0944579999999,
+          738.133,
+          738.681959
+        ],
+        [
+          646.0299590000001,
+          647.336417,
+          647.681458
+        ],
+        [
+          651.286792,
+          651.497709,
+          651.598334
+        ],
+        [
+          667.482875,
+          668.583209,
+          668.6335
+        ],
+        [
+          642.2378749999999,
+          643.425792,
+          643.723958
+        ],
+        [
+          671.474959,
+          671.626833,
+          671.691958
+        ],
+        [
+          703.7903749999999,
+          703.840625,
+          705.0532499999999
+        ],
+        [
+          674.468375,
+          675.3085,
+          683.708083
+        ],
+        [
+          648.0074999999999,
+          648.324458,
+          648.3781250000001
+        ],
+        [
+          580.1563749999999,
+          580.1760419999999,
+          580.2698750000001
+        ],
+        [
+          680.20775,
+          680.491167,
+          680.5885000000001
+        ]
+      ],
+      "tokens": 4039
+    },
+    "bf16": {
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "median_ms": [
+        689.324209,
+        713.6433330000001,
+        712.705459,
+        764.04075,
+        674.014083,
+        664.6732079999999,
+        680.2885,
+        674.589208,
+        693.515,
+        740.5519579999999,
+        700.829416,
+        698.220333,
+        611.608833,
+        719.093042
+      ],
+      "tiles": [
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16"
+        ],
+        [
+          64,
+          64,
+          32,
+          "gemm_64_64_32"
+        ],
+        [
+          64,
+          32,
+          32,
+          "gemm_64_32_32"
+        ],
+        [
+          32,
+          64,
+          32,
+          "gemm_32_64_32"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s8"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_snake"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4_snake"
+        ],
+        [
+          64,
+          128,
+          16,
+          "gemm_64_128_16_s4"
+        ],
+        [
+          128,
+          64,
+          16,
+          "gemm_128_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig_s4"
+        ],
+        [
+          64,
+          64,
+          8,
+          "gemm_64_64_8_s4"
+        ],
+        [
+          32,
+          64,
+          16,
+          "gemm_32_64_16_s4"
+        ]
+      ],
+      "times": [
+        [
+          668.862792,
+          689.324209,
+          694.599334
+        ],
+        [
+          690.735459,
+          713.6433330000001,
+          715.277375
+        ],
+        [
+          693.4311250000001,
+          712.705459,
+          729.694541
+        ],
+        [
+          738.031667,
+          764.04075,
+          811.948542
+        ],
+        [
+          646.3985829999999,
+          674.014083,
+          690.117667
+        ],
+        [
+          656.705375,
+          664.6732079999999,
+          680.847791
+        ],
+        [
+          674.496,
+          680.2885,
+          733.212042
+        ],
+        [
+          664.4182910000001,
+          674.589208,
+          677.971667
+        ],
+        [
+          693.4733749999999,
+          693.515,
+          693.910958
+        ],
+        [
+          737.327542,
+          740.5519579999999,
+          741.6181670000001
+        ],
+        [
+          683.334667,
+          700.829416,
+          717.3808329999999
+        ],
+        [
+          670.151208,
+          698.220333,
+          701.9658330000001
+        ],
+        [
+          598.515625,
+          611.608833,
+          625.911875
+        ],
+        [
+          717.644458,
+          719.093042,
+          760.408792
+        ]
+      ],
+      "tokens": 4039
+    },
+    "scope": "Real 4MP first layer, 14 tile variants, 3 timing repeats each, all 8 traced outputs identical. No competing generation observed at beginning/end of quiet pair. Winner 64x64x8 stripe-4 alternating traversal."
+  }
+}

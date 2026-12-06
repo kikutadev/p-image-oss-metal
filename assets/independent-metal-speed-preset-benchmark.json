@@ -1,0 +1,92 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "seed": 42,
+  "steps": 8,
+  "settings": {
+    "model": "q4",
+    "profile": "balanced",
+    "attention_staging": "auto",
+    "checked_attention": false,
+    "resident_blocks": 0,
+    "vae_precision": "half8",
+    "vae_overlap": 64,
+    "vae_batch": 4,
+    "reuse_step": null,
+    "reuse_max_rel_l2": null
+  },
+  "historical_gpu_route": {
+    "condition_seconds": 4.685419125,
+    "decode_seconds": 35.589060959,
+    "denoise_seconds": 230.689471416,
+    "height": 2432,
+    "prepare_seconds": 0.07956925,
+    "q4_prefetch": true,
+    "request_seconds": 271.452438666,
+    "resident_blocks": 0,
+    "seed": 42,
+    "steps": 8,
+    "steps_seconds": [
+      28.804721667,
+      28.80237575,
+      28.835680834,
+      28.814961041,
+      28.829558708,
+      28.842673,
+      28.834291,
+      28.82922
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 271.8,
+    "peak_footprint_bytes": 2131202728,
+    "max_rss_bytes": 7820738560,
+    "png_exact": true,
+    "latent_exact": true,
+    "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+    "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+    "renderer_revision": "6876129",
+    "swap_before_mib": 1381.19,
+    "swap_after_mib": 1381.19,
+    "scope": "No competing generator observed at start/end or sampled in flight. Prior whole-image times were separate sessions; combines earlier GEMM, attention and packed prefetch, not isolated prefetch-only gain."
+  },
+  "attempts": [
+    {
+      "status": "failed: Metal interactivity after four steps",
+      "completed_steps_seconds": [
+        29.134,
+        29.102,
+        29.595,
+        39.035
+      ],
+      "completed_png": false,
+      "peak_footprint_bytes": 1926943304,
+      "max_rss_bytes": 950501376,
+      "wall_seconds": 188.88
+    },
+    {
+      "status": "cancelled after five steps, concurrent H3 and system swap increased",
+      "completed_steps_seconds": [
+        36.845,
+        96.864,
+        49.116,
+        50.732,
+        88.368
+      ],
+      "completed_png": false,
+      "peak_footprint_bytes": 1912246952,
+      "max_rss_bytes": 807174144,
+      "wall_seconds": 354.67
+    }
+  ],
+  "scope": "Historical GPU route used older renderer/decoder, not exact current Speed configuration. No completed new Speed PNG or latent, no new controlled speed ranking. Queued Compact repeat cancelled before start. First attempt peak footprint/RSS cover incomplete run only. Latest adaptive subdivision not exercised end-to-end.",
+  "recovery": "Separate dense projections into 512-row slices after transient Metal error; subdivide failing slice down to 64 rows. Regression at 4039 tokens, n=k=128, tiles 0/4 exact. Retry build before adaptive subdivision completed five steps.",
+  "research": {
+    "url": "https://github.com/ml-explore/mlx",
+    "commit": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+    "reviewed": "quantized.h QuantizedBlockLoader and qmm_t_impl; prior fused Q4 experiments slower, no new dependency."
+  }
+}

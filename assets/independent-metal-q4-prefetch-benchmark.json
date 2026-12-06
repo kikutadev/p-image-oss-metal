@@ -1,0 +1,97 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "checkpoint": "G64 Q4",
+  "seed": 42,
+  "initial_abba": {
+    "exact_elements": 21713664,
+    "extra_bytes": 216782336,
+    "format": "AffineQ4 { group: 64 }",
+    "layers": 8,
+    "prefetch_seconds": [
+      6.707195417,
+      6.522604584
+    ],
+    "serial_seconds": [
+      11.399638542,
+      6.699896041
+    ],
+    "tokens": 4039,
+    "wall_seconds": 32.7,
+    "peak_footprint_bytes": 2094794816,
+    "max_rss_bytes": 592134144
+  },
+  "production_scheduler_abba": {
+    "exact_elements": 21713664,
+    "extra_bytes": 216782336,
+    "format": "AffineQ4 { group: 64 }",
+    "layers": 8,
+    "prefetch_seconds": [
+      15.724931542,
+      10.119267709
+    ],
+    "serial_seconds": [
+      25.288094416,
+      10.559698959
+    ],
+    "tokens": 4039,
+    "wall_seconds": 63.43,
+    "peak_footprint_bytes": 2094155840,
+    "max_rss_bytes": 592756736
+  },
+  "combined_residency": {
+    "cache_seconds": [
+      7.870198333,
+      8.750936625,
+      8.255799
+    ],
+    "cache_setup_seconds": 0.599798833,
+    "exact_elements": 65140992,
+    "extra_bytes": 3082901504,
+    "format": "AffineQ4 { group: 64 }",
+    "layers": 8,
+    "passes": 3,
+    "resident_blocks": 4,
+    "stream_seconds": [
+      10.381688583,
+      10.1778265,
+      7.343088709
+    ],
+    "stream_setup_seconds": 0.151577292,
+    "tokens": 4039,
+    "wall_seconds": 54.33,
+    "peak_footprint_bytes": 5310761120,
+    "max_rss_bytes": 517521408
+  },
+  "scope": "Real first-step 4039-token input, 8 layers. Two ABBA comparisons verify byte-exact final outputs. Combined residency test uses 3 timestep modulations; both compared modes use packed prefetch, only resident block count differs. Concurrent high-resolution artwork and/or H3 jobs overlap timing; no isolated speedup claim. Peak memory is measured for whole diagnostic process, not a full render. Default remains off.",
+  "research": {
+    "url": "https://github.com/ggml-org/llama.cpp",
+    "commit": "7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2",
+    "reviewed": "existing clone ggml-metal-context.m; asynchronous completion, shared buffers and ownership. No new external code or runtime dependency."
+  },
+  "quiet_abba": {
+    "exact_elements": 21713664,
+    "extra_bytes": 216782336,
+    "format": "AffineQ4 { group: 64 }",
+    "layers": 8,
+    "prefetch_seconds": [
+      5.026995959,
+      4.885555792
+    ],
+    "serial_seconds": [
+      5.63519975,
+      5.216216292
+    ],
+    "tokens": 4039,
+    "wall_seconds": 21.62,
+    "peak_footprint_bytes": 2097088624,
+    "max_rss_bytes": 599359488,
+    "serial_median_seconds": 5.425708021,
+    "prefetch_median_seconds": 4.956275875499999,
+    "reduction": 0.08651997926963284,
+    "scope": "No competing generation observed at the boundaries. Eight-layer ABBA test with actual 4MP first-step input. Whole-image Q4 prefetch not qualified yet; keep opt-in."
+  }
+}

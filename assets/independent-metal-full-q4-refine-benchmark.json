@@ -1,0 +1,294 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "q4_full": {
+    "condition_seconds": 4.685419125,
+    "decode_seconds": 35.589060959,
+    "denoise_seconds": 230.689471416,
+    "height": 2432,
+    "prepare_seconds": 0.07956925,
+    "q4_prefetch": true,
+    "request_seconds": 271.452438666,
+    "resident_blocks": 0,
+    "seed": 42,
+    "steps": 8,
+    "steps_seconds": [
+      28.804721667,
+      28.80237575,
+      28.835680834,
+      28.814961041,
+      28.829558708,
+      28.842673,
+      28.834291,
+      28.82922
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 271.8,
+    "peak_footprint_bytes": 2131202728,
+    "max_rss_bytes": 7820738560,
+    "png_exact": true,
+    "latent_exact": true,
+    "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+    "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+    "renderer_revision": "6876129",
+    "swap_before_mib": 1381.19,
+    "swap_after_mib": 1381.19,
+    "scope": "No competing generator observed at start/end or sampled in flight. Prior whole-image times were separate sessions; combines earlier GEMM, attention and packed prefetch, not isolated prefetch-only gain."
+  },
+  "refinement": {
+    "native": {
+      "condition_seconds": 14.665476125,
+      "decode_seconds": 35.75406825,
+      "denoise_seconds": 28.924919209,
+      "first_step": 7,
+      "height": 2432,
+      "prepare_seconds": 0.170130791,
+      "q4_prefetch": false,
+      "request_seconds": 80.079645375,
+      "resident_blocks": 0,
+      "seed": 42,
+      "steps": 1,
+      "steps_seconds": [
+        28.730668917
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 80.16,
+      "peak_footprint_bytes": 2611253976,
+      "max_rss_bytes": 7831748608,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "swap_before_mib": 1381.19,
+      "swap_after_mib": 1381.19
+    },
+    "mlx": {
+      "active_after_denoise_bytes": 3047424,
+      "cache_mib": 512,
+      "condition_peak_mlx_bytes": 779862348,
+      "condition_seconds": 1.9047316250000002,
+      "decode_peak_mlx_bytes": 1074733120,
+      "decode_seconds": 24.20959,
+      "defer_chunks": true,
+      "denoise_peak_mlx_bytes": 2588954180,
+      "denoise_seconds": 27.195527458,
+      "expand_q4": false,
+      "expanded_cache_mib": 0,
+      "height": 2432,
+      "peak_mlx_bytes": 2588954180,
+      "pipeline_blocks": 4,
+      "prefetch": true,
+      "preprocess_peak_mlx_bytes": 0,
+      "preprocess_seconds": 0.000601334,
+      "query_chunk": 512,
+      "reference_count": 0,
+      "reference_peak_mlx_bytes": 0,
+      "reference_seconds": 1.875e-06,
+      "refine_steps": 1,
+      "request_seconds": 53.345282709,
+      "resident_mib": 0,
+      "row_chunk": 512,
+      "schedule_decoder": true,
+      "seconds": 53.313282375,
+      "seed": 42,
+      "steps": 1,
+      "tokens": 83,
+      "vae_parallel": null,
+      "width": 1664,
+      "wall_seconds": 53.46,
+      "peak_footprint_bytes": 3269201784,
+      "max_rss_bytes": 2309554176,
+      "png_sha256": "7af25b637ce8ae46e81d92c5c7ce927baba82686675c15247e65f04038149073",
+      "swap_before_mib": 1381.19,
+      "swap_after_mib": 1381.19
+    },
+    "clean_latent_sha256": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49",
+    "quality_vs_mlx": {
+      "exact_pixels_percent": 54.010627530364374,
+      "height": 2432,
+      "luma_ssim": 0.9992109769695176,
+      "max_channel_error": 103,
+      "p95_channel_error": 1,
+      "p99_channel_error": 3,
+      "pixels": 4046848,
+      "psnr_db": 49.55837089573953,
+      "region_xywh": null,
+      "rgb_mae": 0.31248566785804655,
+      "rgb_rmse": 0.8484409774963962,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 97.94111367661944
+    },
+    "quality_vs_clean": {
+      "exact_pixels_percent": 0.43241060697115385,
+      "height": 2432,
+      "luma_ssim": 0.9216360669848211,
+      "max_channel_error": 245,
+      "p95_channel_error": 26,
+      "p99_channel_error": 51,
+      "pixels": 4046848,
+      "psnr_db": 25.923603970580416,
+      "region_xywh": null,
+      "rgb_mae": 7.647588444142206,
+      "rgb_rmse": 12.893178102073128,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 14.931200776505566
+    },
+    "latent_comparison": {
+      "elements": 379392,
+      "changed": 379388,
+      "relative_l2": 0.006225098340530254,
+      "cosine": 0.9999806242979492
+    },
+    "scope": "Same original BF16 weights, clean 4MP latent, prompt, seed 42 and final scheduler step. Reference NPY unpatchified from same input. Sequential process runs; cold native text vs warm MLX text, both measured full request. No competing generator observed. Visual review of both images and original: composition, identity, hands and bouquet retained, modest detail/contrast changes; no general aesthetic superiority. No image encoder or upsampling involved."
+  },
+  "gemm_stage_8mp": {
+    "exact": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "median_ms": [
+      1252.022,
+      1329.6741670000001,
+      1330.7124999999999,
+      1329.9044580000002,
+      1324.817875,
+      1340.058125,
+      1318.746083,
+      1323.576125
+    ],
+    "tiles": [
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_s4"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_pad4"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_pad16"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_pad32"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_float_a"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_float_b"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_float_ab"
+      ],
+      [
+        64,
+        64,
+        16,
+        "gemm_64_64_16_float_ab"
+      ]
+    ],
+    "times": [
+      [
+        1251.59175,
+        1252.022,
+        1252.944417
+      ],
+      [
+        1328.610292,
+        1329.6741670000001,
+        1329.770083
+      ],
+      [
+        1330.1980420000002,
+        1330.7124999999999,
+        1330.746541
+      ],
+      [
+        1329.589667,
+        1329.9044580000002,
+        1330.607625
+      ],
+      [
+        1324.456375,
+        1324.817875,
+        1325.398625
+      ],
+      [
+        1339.7925,
+        1340.058125,
+        1341.285542
+      ],
+      [
+        1318.676292,
+        1318.746083,
+        1319.353875
+      ],
+      [
+        1322.309958,
+        1323.576125,
+        1325.814542
+      ]
+    ],
+    "tokens": 7863,
+    "wall_seconds": 45.81,
+    "peak_footprint_bytes": 3582856168,
+    "max_rss_bytes": 3252207616
+  },
+  "vae_pair_4mp": {
+    "new": {
+      "decode_seconds": 31.498918708,
+      "height": 2432,
+      "layers": 36,
+      "width": 1664,
+      "wall_seconds": 31.6,
+      "peak_footprint_bytes": 807308384,
+      "max_rss_bytes": 5167087616,
+      "png_exact": true
+    },
+    "old": {
+      "decode_seconds": 28.394671917,
+      "height": 2432,
+      "layers": 36,
+      "width": 1664,
+      "wall_seconds": 28.48,
+      "peak_footprint_bytes": 808128832,
+      "max_rss_bytes": 5219500032,
+      "png_exact": true
+    }
+  },
+  "research": [
+    {
+      "url": "https://github.com/philipturner/metal-benchmarks",
+      "commit": "dc2adc640a1588246f4471d415aa6873cb6e3499",
+      "reviewed": "FP32 register and shared memory bandwidth"
+    },
+    {
+      "url": "https://github.com/tsotchke/tensorcore",
+      "commit": "ca343743ad70590f8aa67e405adb3dfb515d6f7e",
+      "reviewed": "gemm_simdgroup.metal shared memory +4 padding; independent experiments, no runtime dependency"
+    }
+  ]
+}

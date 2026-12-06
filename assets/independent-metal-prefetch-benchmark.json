@@ -1,0 +1,478 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "seed": 42,
+  "steps": 8,
+  "precision": "original BF16 DiT and text/VAE, FP32 connector",
+  "serial": {
+    "condition_seconds": 2.018691083,
+    "decode_seconds": 35.4677075,
+    "denoise_seconds": 340.957198625,
+    "height": 2432,
+    "request_seconds": 378.677089833,
+    "seed": 42,
+    "steps": 8,
+    "steps_seconds": [
+      41.920769166,
+      42.533086458,
+      42.34700425,
+      42.934315875,
+      42.829854791,
+      42.751456083,
+      42.71369325,
+      42.8152135
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 378.69,
+    "peak_footprint_bytes": 1855276496,
+    "max_rss_bytes": 7820001280,
+    "memory_context": "The system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 89%\nvm.swapusage: total = 3072.00M  used = 1653.19M  free = 1418.81M  (encrypted)\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 89%\nvm.swapusage: total = 3072.00M  used = 1653.19M  free = 1418.81M  (encrypted)\nCOMPLETE\n",
+    "sha256_png": "7d08704f945f07388bc4f338f44cec18cbca9a04a82c22d40034859a18c5a2e9",
+    "sha256_latent": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49",
+    "scope": "All 8 denoise steps and VAE, serial BF16 streaming before prefetch integration."
+  },
+  "prefetched": {
+    "condition_seconds": 14.007048875,
+    "decode_seconds": 35.653767875,
+    "denoise_seconds": 270.015304917,
+    "height": 2432,
+    "request_seconds": 320.120738541,
+    "seed": 42,
+    "steps": 8,
+    "steps_seconds": [
+      33.7237175,
+      33.706226417,
+      33.734662958,
+      33.747013417,
+      33.741367208,
+      33.731066333,
+      33.722095459,
+      33.748168709
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 320.48,
+    "peak_footprint_bytes": 2607682288,
+    "max_rss_bytes": 7728381952,
+    "memory_context": "The system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 90%\nvm.swapusage: total = 3072.00M  used = 1613.19M  free = 1458.81M  (encrypted)\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 89%\nvm.swapusage: total = 3072.00M  used = 1613.19M  free = 1458.81M  (encrypted)\nCOMPLETE\n",
+    "sha256_png": "7d08704f945f07388bc4f338f44cec18cbca9a04a82c22d40034859a18c5a2e9",
+    "sha256_latent": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49"
+  },
+  "quality": {
+    "png_byte_identical": true,
+    "latent_byte_identical": true,
+    "scope": "same model, prompt and seed; no changed pixels, not an aesthetic comparison between models"
+  },
+  "scope": "One full render per configuration on separate sessions; no competing GPU job observed at start of current trial, conditioning latency differs. Renderer copied from 889ea96 before GEMM experiments.",
+  "research": [
+    {
+      "url": "https://github.com/philipturner/metal-benchmarks",
+      "commit": "dc2adc640a1588246f4471d415aa6873cb6e3499",
+      "license": "MIT",
+      "reviewed": "InstructionThroughput/Kernels.metal and README, hardware SIMD scheduling"
+    },
+    {
+      "url": "https://github.com/tsotchke/tensorcore",
+      "commit": "ca343743ad70590f8aa67e405adb3dfb515d6f7e",
+      "license": "MIT",
+      "reviewed": "gemm_simdgroup.metal and gemm_simdgroup_128.metal: contiguous SIMD subtiles, larger tiles and hardware-specific BF16"
+    },
+    {
+      "url": "https://github.com/ml-explore/mlx",
+      "reviewed": "locally pinned MLX Steel GEMM mma.h, transforms.h: alternating traversal and tile swizzling"
+    }
+  ],
+  "gemm_trials": {
+    "bf16": {
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "median_ms": [
+        1034.6215000000002,
+        1171.730292,
+        1268.1755830000002,
+        1191.685833,
+        1077.594,
+        1144.409459,
+        1162.624167,
+        1087.0883330000001,
+        1085.748667,
+        1197.268042,
+        1173.2245830000002,
+        1159.658375,
+        1115.5475,
+        1218.3790000000001
+      ],
+      "tiles": [
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16"
+        ],
+        [
+          64,
+          64,
+          32,
+          "gemm_64_64_32"
+        ],
+        [
+          64,
+          32,
+          32,
+          "gemm_64_32_32"
+        ],
+        [
+          32,
+          64,
+          32,
+          "gemm_32_64_32"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s8"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_snake"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4_snake"
+        ],
+        [
+          64,
+          128,
+          16,
+          "gemm_64_128_16_s4"
+        ],
+        [
+          128,
+          64,
+          16,
+          "gemm_128_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig_s4"
+        ],
+        [
+          64,
+          64,
+          8,
+          "gemm_64_64_8_s4"
+        ],
+        [
+          32,
+          64,
+          16,
+          "gemm_32_64_16_s4"
+        ]
+      ],
+      "times": [
+        [
+          958.2975,
+          1034.6215000000002,
+          1113.828375
+        ],
+        [
+          1152.899042,
+          1171.730292,
+          1172.2892920000002
+        ],
+        [
+          1204.584458,
+          1268.1755830000002,
+          1726.203709
+        ],
+        [
+          1053.501708,
+          1191.685833,
+          1211.154125
+        ],
+        [
+          967.363334,
+          1077.594,
+          1149.7173329999998
+        ],
+        [
+          1128.230208,
+          1144.409459,
+          1348.309958
+        ],
+        [
+          1001.266625,
+          1162.624167,
+          1378.825916
+        ],
+        [
+          978.601708,
+          1087.0883330000001,
+          1135.9569170000002
+        ],
+        [
+          1037.474125,
+          1085.748667,
+          1118.1926250000001
+        ],
+        [
+          1129.913167,
+          1197.268042,
+          1202.510458
+        ],
+        [
+          1138.901333,
+          1173.2245830000002,
+          1274.031375
+        ],
+        [
+          1061.14725,
+          1159.658375,
+          1162.267666
+        ],
+        [
+          1043.31475,
+          1115.5475,
+          1139.3675409999998
+        ],
+        [
+          1156.379958,
+          1218.3790000000001,
+          1318.928584
+        ]
+      ],
+      "tokens": 4039
+    },
+    "q4": {
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "median_ms": [
+        1359.378542,
+        1401.308083,
+        1403.7003750000001,
+        1505.811875,
+        1323.369958,
+        1315.876917,
+        1346.2220419999999,
+        1324.922,
+        1358.097666,
+        1457.771583,
+        1370.5655829999998,
+        1336.74675,
+        1183.75475,
+        1384.351
+      ],
+      "tiles": [
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16"
+        ],
+        [
+          64,
+          64,
+          32,
+          "gemm_64_64_32"
+        ],
+        [
+          64,
+          32,
+          32,
+          "gemm_64_32_32"
+        ],
+        [
+          32,
+          64,
+          32,
+          "gemm_32_64_32"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s8"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_snake"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_s4_snake"
+        ],
+        [
+          64,
+          128,
+          16,
+          "gemm_64_128_16_s4"
+        ],
+        [
+          128,
+          64,
+          16,
+          "gemm_128_64_16_s4"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig"
+        ],
+        [
+          64,
+          64,
+          16,
+          "gemm_64_64_16_contig_s4"
+        ],
+        [
+          64,
+          64,
+          8,
+          "gemm_64_64_8_s4"
+        ],
+        [
+          32,
+          64,
+          16,
+          "gemm_32_64_16_s4"
+        ]
+      ],
+      "times": [
+        [
+          1341.448625,
+          1359.378542,
+          1370.8407920000002
+        ],
+        [
+          1399.3022079999998,
+          1401.308083,
+          1418.408667
+        ],
+        [
+          1392.429291,
+          1403.7003750000001,
+          1404.873375
+        ],
+        [
+          1474.554292,
+          1505.811875,
+          1507.771875
+        ],
+        [
+          1315.232417,
+          1323.369958,
+          1331.511417
+        ],
+        [
+          1292.7268330000002,
+          1315.876917,
+          1322.34925
+        ],
+        [
+          1338.8581669999999,
+          1346.2220419999999,
+          1357.539917
+        ],
+        [
+          1315.1713329999998,
+          1324.922,
+          1330.314167
+        ],
+        [
+          1351.6435,
+          1358.097666,
+          1370.77575
+        ],
+        [
+          1445.5968750000002,
+          1457.771583,
+          1478.878792
+        ],
+        [
+          1361.3117909999999,
+          1370.5655829999998,
+          1383.031959
+        ],
+        [
+          1333.157,
+          1336.74675,
+          1347.941625
+        ],
+        [
+          1181.487875,
+          1183.75475,
+          1187.821125
+        ],
+        [
+          1371.485208,
+          1384.351,
+          1397.536166
+        ]
+      ],
+      "tokens": 4039
+    },
+    "scope": "Real 4039-token first layer from 1664x2432 artwork. All eight traced stages byte-identical per candidate. Other Anima GPU work overlapped; timings not isolated. No new candidate enabled by default. Trial kernels gated behind native-gemm-tuning."
+  }
+}

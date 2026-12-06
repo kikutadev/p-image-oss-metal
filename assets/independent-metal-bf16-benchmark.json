@@ -1,0 +1,315 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "seed": 42,
+  "tokens": 4039,
+  "lookup": {
+    "candidate_ms": [
+      1.8300409999999998,
+      1.488167,
+      1.227584,
+      1.186917,
+      1.1856250000000002,
+      1.174875,
+      1.203875
+    ],
+    "elements": 57903104,
+    "exact": 57903104,
+    "init_ms": 0.440334,
+    "nan_equivalent": 0,
+    "original_ms": [
+      6.012167,
+      2.892791,
+      2.370666,
+      2.372,
+      2.372958,
+      2.377834,
+      2.383625
+    ],
+    "table_bytes": 131072,
+    "median_original_ms": 2.377834,
+    "median_candidate_ms": 1.203875,
+    "scope": "Synthetic input with all 65536 BF16 bit patterns, actual 4039 x 14336 shape, not a full layer benchmark."
+  },
+  "block_runs": {
+    "bf16-ref": {
+      "height": 2432,
+      "median_ms": 527.2212499999999,
+      "peak_mlx_bytes": 1528567072,
+      "seed": 42,
+      "times": [
+        525.48725,
+        527.2212499999999,
+        527.8887920000001
+      ],
+      "tokens": 4039,
+      "trace_ms": 553.6945,
+      "width": 1664,
+      "wall_seconds": 4.76,
+      "peak_footprint_bytes": 2056324728,
+      "max_rss_bytes": 1739030528
+    },
+    "bf16-native": {
+      "median_ms": 963.430167,
+      "prepare_ms": 105.332459,
+      "times": [
+        942.095333,
+        963.430167,
+        1001.775917
+      ],
+      "tokens": 4039,
+      "warmup_ms": 1040.99775,
+      "wall_seconds": 4.83,
+      "peak_footprint_bytes": 1697908392,
+      "max_rss_bytes": 1184808960
+    },
+    "bf16-corrected": {
+      "median_ms": 668.440708,
+      "prepare_ms": 87.629667,
+      "times": [
+        667.455292,
+        668.440708,
+        668.464125
+      ],
+      "tokens": 4039,
+      "warmup_ms": 715.552708,
+      "wall_seconds": 3.59,
+      "peak_footprint_bytes": 1698432608,
+      "max_rss_bytes": 1185349632
+    },
+    "q4-ref": {
+      "height": 2432,
+      "median_ms": 544.195375,
+      "peak_mlx_bytes": 1335678240,
+      "seed": 42,
+      "times": [
+        541.820667,
+        544.195375,
+        553.859541
+      ],
+      "tokens": 4039,
+      "trace_ms": 567.000917,
+      "width": 1664,
+      "wall_seconds": 4.48,
+      "peak_footprint_bytes": 1931216504,
+      "max_rss_bytes": 1141030912
+    },
+    "q4-old": {
+      "median_ms": 669.046625,
+      "prepare_ms": 65.68825000000001,
+      "times": [
+        668.744125,
+        669.046625,
+        669.234292
+      ],
+      "tokens": 4039,
+      "warmup_ms": 706.949666,
+      "wall_seconds": 3.59,
+      "peak_footprint_bytes": 1785120208,
+      "max_rss_bytes": 501841920
+    },
+    "q4-new": {
+      "median_ms": 668.229208,
+      "prepare_ms": 63.918667,
+      "times": [
+        668.03425,
+        668.229208,
+        668.4010000000001
+      ],
+      "tokens": 4039,
+      "warmup_ms": 703.3104169999999,
+      "wall_seconds": 3.11,
+      "peak_footprint_bytes": 1785103752,
+      "max_rss_bytes": 501743616
+    }
+  },
+  "block_quality": {
+    "bf16_initial": {
+      "attention": {
+        "elements": 21713664,
+        "changed": 21703953,
+        "relative_l2": 1.679727954756778,
+        "max_abs": 562.125
+      },
+      "h1": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "h2": {
+        "elements": 21713664,
+        "changed": 21591336,
+        "relative_l2": 1.425866335806168,
+        "max_abs": 4.8671875
+      },
+      "mlp": {
+        "elements": 21713664,
+        "changed": 21708367,
+        "relative_l2": 2.97516344519282,
+        "max_abs": 83200.0
+      },
+      "output": {
+        "elements": 21713664,
+        "changed": 21444185,
+        "relative_l2": 2.6511732932479255,
+        "max_abs": 258560.0
+      },
+      "residual1": {
+        "elements": 21713664,
+        "changed": 20885088,
+        "relative_l2": 1.066126187822178,
+        "max_abs": 823.0
+      }
+    },
+    "bf16_corrected": {
+      "attention": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "h1": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "h2": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "mlp": {
+        "elements": 21713664,
+        "changed": 4785,
+        "relative_l2": 2.6806988500774725e-05,
+        "max_abs": 8.0
+      },
+      "output": {
+        "elements": 21713664,
+        "changed": 349,
+        "relative_l2": 7.397467256191168e-06,
+        "max_abs": 2.0
+      },
+      "residual1": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      }
+    },
+    "q4_previous_native": {
+      "attention": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "h1": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "h2": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "mlp": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "output": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      },
+      "residual1": {
+        "elements": 21713664,
+        "changed": 0,
+        "relative_l2": 0.0,
+        "max_abs": 0.0
+      }
+    }
+  },
+  "external_research": [
+    {
+      "url": "https://github.com/philipturner/metal-flash-attention",
+      "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+      "license": "MIT",
+      "reviewed": "AttentionKernel+Caching.swift; register/threadgroup reuse; no new copied code"
+    },
+    {
+      "url": "https://github.com/manishklach/mlx-metal-kernels",
+      "commit": "9fc1d38a0076a017ac8521653d3ab469abcc22bf",
+      "license": "Apache-2.0",
+      "reviewed": "fused_swiglu.metal; FP32 fused SiLU differs from model BF16 rounding boundaries; not adopted"
+    }
+  ],
+  "notes": [
+    "Q4 and publisher BF16 have different QKV ordering; corrected direct stride avoids converting weight layout.",
+    "Q4 old/new output and all six stage traces byte-identical.",
+    "BF16 block relative L2 is a reference fidelity check, not an aesthetic measure. Initial incorrect BF16 result rejected.",
+    "One layer with a real 4 MP activation fixture; times exclude prompt/VAE and should not be interpreted as end-to-end.",
+    "Full BF16 render uses serial direct reads; new prefetch integrated after that render, qualified for 8 actual layers only.",
+    "The prefetch scratch is allocated additionally; its byte count is not a measured whole-process footprint.",
+    "Q4 old and new full image were not regenerated as a pair.",
+    "Two external repositories remain ignored under research for future reference."
+  ],
+  "full_bf16": {
+    "condition_seconds": 2.018691083,
+    "decode_seconds": 35.4677075,
+    "denoise_seconds": 340.957198625,
+    "height": 2432,
+    "request_seconds": 378.677089833,
+    "seed": 42,
+    "steps": 8,
+    "steps_seconds": [
+      41.920769166,
+      42.533086458,
+      42.34700425,
+      42.934315875,
+      42.829854791,
+      42.751456083,
+      42.71369325,
+      42.8152135
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 378.69,
+    "peak_footprint_bytes": 1855276496,
+    "max_rss_bytes": 7820001280,
+    "memory_context": "The system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 89%\nvm.swapusage: total = 3072.00M  used = 1653.19M  free = 1418.81M  (encrypted)\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 89%\nvm.swapusage: total = 3072.00M  used = 1653.19M  free = 1418.81M  (encrypted)\nCOMPLETE\n",
+    "sha256_png": "7d08704f945f07388bc4f338f44cec18cbca9a04a82c22d40034859a18c5a2e9",
+    "sha256_latent": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49",
+    "scope": "All 8 denoise steps and VAE, serial BF16 streaming before prefetch integration."
+  },
+  "bf16_prefetch": {
+    "exact_elements": 21713664,
+    "extra_bytes": 770725376,
+    "layers": 8,
+    "prefetch_seconds": [
+      5.427400083,
+      5.42013125
+    ],
+    "serial_seconds": [
+      6.73749325,
+      6.054962125
+    ],
+    "tokens": 4039,
+    "serial_median_seconds": 6.3962276875,
+    "prefetch_median_seconds": 5.4237656665,
+    "scope": "8 transformer layers with actual 4039-token BF16 input, ABBA order, no full generation claim."
+  },
+  "visual_review": "Same prompt/seed as retained Q4 portrait. Both preserve an attractive portrait and plausible hands; BF16 has smoother facial shading, more coherent grouped hair and a different blue ribbon and embroidery; Q4 retains intricate dense lace. Neither uniformly superior from one sample. No matched BF16 MLX full-image reference in this trial."
+}

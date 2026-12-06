@@ -1,0 +1,597 @@
+// P-Image-OSS core: fixed hidden width 5376, 56 heads of 128,
+// 96 rotary dimensions, three modality tables per timestep.
+// Shape: m=tokens, n=hidden/head count, k=modulation rows.
+inline float rounded(float x) { return bf(to_bf(x)); }
+
+kernel void rms_modulate(device const ushort* x [[buffer(0)]],
+    device const ushort* w [[buffer(1)]],
+    device const ushort* shift [[buffer(2)]],
+    device const ushort* scale [[buffer(3)]],
+    device const uint* rows [[buffer(4)]],
+    device ushort* out [[buffer(5)]],constant Shape& s [[buffer(6)]],
+    uint r [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],
+    uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]],
+    uint threads [[threads_per_threadgroup]]) {
+    threadgroup float sums[32], inv;
+    float sum=0.0f;
+    for(uint j=tid*4;j<s.n;j+=threads*4) {
+        for(uint a=0;a<4 && j+a<s.n;a++){float v=bf(x[r*s.n+j+a]);sum+=v*v;}
+    }
+    sum=simd_sum(sum);
+    if(sg==0)sums[lane]=0.0f;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(lane==0)sums[sg]=sum;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(sg==0){float total=simd_sum(sums[lane]);if(lane==0)inv=precise::rsqrt(total/float(s.n)+1e-5f);}
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint table=rows[r]*s.n;
+    for(uint j=tid;j<s.n;j+=threads){
+        float norm=rounded(rounded(bf(x[r*s.n+j])*inv)*bf(w[j]));
+        float factor=rounded(1.0f+bf(scale[table+j]));
+        out[r*s.n+j]=to_bf(rounded(norm*factor)+bf(shift[table+j]));
+    }
+}
+
+kernel void gated_residual(device const ushort* x [[buffer(0)]],
+    device const ushort* y [[buffer(1)]],device const ushort* gate [[buffer(2)]],
+    device const uint* rows [[buffer(3)]],device ushort* out [[buffer(4)]],
+    constant Shape& s [[buffer(5)]],uint i [[thread_position_in_grid]]) {
+    if(i>=s.m*s.n)return;
+    uint j=rows[i/s.n]*s.n+i%s.n;
+    out[i]=to_bf(bf(x[i])+rounded(bf(y[i])*bf(gate[j])));
+}
+
+// Preserve the rounded residual before the second RMS reduction.
+kernel void residual_rms_fused(device const ushort* x [[buffer(0)]],
+ device const ushort* y [[buffer(1)]],device const ushort* gate [[buffer(2)]],
+ device const ushort* w [[buffer(3)]],device const ushort* shift [[buffer(4)]],
+ device const ushort* scale [[buffer(5)]],device const uint* rows [[buffer(6)]],
+ device ushort* residual [[buffer(7)]],device ushort* out [[buffer(8)]],
+ constant Shape& s [[buffer(9)]],uint r [[threadgroup_position_in_grid]],
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],
+ uint lane [[thread_index_in_simdgroup]],uint threads [[threads_per_threadgroup]]) {
+    threadgroup ushort local_row[5376];
+    threadgroup float sums[32], inv;
+    uint table=rows[r]*s.n, base=r*s.n;
+    float sum=0.0f;
+    for(uint j=tid*4;j<s.n;j+=threads*4) {
+        for(uint a=0;a<4 && j+a<s.n;a++){
+            uint c=j+a;
+            ushort v=to_bf(bf(x[base+c])+rounded(bf(y[base+c])*bf(gate[table+c])));
+            residual[base+c]=v;
+            local_row[c]=v;
+            float z=bf(v);sum+=z*z;
+        }
+    }
+    sum=simd_sum(sum);
+    if(sg==0)sums[lane]=0.0f;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(lane==0)sums[sg]=sum;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(sg==0){float total=simd_sum(sums[lane]);if(lane==0)inv=precise::rsqrt(total/float(s.n)+1e-5f);}
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for(uint j=tid;j<s.n;j+=threads){
+        float norm=rounded(rounded(bf(local_row[j])*inv)*bf(w[j]));
+        float factor=rounded(1.0f+bf(scale[table+j]));
+        out[base+j]=to_bf(rounded(norm*factor)+bf(shift[table+j]));
+    }
+}
+
+// Q4: [token, head, q/k/v, channel]; publisher BF16: [token, q/k/v, head, channel].
+// s.k is the stride between Q, K and V for the same head.
+template<bool HalfQK>
+inline void qkv_norm_rope_impl(device const ushort* qkv,
+    device const ushort* qn,device const ushort* kn,
+    device const ushort* cosine,device const ushort* sine,
+    device ushort* q,device ushort* k,device ushort* v,
+    constant Shape& s,uint2 group,
+    uint lane) {
+    uint t=group.x,h=group.y,stride=s.k;
+    uint base=t*s.n*384+h*(stride==128?384:128);
+    float qs=0.0f,ks=0.0f;
+    for(uint j=0;j<4;j++){
+        float a=bf(qkv[base+lane*4+j]), b=bf(qkv[base+stride+lane*4+j]);
+        qs+=a*a;ks+=b*b;
+    }
+    float qi=precise::rsqrt(simd_sum(qs)/128.0f+1e-5f);
+    float ki=precise::rsqrt(simd_sum(ks)/128.0f+1e-5f);
+    uint dst=(h*s.m+t)*128;
+    for(uint d=lane*4;d<lane*4+4;d++){
+        float a=rounded(rounded(bf(qkv[base+d])*qi)*bf(qn[d]));
+        float b=rounded(rounded(bf(qkv[base+stride+d])*ki)*bf(kn[d]));
+        if(d<96){
+            uint j=(d+48)%96;
+            float ar=rounded(rounded(bf(qkv[base+j])*qi)*bf(qn[j]));
+            float br=rounded(rounded(bf(qkv[base+stride+j])*ki)*bf(kn[j]));
+            float c=bf(cosine[t*96+d]),sn=bf(sine[t*96+d])*(d<48?-1.0f:1.0f);
+            a=rounded(rounded(a*c)+rounded(ar*sn));
+            b=rounded(rounded(b*c)+rounded(br*sn));
+        }
+        if constexpr(HalfQK){
+            q[dst+d]=as_type<ushort>(half(bf(to_bf(a))*32.0f));
+            k[dst+d]=as_type<ushort>(half(bf(to_bf(b))*32.0f));
+        }else{q[dst+d]=to_bf(a);k[dst+d]=to_bf(b);}v[dst+d]=qkv[base+2*stride+d];
+    }
+}
+
+kernel void qkv_norm_rope(device const ushort* qkv [[buffer(0)]],
+    device const ushort* qn [[buffer(1)]],device const ushort* kn [[buffer(2)]],
+    device const ushort* cosine [[buffer(3)]],device const ushort* sine [[buffer(4)]],
+    device ushort* q [[buffer(5)]],device ushort* k [[buffer(6)]],device ushort* v [[buffer(7)]],
+    constant Shape& s [[buffer(8)]],uint2 group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]]) {qkv_norm_rope_impl<false>(qkv,qn,kn,cosine,sine,q,k,v,s,group,lane);}
+#ifdef NATIVE_GEMM_TUNING
+kernel void qkv_norm_rope_half(device const ushort* qkv [[buffer(0)]],
+    device const ushort* qn [[buffer(1)]],device const ushort* kn [[buffer(2)]],
+    device const ushort* cosine [[buffer(3)]],device const ushort* sine [[buffer(4)]],
+    device ushort* q [[buffer(5)]],device ushort* k [[buffer(6)]],device ushort* v [[buffer(7)]],
+    constant Shape& s [[buffer(8)]],uint2 group [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]]) {qkv_norm_rope_impl<true>(qkv,qn,kn,cosine,sine,q,k,v,s,group,lane);}
+#endif
+
+// 8 queries per SIMD group, 32 keys per online-softmax tile.
+// Float32 dot products, online maxima, sums and value accumulators;
+// only output is BF16. No quadratic score tensor in device memory.
+// Fragment coordinate convention is the same as projection.metal.
+kernel void attention_online(device const ushort* q [[buffer(0)]],
+    device const ushort* k [[buffer(1)]],device const ushort* v [[buffer(2)]],
+    device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]],
+    uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]]) {
+    constexpr uint D=128, BK=32;
+    uint h=group.y,t0=group.x*8,base=h*s.m*D;
+    uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
+    threadgroup float p[8*BK], alpha[8], denom[8];
+    simdgroup_matrix<float,8,8> qf[16], accum[16];
+    #pragma clang loop unroll(full)
+    for(uint d=0;d<16;d++){
+        uint ix=base+(t0+fm)*D+d*8+fn;
+        qf[d].thread_elements()[0]=(t0+fm<s.m)?bf(q[ix]):0.0f;
+        qf[d].thread_elements()[1]=(t0+fm<s.m)?bf(q[ix+1]):0.0f;
+        accum[d].thread_elements()[0]=0.0f;
+        accum[d].thread_elements()[1]=0.0f;
+    }
+    // Each four consecutive lanes handle one softmax row.
+    uint r=lane/4, c=lane%4;
+    float rowmax=-INFINITY, rowsum=0.0f;
+    for(uint start=0;start<s.m;start+=BK){
+        simdgroup_matrix<float,8,8> score[4];
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<4;j++){
+            score[j].thread_elements()[0]=0.0f;score[j].thread_elements()[1]=0.0f;
+        }
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<16;d++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<4;j++){
+                simdgroup_matrix<float,8,8> kk;
+                uint key=start+j*8+fn;
+                uint ix=base+key*D+d*8+fm;
+                kk.thread_elements()[0]=key<s.m?bf(k[ix]):0.0f;
+                kk.thread_elements()[1]=key+1<s.m?bf(k[ix+D]):0.0f;
+                simdgroup_multiply_accumulate(score[j],qf[d],kk,score[j]);
+            }
+        }
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<4;j++){
+            uint col=j*8+fn;
+            p[fm*BK+col]=(start+col<s.m)?score[j].thread_elements()[0]*0.08838834764831845f:-INFINITY;
+            p[fm*BK+col+1]=(start+col+1<s.m)?score[j].thread_elements()[1]*0.08838834764831845f:-INFINITY;
+        }
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        float mx=-INFINITY;
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<8;j++)mx=max(mx,p[r*BK+c+j*4]);
+        mx=max(mx,simd_shuffle_xor(mx,1));mx=max(mx,simd_shuffle_xor(mx,2));
+        float next=max(rowmax,mx), a=fast::exp(rowmax-next);
+        float sum=0.0f;
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<8;j++){
+            uint i=r*BK+c+j*4;
+            float z=fast::exp(p[i]-next);p[i]=z;sum+=z;
+        }
+        sum+=simd_shuffle_xor(sum,1);sum+=simd_shuffle_xor(sum,2);
+        rowsum=rowsum*a+sum;rowmax=next;
+        if(c==0){alpha[r]=a;denom[r]=rowsum;}
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<16;d++){
+            accum[d].thread_elements()[0]*=alpha[fm];
+            accum[d].thread_elements()[1]*=alpha[fm];
+        }
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<4;j++){
+            simdgroup_matrix<float,8,8> pp;
+            pp.thread_elements()[0]=p[fm*BK+j*8+fn];
+            pp.thread_elements()[1]=p[fm*BK+j*8+fn+1];
+            #pragma clang loop unroll(full)
+            for(uint d=0;d<16;d++){
+                simdgroup_matrix<float,8,8> vv;
+                uint key=start+j*8+fm,ix=base+key*D+d*8+fn;
+                vv.thread_elements()[0]=key<s.m?bf(v[ix]):0.0f;
+                vv.thread_elements()[1]=key<s.m?bf(v[ix+1]):0.0f;
+                simdgroup_multiply_accumulate(accum[d],pp,vv,accum[d]);
+            }
+        }
+        simdgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    if(t0+fm<s.m){
+        float inv=1.0f/denom[fm];
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<16;d++){
+            uint ix=((t0+fm)*s.n+h)*D+d*8+fn;
+            out[ix]=to_bf(accum[d].thread_elements()[0]*inv);
+            out[ix+1]=to_bf(accum[d].thread_elements()[1]*inv);
+        }
+    }
+}
+
+// Four query SIMD groups reuse one coalesced key/value tile.
+// The 128-channel path uses 16-key tiles and base-2 softmax to
+// reproduce reference rounding; the qualified VAE path retains 32 keys.
+// SIMD fragment mapping and reduction order follow the MLX reference
+// (Copyright 2024 Apple Inc., MIT; see third-party/MLX-LICENSE).
+template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false>
+inline void attention_shared(device const ushort* q,device const ushort* k,
+    device const ushort* v,device ushort* out,constant Shape& s,
+    uint2 group,uint lane,uint sg,uint tid,
+    threadgroup float* p,threadgroup float* alpha,threadgroup float* denom,
+    threadgroup ushort4* kstorage,threadgroup ushort4* vstorage) {
+    constexpr uint NC=BK/8;
+    constexpr float scale=(D==128?0.08838834764831845f:0.125f)*(Base2?1.4426950408889634f:1.0f)/float(QS*QS);
+    uint h=group.y%s.n,batch=group.y/s.n,t0=group.x*(Groups*8)+sg*8,base=group.y*s.m*D;
+    uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
+
+    simdgroup_matrix<QType,8,8> qf[D/8];
+    simdgroup_matrix<float,8,8> accum[D/8];
+    #pragma clang loop unroll(full)
+    for(uint d=0;d<D/8;d++){
+        uint ix=base+(t0+fm)*D+d*8+fn;
+        qf[d].thread_elements()[0]=(t0+fm<s.m)?(Prepacked && QS!=1?QType(as_type<half>(q[ix])):QType(bf(q[ix])*float(QS))):QType(0);
+        qf[d].thread_elements()[1]=(t0+fm<s.m)?(Prepacked && QS!=1?QType(as_type<half>(q[ix+1])):QType(bf(q[ix+1])*float(QS))):QType(0);
+        accum[d].thread_elements()[0]=0.0f;
+        accum[d].thread_elements()[1]=0.0f;
+    }
+    // Each four consecutive lanes handle one softmax row.
+    uint r=lane/4, c=lane%4;
+    float rowmax=-INFINITY, rowsum=0.0f;
+    // Stage several tiles at once but retain the original 16-key
+    // softmax and MMA ordering for each subtile.
+    constexpr uint LOAD=BK*LoadTiles;
+    for(uint chunk=0;chunk<s.m;chunk+=LOAD){
+        uint bank=Ping?(chunk/LOAD)&1:0;
+        threadgroup ushort4* kvec=kstorage+bank*LOAD*(D+Pad)/4;
+        threadgroup ushort4* vvec=vstorage+bank*LOAD*(D+Pad)/4;
+        if constexpr(!Ping) threadgroup_barrier(mem_flags::mem_threadgroup);
+        if constexpr(Wide){
+            for(uint i=tid;i<LOAD*D/8;i+=Groups*32){
+                uint key=i/(D/8),d=(i%(D/8))*8;
+                uint ix=base+(chunk+key)*D+d;
+                uint4 kv=chunk+key<s.m?*reinterpret_cast<device const uint4*>(k+ix):uint4(0);
+                uint4 vv=chunk+key<s.m?*reinterpret_cast<device const uint4*>(v+ix):uint4(0);
+                *reinterpret_cast<threadgroup uint4*>(kvec+key*((D+Pad)/4)+d/4)=kv;
+                *reinterpret_cast<threadgroup uint4*>(vvec+key*((D+Pad)/4)+d/4)=vv;
+            }
+        }else{
+            for(uint i=tid;i<LOAD*D/4;i+=Groups*32){
+                uint key=i/(D/4),d=(i%(D/4))*4;
+                uint ix=base+(chunk+key)*D+d;
+                ushort4 kv=chunk+key<s.m?*reinterpret_cast<device const ushort4*>(k+ix):ushort4(0);
+                ushort4 vv=chunk+key<s.m?*reinterpret_cast<device const ushort4*>(v+ix):ushort4(0);
+                kvec[key*((D+Pad)/4)+d/4]=kv;
+                vvec[key*((D+Pad)/4)+d/4]=vv;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for(uint sub=0;sub<LoadTiles && chunk+sub*BK<s.m;sub++){
+        uint start=chunk+sub*BK;
+        threadgroup ushort* kt=reinterpret_cast<threadgroup ushort*>(kvec)+sub*BK*(D+Pad);
+        threadgroup ushort* vt=reinterpret_cast<threadgroup ushort*>(vvec)+sub*BK*(D+Pad);
+        simdgroup_matrix<float,8,8> score[NC];
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<NC;j++){
+            score[j].thread_elements()[0]=0.0f;score[j].thread_elements()[1]=0.0f;
+        }
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<D/8;d++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                simdgroup_matrix<QType,8,8> kk;
+                uint ix=(j*8+fn)*(D+Pad)+d*8+fm;
+                kk.thread_elements()[0]=(Prepacked && QS!=1?QType(as_type<half>(kt[ix])):QType(bf(kt[ix])*float(QS)));
+                kk.thread_elements()[1]=(Prepacked && QS!=1?QType(as_type<half>(kt[ix+D+Pad])):QType(bf(kt[ix+D+Pad])*float(QS)));
+                simdgroup_multiply_accumulate(score[j],qf[d],kk,score[j]);
+            }
+        }
+        float rescale=0.0f;
+        if constexpr(Base2){
+            // Row reductions on the existing SIMD fragments: pairs of
+            // adjacent columns, then the other pairs in the same row.
+            float next=rowmax;
+            for(uint j=0;j<NC;j++){
+                uint col=start+j*8+fn;
+                float a=col<s.m?score[j].thread_elements()[0]*scale:-INFINITY;
+                float b=col+1<s.m?score[j].thread_elements()[1]*scale:-INFINITY;
+                score[j].thread_elements()[0]=a;score[j].thread_elements()[1]=b;
+                float z=max(a,b);z=max(z,simd_shuffle_xor(z,1));z=max(z,simd_shuffle_xor(z,8));
+                next=max(next,z);
+            }
+            float a=fast::exp2(rowmax-next),sum=0.0f;
+            for(uint j=0;j<NC;j++){
+                float p0=fast::exp2(score[j].thread_elements()[0]-next);
+                float p1=fast::exp2(score[j].thread_elements()[1]-next);
+                if constexpr(RegisterProb){
+                    score[j].thread_elements()[0]=p0;score[j].thread_elements()[1]=p1;
+                }else{
+                    p[fm*BK+j*8+fn]=p0;p[fm*BK+j*8+fn+1]=p1;
+                }
+                float z=p0+p1;z+=simd_shuffle_xor(z,1);z+=simd_shuffle_xor(z,8);
+                sum+=z;
+            }
+            rowsum=fma(rowsum,a,sum);rowmax=next;
+            if constexpr(RegisterProb) rescale=a;
+            else if(fn==0){alpha[fm]=a;denom[fm]=rowsum;}
+        }else{
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                uint col=j*8+fn;
+                p[fm*BK+col]=(start+col<s.m)?score[j].thread_elements()[0]*scale:-INFINITY;
+                p[fm*BK+col+1]=(start+col+1<s.m)?score[j].thread_elements()[1]*scale:-INFINITY;
+            }
+            simdgroup_barrier(mem_flags::mem_threadgroup);
+            float mx=-INFINITY;
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<8;j++)mx=max(mx,p[r*BK+c+j*4]);
+            mx=max(mx,simd_shuffle_xor(mx,1));mx=max(mx,simd_shuffle_xor(mx,2));
+            float next=max(rowmax,mx), a=fast::exp(rowmax-next);
+            float sum=0.0f;
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<8;j++){
+                uint i=r*BK+c+j*4;
+                float z=fast::exp(p[i]-next);p[i]=z;sum+=z;
+            }
+            sum+=simd_shuffle_xor(sum,1);sum+=simd_shuffle_xor(sum,2);
+            rowsum=rowsum*a+sum;rowmax=next;
+            if(c==0){alpha[r]=a;denom[r]=rowsum;}
+        }
+        if constexpr(!RegisterProb) simdgroup_barrier(mem_flags::mem_threadgroup);
+        float a=RegisterProb?rescale:alpha[fm];
+        if(!SkipRescale || !simd_all(a==1.0f)){
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<D/8;d++){
+            accum[d].thread_elements()[0]*=a;
+            accum[d].thread_elements()[1]*=a;
+        }
+        }
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<NC;j++){
+            simdgroup_matrix<VType,8,8> pp;
+            if constexpr(RegisterProb) {
+                pp.thread_elements()[0]=VType(score[j].thread_elements()[0]*float(PS));
+                pp.thread_elements()[1]=VType(score[j].thread_elements()[1]*float(PS));
+            }
+            else {
+                pp.thread_elements()[0]=VType(p[fm*BK+j*8+fn]*float(PS));
+                pp.thread_elements()[1]=VType(p[fm*BK+j*8+fn+1]*float(PS));
+            }
+            #pragma clang loop unroll(full)
+            for(uint d=0;d<D/8;d++){
+                simdgroup_matrix<VType,8,8> vv;
+                uint ix=(j*8+fm)*(D+Pad)+d*8+fn;
+                vv.thread_elements()[0]=(Prepacked && VS!=1?VType(as_type<half>(vt[ix])):VType(bf(vt[ix])*float(VS)));
+                vv.thread_elements()[1]=(Prepacked && VS!=1?VType(as_type<half>(vt[ix+1])):VType(bf(vt[ix+1])*float(VS)));
+                simdgroup_multiply_accumulate(accum[d],pp,vv,accum[d]);
+            }
+        }
+        if constexpr(!RegisterProb) simdgroup_barrier(mem_flags::mem_threadgroup);
+    }
+    }
+    if(t0+fm<s.m){
+        float total=(RegisterProb?rowsum:denom[fm])*float(VS*PS);
+        float inv=1.0f/total;
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<D/8;d++){
+            uint ix=((batch*s.m+t0+fm)*s.n+h)*D+d*8+fn;
+            out[ix]=to_bf(Base2?accum[d].thread_elements()[0]/total:accum[d].thread_elements()[0]*inv);
+            out[ix+1]=to_bf(Base2?accum[d].thread_elements()[1]/total:accum[d].thread_elements()[1]*inv);
+        }
+    }
+}
+
+
+// Each workgroup handles GROUPS*8 queries of one independent head/tile.
+#define SHARED_ATTENTION_VARIANT(NAME,D,BK,BASE2,REG,PAD,GROUPS) \
+kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]], \
+ device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]], \
+ uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]], \
+ uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float ps[GROUPS][8*BK],alphas[GROUPS][8],denoms[GROUPS][8]; \
+ threadgroup ushort4 kvec[BK*(D+PAD)/4],vvec[BK*(D+PAD)/4]; \
+ attention_shared<D,BK,BASE2,REG,PAD,GROUPS>(q,k,v,out,s,group,lane,sg,tid,ps[sg],alphas[sg],denoms[sg],kvec,vvec); \
+}
+#define SHARED_ATTENTION(NAME,D,BK,BASE2) SHARED_ATTENTION_VARIANT(NAME,D,BK,BASE2,false,0,4)
+SHARED_ATTENTION(attention_shared4,128,16,true)
+SHARED_ATTENTION_VARIANT(attention_register8_pad8,128,16,true,true,8,8)
+#define ATTENTION_LOAD(NAME,PAD,GROUPS,TILES,WIDE) \
+kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]], \
+ device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]], \
+ uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]], \
+ uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float ps[GROUPS][128],alphas[GROUPS][8],denoms[GROUPS][8]; \
+ threadgroup uint4 kvec[TILES*16*(128+PAD)/8],vvec[TILES*16*(128+PAD)/8]; \
+ attention_shared<128,16,true,true,PAD,GROUPS,false,TILES,WIDE>(q,k,v,out,s,group,lane,sg,tid,ps[sg],alphas[sg],denoms[sg],reinterpret_cast<threadgroup ushort4*>(kvec),reinterpret_cast<threadgroup ushort4*>(vvec)); \
+}
+ATTENTION_LOAD(attention_wide1_g8,8,8,1,true)
+// A head is converted only when every original BF16 word survives
+// the scaled FP16 round trip. Otherwise retain the original data.
+// Q and K may be converted in place: each head has exclusive ownership.
+kernel void attention_pack_checked(device const ushort4* q [[buffer(0)]],device const ushort4* k [[buffer(1)]],
+ device ushort4* qo [[buffer(2)]],device ushort4* ko [[buffer(3)]],device uint* flags [[buffer(4)]],
+ constant Shape& s [[buffer(5)]],uint h [[threadgroup_position_in_grid]],
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],
+ uint lane [[thread_index_in_simdgroup]]) {
+    uint count=s.m*32, start=h*count;
+    bool good=true;
+    for(uint i=tid;i<count;i+=256){
+        float4 a=as_type<float4>(uint4(q[start+i])<<16);
+        float4 b=as_type<float4>(uint4(k[start+i])<<16);
+        float4 ar=float4(half4(a*1024.0f))*(1.0f/1024.0f);
+        float4 br=float4(half4(b*1024.0f))*(1.0f/1024.0f);
+        good=good && all(isfinite(a)) && all(isfinite(b))
+            && all(as_type<uint4>(ar)==as_type<uint4>(a))
+            && all(as_type<uint4>(br)==as_type<uint4>(b));
+        if(!good)break;
+    }
+    bool pass=simd_all(good);
+    threadgroup uint checks[8],accepted;
+    if(lane==0)checks[sg]=pass?1:0;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(tid==0){
+        uint ok=1;for(uint i=0;i<8;i++)ok&=checks[i];
+        accepted=ok;flags[h]=ok;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup|mem_flags::mem_device);
+    for(uint i=tid;i<count;i+=256){
+        uint j=start+i;
+        ushort4 a=q[j],b=k[j];
+        if(accepted){
+            qo[j]=as_type<ushort4>(half4(as_type<float4>(uint4(a)<<16)*1024.0f));
+            ko[j]=as_type<ushort4>(half4(as_type<float4>(uint4(b)<<16)*1024.0f));
+        }else{qo[j]=a;ko[j]=b;}
+    }
+}
+#ifdef NATIVE_GEMM_TUNING
+// Independent 4096-vector chunks expose more parallelism than a
+// single workgroup scanning an entire head. The flags are immutable
+// between check and packing dispatches; only tile zero writes each
+// final head flag. Preserve the old BF16 words for rejected heads.
+kernel void attention_check_tiles(device const ushort4* q [[buffer(0)]],device const ushort4* k [[buffer(1)]],
+ device uint* tiles [[buffer(2)]],constant Shape& s [[buffer(3)]],
+ uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],
+ uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) {
+    uint count=s.m*32,nt=(count+4095)/4096,first=g.x*4096,end=min(first+4096,count);
+    uint base=g.y*count;
+    bool good=true;
+    for(uint i=first+tid;i<end;i+=256){
+        ushort4 qa=q[base+i],kb=k[base+i];
+        ushort4 am=qa&ushort4(0x7fff),bm=kb&ushort4(0x7fff);
+        // BF16 exponent -24..5, inclusive, becomes normal FP16
+        // after multiplying by 1024. All seven fraction bits fit.
+        // Rare values outside the normal range use the original
+        // exact round-trip check, including FP16 subnormals.
+        if(all((am==0)||((am>=0x3380)&&(am<=0x427f))) &&
+           all((bm==0)||((bm>=0x3380)&&(bm<=0x427f)))) continue;
+        float4 a=as_type<float4>(uint4(qa)<<16);
+        float4 b=as_type<float4>(uint4(kb)<<16);
+        float4 ar=float4(half4(a*1024.0f))*(1.0f/1024.0f);
+        float4 br=float4(half4(b*1024.0f))*(1.0f/1024.0f);
+        good=good && all(isfinite(a)) && all(isfinite(b))
+            && all(as_type<uint4>(ar)==as_type<uint4>(a))
+            && all(as_type<uint4>(br)==as_type<uint4>(b));
+    }
+    bool pass=simd_all(good);
+    threadgroup uint checks[8];
+    if(lane==0) checks[sg]=pass?1:0;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(tid==0){uint ok=1;for(uint i=0;i<8;i++)ok&=checks[i];tiles[g.y*nt+g.x]=ok;}
+}
+kernel void attention_pack_tiles(device const ushort4* q [[buffer(0)]],device const ushort4* k [[buffer(1)]],
+ device ushort4* qo [[buffer(2)]],device ushort4* ko [[buffer(3)]],device const uint* tiles [[buffer(4)]],
+ device uint* flags [[buffer(5)]],constant Shape& s [[buffer(6)]],
+ uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]]) {
+    uint count=s.m*32,nt=(count+4095)/4096,first=g.x*4096,end=min(first+4096,count);
+    threadgroup uint accepted;
+    if(tid==0){
+        uint ok=1;for(uint i=0;i<nt;i++)ok&=tiles[g.y*nt+i];accepted=ok;
+        if(g.x==0)flags[g.y]=ok;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    uint base=g.y*count;
+    for(uint i=first+tid;i<end;i+=256){
+        uint j=base+i;ushort4 a=q[j],b=k[j];
+        if(accepted){
+            qo[j]=as_type<ushort4>(half4(as_type<float4>(uint4(a)<<16)*1024.0f));
+            ko[j]=as_type<ushort4>(half4(as_type<float4>(uint4(b)<<16)*1024.0f));
+        }else{qo[j]=a;ko[j]=b;}
+    }
+}
+#endif
+kernel void attention_checked_qk(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]],
+ device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],device const uint* flags [[buffer(4)]],
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],
+ uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) {
+ threadgroup float ps[8][128],alphas[8][8],denoms[8][8];
+ threadgroup uint4 kvec[16*136/8],vvec[16*136/8];
+ if(flags[group.y]){
+    attention_shared<128,16,true,true,8,8,false,1,true,half,float,1024,1,1,true>(q,k,v,out,s,group,lane,sg,tid,ps[sg],alphas[sg],denoms[sg],reinterpret_cast<threadgroup ushort4*>(kvec),reinterpret_cast<threadgroup ushort4*>(vvec));
+ }else{
+    attention_shared<128,16,true,true,8,8,false,1,true>(q,k,v,out,s,group,lane,sg,tid,ps[sg],alphas[sg],denoms[sg],reinterpret_cast<threadgroup ushort4*>(kvec),reinterpret_cast<threadgroup ushort4*>(vvec));
+ }
+}
+#ifdef NATIVE_GEMM_TUNING
+#define ATTENTION_MIXED_IMPL(NAME,Q,V,QS,VS,PS,PACKED,BK,SKIP) \
+kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]], \
+ device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]], \
+ uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]], \
+ uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float ps[8][128],alphas[8][8],denoms[8][8]; \
+ threadgroup uint4 kvec[BK*136/8],vvec[BK*136/8]; \
+ attention_shared<128,BK,true,true,8,8,false,1,true,Q,V,QS,VS,PS,PACKED,SKIP>(q,k,v,out,s,group,lane,sg,tid,ps[sg],alphas[sg],denoms[sg],reinterpret_cast<threadgroup ushort4*>(kvec),reinterpret_cast<threadgroup ushort4*>(vvec)); \
+}
+#define ATTENTION_MIXED(NAME,Q,V,QS,VS,PS,PACKED) ATTENTION_MIXED_IMPL(NAME,Q,V,QS,VS,PS,PACKED,16,false)
+ATTENTION_MIXED(attention_half_qk,half,float,32,1,1,false)
+ATTENTION_MIXED(attention_half_pv,float,half,1,16,256,false)
+ATTENTION_MIXED(attention_half_both,half,half,32,16,256,false)
+
+ATTENTION_MIXED(attention_prepacked_qk,half,float,32,1,1,true)
+ATTENTION_MIXED(attention_prepacked_pv,float,half,1,16,256,true)
+ATTENTION_MIXED(attention_prepacked_both,half,half,32,16,256,true)
+ATTENTION_MIXED_IMPL(attention_skip_rescale,float,float,1,1,1,false,16,true)
+ATTENTION_MIXED_IMPL(attention_key32,float,float,1,1,1,false,32,false)
+ATTENTION_MIXED_IMPL(attention_key32_qk,half,float,32,1,1,true,32,false)
+ATTENTION_MIXED_IMPL(attention_key32_skip,float,float,1,1,1,false,32,true)
+kernel void attention_pack_half(device const ushort4* x [[buffer(0)]],device half4* y [[buffer(1)]],constant Shape& s [[buffer(2)]],uint i [[thread_position_in_grid]]) {
+    if(i<s.m/4)y[i]=half4(as_type<float4>(uint4(x[i])<<16)*float(s.k));
+}
+SHARED_ATTENTION_VARIANT(attention_register4,128,16,true,true,0,4)
+SHARED_ATTENTION_VARIANT(attention_register4_pad8,128,16,true,true,8,4)
+SHARED_ATTENTION_VARIANT(attention_register4_pad16,128,16,true,true,16,4)
+SHARED_ATTENTION_VARIANT(attention_register4_pad32,128,16,true,true,32,4)
+SHARED_ATTENTION_VARIANT(attention_register2_pad8,128,16,true,true,8,2)
+#define ATTENTION_PING(NAME,PAD,GROUPS) \
+kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]], \
+ device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]], \
+ uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]], \
+ uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float ps[GROUPS][128],alphas[GROUPS][8],denoms[GROUPS][8]; \
+ threadgroup ushort4 kvec[2*16*(128+PAD)/4],vvec[2*16*(128+PAD)/4]; \
+ attention_shared<128,16,true,true,PAD,GROUPS,true>(q,k,v,out,s,group,lane,sg,tid,ps[sg],alphas[sg],denoms[sg],kvec,vvec); \
+}
+ATTENTION_PING(attention_ping4_pad8,8,4)
+ATTENTION_PING(attention_ping8_pad8,8,8)
+ATTENTION_PING(attention_ping8_pad0,0,8)
+ATTENTION_PING(attention_ping8_pad16,16,8)
+ATTENTION_LOAD(attention_load2_g8,8,8,2,false)
+ATTENTION_LOAD(attention_load2_g4,8,4,2,false)
+ATTENTION_LOAD(attention_load3_g8,8,8,3,false)
+ATTENTION_LOAD(attention_load3_g4,8,4,3,false)
+ATTENTION_LOAD(attention_wide2_g8,8,8,2,true)
+ATTENTION_LOAD(attention_wide3_g8,8,8,3,true)
+ATTENTION_LOAD(attention_wide2_g4,8,4,2,true)
+#endif
+SHARED_ATTENTION(vae_attention,64,32,false)
+
+// Small text-only condition projection. Accumulate in FP32 and round
+// after adding the BF16 bias, rather than rounding the dot beforehand.
+kernel void condition_project(device const ushort* x [[buffer(0)]],
+    device const ushort* w [[buffer(1)]],device const ushort* bias [[buffer(2)]],
+    device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]],
+    uint group [[threadgroup_position_in_grid]],uint sg [[simdgroup_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]]) {
+    uint i=group*4+sg;
+    if(i>=s.m*s.n)return;
+    uint r=i/s.n,c=i%s.n;
+    float sum=0.0f;
+    for(uint k=lane;k<s.k;k+=32)sum+=bf(x[r*s.k+k])*bf(w[c*s.k+k]);
+    sum=simd_sum(sum);
+    if(lane==0)out[i]=to_bf(sum+bf(bias[c]));
+}

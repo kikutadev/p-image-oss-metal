@@ -1,0 +1,884 @@
+use super::*;
+pub struct DecodedImage {
+    pub rgb: image::RgbImage,
+    pub seconds: f64,
+    pub tiles: usize,
+    pub overlap: usize,
+    pub precision: &'static str,
+    pub batch: usize,
+}
+pub(super) struct Pipelines {
+    dense: ComputePipelineState,
+    #[cfg(feature = "native-gemm-tuning")]
+    dense_tuned: ComputePipelineState,
+
+    half_pack: ComputePipelineState,
+
+    half_dense: [ComputePipelineState; 2],
+    float: ComputePipelineState,
+    short: ComputePipelineState,
+    rms: ComputePipelineState,
+    rope: ComputePipelineState,
+    attention: ComputePipelineState,
+    residual: ComputePipelineState,
+    layer_norm: ComputePipelineState,
+    registers: ComputePipelineState,
+}
+impl Pipelines {
+    pub(super) fn new(p: &impl Fn(&str) -> Result<ComputePipelineState>) -> Result<Self> {
+        Ok(Self {
+            dense: p("dense_bf16_bias")?,
+            #[cfg(feature = "native-gemm-tuning")]
+            dense_tuned: p("dense_bf16_bias_s4")?,
+
+            half_pack: p("half_pack64")?,
+
+            half_dense: [p("dense_prepared_half8")?, p("dense_prepared_half32")?],
+            float: p("dense_f32_bias")?,
+            short: p("dense_f32_short")?,
+            rms: p("vae_rms")?,
+            rope: p("vae_qkv_rope")?,
+            attention: p("vae_attention")?,
+            residual: p("vae_residual")?,
+            layer_norm: p("vae_layer_norm")?,
+            registers: p("vae_registers")?,
+        })
+    }
+}
+
+use safetensors::tensor::Dtype as ST;
+use std::path::Path;
+const DIM: usize = 2048;
+const HEADS: u32 = 32;
+const INNER: usize = 8192;
+const PATCH: usize = 16;
+const BATCH: usize = 8;
+
+struct Dense {
+    w: Buffer,
+    b: Buffer,
+    n: usize,
+    k: usize,
+}
+struct Layer {
+    qkv: Dense,
+    out: Dense,
+    up: Dense,
+    down: Dense,
+    n1: Buffer,
+    n2: Buffer,
+    s1: Buffer,
+    s2: Buffer,
+}
+
+struct HalfDecoderScratch {
+    a: Buffer,
+    scales: Buffer,
+}
+struct Tile {
+    y: usize,
+    x: usize,
+}
+struct TileBatch {
+    x: Buffer,
+    count: usize,
+}
+struct Scratch {
+    norm: Buffer,
+    qkv: Buffer,
+    q: Buffer,
+    k: Buffer,
+    v: Buffer,
+    attn: Buffer,
+    proj: Buffer,
+    up: Buffer,
+    gate: Buffer,
+}
+fn groups(x: usize, y: usize) -> MTLSize {
+    MTLSize {
+        width: x as u64,
+        height: y as u64,
+        depth: 1,
+    }
+}
+fn linear(n: usize) -> MTLSize {
+    groups(n.div_ceil(128), 1)
+}
+fn shape(m: usize, n: usize, k: usize) -> Shape {
+    Shape {
+        m: m as u32,
+        n: n as u32,
+        k: k as u32,
+    }
+}
+fn fbytes(x: &[f32]) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(x.as_ptr().cast(), std::mem::size_of_val(x)) }
+}
+fn fwords(b: &BufferRef) -> &[f32] {
+    unsafe { std::slice::from_raw_parts(b.contents().cast(), b.length() as usize / 4) }
+}
+fn tiles(length: usize, overlap: usize) -> (Vec<usize>, Vec<usize>, usize) {
+    if length <= 256 {
+        return (vec![0], vec![], length);
+    }
+    let mut n = length.div_ceil(256);
+    while 256 * n - overlap * (n - 1) < length {
+        n += 1;
+    }
+    let mut ov = vec![overlap; n - 1];
+    let extra = (256 * n - overlap * (n - 1) - length) / 16;
+    for i in 0..extra {
+        ov[i % (n - 1)] += 16;
+    }
+    let mut offsets = vec![0];
+    for &o in &ov {
+        offsets.push(offsets.last().unwrap() + 256 - o);
+    }
+    (offsets, ov, 256)
+}
+fn rope(h: usize, w: usize) -> (Vec<f32>, Vec<f32>) {
+    let inv = [
+        0x3f800000, 0x3f0ff59a, 0x3ea1e89c, 0x3e361887, 0x3dcccccd, 0x3d6655c2, 0x3d0186e3,
+        0x3c91ad39,
+    ]
+    .map(f32::from_bits);
+    let mut c = Vec::new();
+    let mut s = Vec::new();
+    for t in 0..h * w + 5 {
+        let p = if t < h * w {
+            [
+                (2.0 * (0.5 / 7.0) - 1.0) as f32,
+                2.0 * ((t / w) as f32 + 0.5) / h as f32 - 1.0,
+                2.0 * ((t % w) as f32 + 0.5) / w as f32 - 1.0,
+            ]
+        } else {
+            [0.; 3]
+        };
+        for _ in 0..2 {
+            for a in p {
+                for f in inv {
+                    let x = (std::f32::consts::TAU * a) * f;
+                    c.push(x.cos());
+                    s.push(x.sin());
+                }
+            }
+        }
+    }
+    (c, s)
+}
+fn tensor<'a>(cp: &'a Checkpoint, key: &str, shape: &[usize]) -> Result<&'a [u8]> {
+    let t = cp.view(key)?;
+    ensure!(
+        t.dtype() == ST::BF16 && t.shape() == shape,
+        "unexpected VAE tensor {key}: {:?}",
+        t.shape()
+    );
+    Ok(t.data())
+}
+impl Runtime {
+    fn vae_dense(&self, cp: &Checkpoint, key: &str, n: usize, k: usize) -> Result<Dense> {
+        Ok(Dense {
+            w: self.upload(tensor(cp, &format!("{key}.weight"), &[n, k])?)?,
+            b: self.upload(tensor(cp, &format!("{key}.bias"), &[n])?)?,
+            n,
+            k,
+        })
+    }
+    fn vae_layer(&self, cp: &Checkpoint, i: usize) -> Result<Layer> {
+        let p = format!("decoder.transformer_blocks.{i}");
+        let bytes = |name: &str, s: &[usize]| tensor(cp, &format!("{p}.{name}"), s);
+        // Interleave Q/K/V by head, and reorder the gate/up halves.
+        let qw = bytes("attn.to_q.weight", &[DIM, DIM])?;
+        let kw = bytes("attn.to_k.weight", &[DIM, DIM])?;
+        let vw = bytes("attn.to_v.weight", &[DIM, DIM])?;
+        let qb = bytes("attn.to_q.bias", &[DIM])?;
+        let kb = bytes("attn.to_k.bias", &[DIM])?;
+        let vb = bytes("attn.to_v.bias", &[DIM])?;
+        let qkv = Dense {
+            w: self.buffer(6 * DIM * DIM)?,
+            b: self.buffer(6 * DIM)?,
+            n: 3 * DIM,
+            k: DIM,
+        };
+        // Fresh, exclusively owned buffers; copy directly into final head order.
+        for h in 0..HEADS as usize {
+            for (j, z) in [qw, kw, vw].into_iter().enumerate() {
+                let bytes = 64 * DIM * 2;
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        z.as_ptr().add(h * bytes),
+                        qkv.w.contents().cast::<u8>().add((h * 3 + j) * bytes),
+                        bytes,
+                    );
+                }
+            }
+            for (j, z) in [qb, kb, vb].into_iter().enumerate() {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        z.as_ptr().add(h * 128),
+                        qkv.b.contents().cast::<u8>().add((h * 3 + j) * 128),
+                        128,
+                    );
+                }
+            }
+        }
+        let reverse_halves = |a: &[u8]| -> Result<Buffer> {
+            let dest = self.buffer(a.len())?;
+            let (x, y) = a.split_at(a.len() / 2);
+            unsafe {
+                std::ptr::copy_nonoverlapping(y.as_ptr(), dest.contents().cast::<u8>(), y.len());
+                std::ptr::copy_nonoverlapping(
+                    x.as_ptr(),
+                    dest.contents().cast::<u8>().add(y.len()),
+                    x.len(),
+                );
+            }
+            Ok(dest)
+        };
+        let up = Dense {
+            w: reverse_halves(bytes("ff.net.0.proj.weight", &[2 * INNER, DIM])?)?,
+            b: reverse_halves(bytes("ff.net.0.proj.bias", &[2 * INNER])?)?,
+            n: 2 * INNER,
+            k: DIM,
+        };
+        Ok(Layer {
+            qkv,
+            up,
+            out: self.vae_dense(cp, &format!("{p}.attn.to_out.0"), DIM, DIM)?,
+            down: self.vae_dense(cp, &format!("{p}.ff.net.2"), DIM, INNER)?,
+            n1: self.upload(bytes("norm1.weight", &[DIM])?)?,
+            n2: self.upload(bytes("norm2.weight", &[DIM])?)?,
+            s1: self.upload(bytes("scale1", &[DIM])?)?,
+            s2: self.upload(bytes("scale2", &[DIM])?)?,
+        })
+    }
+
+    fn vae_half_layer(&self, layer: &mut Layer) -> Result<[Buffer; 4]> {
+        #[cfg(not(target_arch = "aarch64"))]
+        anyhow::bail!("VAE CPU half packing requires Apple Silicon");
+        #[cfg(target_arch = "aarch64")]
+        {
+            let mut scales = Vec::new();
+            for d in [
+                &mut layer.qkv,
+                &mut layer.out,
+                &mut layer.up,
+                &mut layer.down,
+            ] {
+                let scale = self.buffer(d.n.div_ceil(64) * 4)?;
+                // Fresh layer owned by this loader. No command has used it.
+                let w = unsafe {
+                    std::slice::from_raw_parts_mut(d.w.contents().cast::<u16>(), d.n * d.k)
+                };
+                let factors = unsafe {
+                    std::slice::from_raw_parts_mut(scale.contents().cast::<f32>(), d.n.div_ceil(64))
+                };
+                for (words, factor) in w.chunks_mut(64 * d.k).zip(factors) {
+                    *factor = super::block::pack_half_cpu_group(words)?;
+                }
+                scales.push(scale);
+            }
+            scales
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("invalid decoder scales"))
+        }
+    }
+    fn vae_linear(
+        &self,
+        cb: &CommandBufferRef,
+        p: &ComputePipelineState,
+        x: &BufferRef,
+        d: &Dense,
+        y: &BufferRef,
+        m: usize,
+    ) {
+        Self::encode(
+            cb,
+            p,
+            &[x, &d.w, &d.b, y],
+            shape(m, d.n, d.k),
+            groups(d.n.div_ceil(64), m.div_ceil(64)),
+            128,
+        );
+    }
+    /// Decode normalized, patch-ordered FP32 latents into a full resolution RGB image.
+    pub fn decode_image(
+        &self,
+        weights: &Path,
+        config: &Path,
+        video: &[f32],
+        h: usize,
+        w: usize,
+        mut on_layer: impl FnMut(usize),
+    ) -> Result<DecodedImage> {
+        ensure!(
+            (2..=512).contains(&h)
+                && (2..=512).contains(&w)
+                && h.is_multiple_of(2)
+                && w.is_multiple_of(2)
+                && video.len() == h * w * 24,
+            "invalid latent geometry"
+        );
+        ensure!(video.iter().all(|v| v.is_finite()), "nonfinite latent");
+        let start = Instant::now();
+        let batch = match std::env::var("P_IMAGE_VAE_BATCH") {
+            Ok(v) => v.parse::<usize>()?,
+            Err(std::env::VarError::NotPresent) => BATCH,
+            Err(e) => return Err(e.into()),
+        };
+        ensure!((1..=32).contains(&batch), "VAE batch must be 1..32");
+        let overlap = match std::env::var("P_IMAGE_VAE_OVERLAP") {
+            Ok(v) => v.parse::<usize>()?,
+            Err(std::env::VarError::NotPresent) => 64,
+            Err(e) => return Err(e.into()),
+        };
+        ensure!(
+            matches!(overlap, 32 | 48 | 64),
+            "VAE overlap must be 32, 48 or 64"
+        );
+        let prefetch = std::env::var("P_IMAGE_VAE_PREFETCH").as_deref() == Ok("1");
+        let dense = &self.vae.dense;
+        #[cfg(feature = "native-gemm-tuning")]
+        let dense = if std::env::var("P_IMAGE_VAE_GEMM_TUNING").as_deref() == Ok("1") {
+            &self.vae.dense_tuned
+        } else {
+            dense
+        };
+
+        let half = match std::env::var("P_IMAGE_VAE_HALF") {
+            Ok(v) if v == "8" => Some(0),
+            Ok(v) if v == "32" => Some(1),
+            Ok(v) if v == "0" => None,
+            Err(std::env::VarError::NotPresent) => None,
+            _ => anyhow::bail!("P_IMAGE_VAE_HALF must be 0, 8 or 32"),
+        };
+        let cfg: serde_json::Value = serde_json::from_reader(std::fs::File::open(config)?)?;
+        for (k, v) in [
+            ("decoder_num_layers", 36),
+            ("decoder_num_attention_heads", 32),
+            ("decoder_attention_head_dim", 64),
+            ("decoder_num_register_tokens", 4),
+            ("decoder_ffn_mult", 4),
+            ("latent_channels", 24),
+            ("out_channels", 3),
+        ] {
+            ensure!(cfg[k] == v, "unsupported decoder configuration: {k}");
+        }
+        ensure!(
+            cfg["decoder_rope_theta"] == 100. && cfg["decoder_rope_dim_ratio"] == 0.75,
+            "unsupported RoPE"
+        );
+        let stat = |k: &str| -> Result<Vec<f32>> {
+            let x: Vec<f32> = serde_json::from_value(cfg[k].clone())?;
+            ensure!(
+                x.len() == 24 && x.iter().all(|v| v.is_finite()),
+                "invalid latent statistics"
+            );
+            Ok(x)
+        };
+        let mean = stat("latents_mean")?;
+        let std = stat("latents_std")?;
+        let cp = Checkpoint::open(weights)?;
+        let pq = Dense {
+            w: self.upload(tensor(&cp, "post_quant_conv.weight", &[24, 24, 1, 1, 1])?)?,
+            b: self.upload(tensor(&cp, "post_quant_conv.bias", &[24])?)?,
+            n: 24,
+            k: 24,
+        };
+        let embed = self.vae_dense(&cp, "decoder.proj_in", DIM, 24)?;
+        let reg = self.upload(tensor(&cp, "decoder.register_tokens", &[1, 4, DIM])?)?;
+        let (ys, yo, th) = tiles(h * PATCH, overlap);
+        let (xs, xo, tw) = tiles(w * PATCH, overlap);
+        let (lh, lw) = (th / PATCH, tw / PATCH);
+        let spatial = lh * lw;
+        let tokens = spatial + 5;
+        let tile_list = ys
+            .iter()
+            .flat_map(|&y| xs.iter().map(move |&x| Tile { y, x }))
+            .collect::<Vec<_>>();
+        let (cos, sin) = rope(lh, lw);
+        let cos = self.upload(fbytes(&cos))?;
+        let sin = self.upload(fbytes(&sin))?;
+        let mut batches = Vec::new();
+        // Gather real latent tile pixels in the source patch order.
+        for chunk in tile_list.chunks(batch) {
+            let count = chunk.len();
+            let rows = count * spatial;
+            let mut z = Vec::with_capacity(rows * 24);
+            for tile in chunk {
+                for y in tile.y / PATCH..tile.y / PATCH + lh {
+                    for x in tile.x / PATCH..tile.x / PATCH + lw {
+                        let patch = (y / 2 * (w / 2) + x / 2) * 96;
+                        for c in 0..24 {
+                            let value = video[patch + c * 4 + (y % 2) * 2 + x % 2];
+                            z.push(value * std[c] + mean[c]);
+                        }
+                    }
+                }
+            }
+            let z = self.upload(fbytes(&z))?;
+            let p = self.buffer(rows * 24 * 4)?;
+            let emb = self.buffer(rows * DIM * 4)?;
+            let x = self.buffer(count * tokens * DIM * 4)?;
+            self.submit(|cb| {
+                self.vae_linear(cb, &self.vae.short, &z, &pq, &p, rows);
+                self.vae_linear(cb, &self.vae.short, &p, &embed, &emb, rows);
+                Self::encode(
+                    cb,
+                    &self.vae.registers,
+                    &[&emb, &reg, &x],
+                    shape(count, spatial, DIM),
+                    linear(count * tokens * DIM),
+                    128,
+                );
+            })?;
+            batches.push(TileBatch { x, count });
+        }
+        drop(pq);
+        drop(embed);
+        drop(reg);
+        let rows = batch.min(tile_list.len()) * tokens;
+        let alloc = |n| self.buffer(rows * n * 2);
+        let s = Scratch {
+            norm: alloc(DIM)?,
+            qkv: alloc(3 * DIM)?,
+            q: alloc(DIM)?,
+            k: alloc(DIM)?,
+            v: alloc(DIM)?,
+            attn: alloc(DIM)?,
+            proj: alloc(DIM)?,
+            up: alloc(2 * INNER)?,
+            gate: alloc(INNER)?,
+        };
+
+        let half_scratch = if half.is_some() {
+            Some(HalfDecoderScratch {
+                a: self.buffer(rows * INNER * 2)?,
+                scales: self.buffer(rows.div_ceil(64) * 4)?,
+            })
+        } else {
+            None
+        };
+        let load_layer = |i| -> Result<_> {
+            let mut layer = self.vae_layer(&cp, i)?;
+
+            let scales = if half.is_some() {
+                Some(self.vae_half_layer(&mut layer)?)
+            } else {
+                None
+            };
+            Ok((layer, scales))
+        };
+        let mut next = None;
+        for i in 0..36 {
+            let (layer, layer_scales) = match next.take() {
+                Some(layer) => layer,
+                None => load_layer(i)?,
+            };
+            let compute = || -> Result<()> {
+                for (batch_index, b) in batches.iter().enumerate() {
+                    let m = b.count * tokens;
+                    let hs = shape(m, DIM, 0);
+                    self.submit(|cb| {
+                        let linear_layer =
+                            |index: usize, x: &BufferRef, d: &Dense, y: &BufferRef| {
+                                if let (Some(variant), Some(scratch), Some(scales)) =
+                                    (half, &half_scratch, &layer_scales)
+                                {
+                                    Self::encode(
+                                        cb,
+                                        &self.vae.half_pack,
+                                        &[x, &scratch.a, &scratch.scales],
+                                        shape(m, 0, d.k),
+                                        groups(m.div_ceil(64), 1),
+                                        256,
+                                    );
+                                    Self::encode(
+                                        cb,
+                                        &self.vae.half_dense[variant],
+                                        &[
+                                            &scratch.a,
+                                            &d.w,
+                                            &d.b,
+                                            y,
+                                            &scratch.scales,
+                                            &scales[index],
+                                        ],
+                                        shape(m, d.n, d.k),
+                                        groups(d.n.div_ceil(64), m.div_ceil(64)),
+                                        128,
+                                    );
+                                    return;
+                                }
+                                let _ = index;
+                                self.vae_linear(cb, dense, x, d, y, m);
+                            };
+                        Self::encode(
+                            cb,
+                            &self.vae.rms,
+                            &[&b.x, &layer.n1, &s.norm],
+                            hs,
+                            groups(m, 1),
+                            128,
+                        );
+                        linear_layer(0, &s.norm, &layer.qkv, &s.qkv);
+                        Self::encode(
+                            cb,
+                            &self.vae.rope,
+                            &[&s.qkv, &cos, &sin, &s.q, &s.k, &s.v],
+                            shape(tokens, HEADS as usize, 0),
+                            groups(tokens, b.count * HEADS as usize),
+                            32,
+                        );
+                        Self::encode(
+                            cb,
+                            &self.vae.attention,
+                            &[&s.q, &s.k, &s.v, &s.attn],
+                            shape(tokens, HEADS as usize, 0),
+                            groups(tokens.div_ceil(32), b.count * HEADS as usize),
+                            128,
+                        );
+                        linear_layer(1, &s.attn, &layer.out, &s.proj);
+                        Self::encode(
+                            cb,
+                            &self.vae.residual,
+                            &[&b.x, &s.proj, &layer.s1],
+                            hs,
+                            linear(m * DIM),
+                            128,
+                        );
+                        Self::encode(
+                            cb,
+                            &self.vae.rms,
+                            &[&b.x, &layer.n2, &s.norm],
+                            hs,
+                            groups(m, 1),
+                            128,
+                        );
+                        linear_layer(2, &s.norm, &layer.up, &s.up);
+                        Self::encode(
+                            cb,
+                            &self.swiglu,
+                            &[&s.up, &s.gate, &self.silu_table],
+                            shape(m, INNER, 0),
+                            linear(m * INNER),
+                            128,
+                        );
+                        linear_layer(3, &s.gate, &layer.down, &s.proj);
+                        Self::encode(
+                            cb,
+                            &self.vae.residual,
+                            &[&b.x, &s.proj, &layer.s2],
+                            hs,
+                            linear(m * DIM),
+                            128,
+                        );
+                    })
+                    .with_context(|| format!("VAE layer {} batch {}", i + 1, batch_index + 1))?;
+                }
+                Ok(())
+            };
+            if prefetch && i + 1 < 36 {
+                let load_layer = &load_layer;
+                next = Some(std::thread::scope(|scope| -> Result<_> {
+                    let loader =
+                        scope.spawn(move || objc::rc::autoreleasepool(|| load_layer(i + 1)));
+                    let result = compute();
+                    let loaded = loader
+                        .join()
+                        .map_err(|_| anyhow::anyhow!("VAE loader panicked"))?;
+                    result?;
+                    loaded
+                })?);
+            } else {
+                compute()?;
+            }
+            on_layer(i + 1);
+        }
+        drop(s);
+        drop(half_scratch);
+        let head = self.vae_dense(&cp, "decoder.proj_out", 768, DIM)?;
+        let nw = self.upload(tensor(&cp, "decoder.norm_out.weight", &[DIM])?)?;
+        let nb = self.upload(tensor(&cp, "decoder.norm_out.bias", &[DIM])?)?;
+        let normalized = self.buffer(rows * DIM * 4)?;
+        let pixels = self.buffer(rows * 768 * 4)?;
+        let mut stitcher = Stitcher::new(&ys, &xs, &yo, &xo, th, tw, h * 16, w * 16);
+        for b in batches {
+            let m = b.count * tokens;
+            self.submit(|cb| {
+                Self::encode(
+                    cb,
+                    &self.vae.layer_norm,
+                    &[&b.x, &nw, &nb, &normalized],
+                    shape(m, DIM, 0),
+                    groups(m, 1),
+                    128,
+                );
+                self.vae_linear(cb, &self.vae.float, &normalized, &head, &pixels, m);
+            })?;
+            let p = fwords(&pixels);
+            for i in 0..b.count {
+                let mut t = vec![0f32; th * tw * 3];
+                for y in 0..th {
+                    for x in 0..tw {
+                        for c in 0..3 {
+                            t[(y * tw + x) * 3 + c] = p[(i * tokens + (y / 16) * lw + x / 16)
+                                * 768
+                                + c * 256
+                                + (y % 16) * 16
+                                + x % 16];
+                        }
+                    }
+                }
+                ensure!(t.iter().all(|v| v.is_finite()), "nonfinite decoded tile");
+                stitcher.push(t)?;
+            }
+        }
+        let rgb = stitcher.finish()?;
+        Ok(DecodedImage {
+            rgb,
+            seconds: start.elapsed().as_secs_f64(),
+            tiles: tile_list.len(),
+            overlap,
+            batch,
+            precision: match half {
+                Some(0) => "half8",
+                Some(1) => "half32",
+                _ => "bf16",
+            },
+        })
+    }
+}
+
+// Keep one row of raw tiles. A tile's top neighbour is the previous
+// row at the same column; its left neighbour has already replaced the
+// previous row in the preceding column. Match the reference's top-then-
+// left blend of raw neighbours, then crop trailing overlaps. This
+// bounds CPU tile storage by width rather than total image area.
+struct Stitcher<'a> {
+    ys: &'a [usize],
+    xs: &'a [usize],
+    yo: &'a [usize],
+    xo: &'a [usize],
+    th: usize,
+    tw: usize,
+    next: usize,
+    previous: Vec<Option<Vec<f32>>>,
+    rgb: image::RgbImage,
+}
+impl<'a> Stitcher<'a> {
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        ys: &'a [usize],
+        xs: &'a [usize],
+        yo: &'a [usize],
+        xo: &'a [usize],
+        th: usize,
+        tw: usize,
+        h: usize,
+        w: usize,
+    ) -> Self {
+        Self {
+            ys,
+            xs,
+            yo,
+            xo,
+            th,
+            tw,
+            next: 0,
+            previous: vec![None; xs.len()],
+            rgb: image::RgbImage::new(w as u32, h as u32),
+        }
+    }
+    fn push(&mut self, tile: Vec<f32>) -> Result<()> {
+        ensure!(
+            self.next < self.ys.len() * self.xs.len() && tile.len() == self.th * self.tw * 3,
+            "invalid decoded tile"
+        );
+        let (i, j) = (self.next / self.xs.len(), self.next % self.xs.len());
+        let (th, tw) = (self.th, self.tw);
+        let bh = th - self.yo.get(i).copied().unwrap_or(0);
+        let bw = tw - self.xo.get(j).copied().unwrap_or(0);
+        let top = if i > 0 {
+            Some(self.previous[j].as_ref().context("missing top tile")?)
+        } else {
+            None
+        };
+        let left = if j > 0 {
+            Some(self.previous[j - 1].as_ref().context("missing left tile")?)
+        } else {
+            None
+        };
+        for y in 0..bh {
+            for x in 0..bw {
+                let mut pixel = [0u8; 3];
+                for c in 0..3 {
+                    let mut v = tile[(y * tw + x) * 3 + c];
+                    if let Some(t) = top
+                        && y < self.yo[i - 1]
+                    {
+                        let o = self.yo[i - 1];
+                        let p = y as f32 / o as f32;
+                        v = t[((th - o + y) * tw + x) * 3 + c] * (1. - p) + v * p;
+                    }
+                    if let Some(t) = left
+                        && x < self.xo[j - 1]
+                    {
+                        let o = self.xo[j - 1];
+                        let p = x as f32 / o as f32;
+                        v = t[(y * tw + tw - o + x) * 3 + c] * (1. - p) + v * p;
+                    }
+                    pixel[c] = ((v * [0.229, 0.224, 0.225][c] + [0.485, 0.456, 0.406][c]) * 255.
+                        + 0.5)
+                        .clamp(0., 255.) as u8;
+                }
+                self.rgb.put_pixel(
+                    (self.xs[j] + x) as u32,
+                    (self.ys[i] + y) as u32,
+                    image::Rgb(pixel),
+                );
+            }
+        }
+        self.previous[j] = Some(tile);
+        self.next += 1;
+        Ok(())
+    }
+    fn finish(self) -> Result<image::RgbImage> {
+        ensure!(
+            self.next == self.ys.len() * self.xs.len(),
+            "incomplete decoded image"
+        );
+        Ok(self.rgb)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn float_bias_epilogue() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let (m, n, k) = (9usize, 13usize, 24usize);
+            let x = (0..m * k)
+                .map(|i| (i % 11) as f32 * 0.125 - 0.5)
+                .collect::<Vec<_>>();
+            let w = (0..n * k)
+                .map(|i| bf16((i % 7) as f32 * 0.25 - 0.75))
+                .collect::<Vec<_>>();
+            let b = (0..n)
+                .map(|i| bf16((i % 5) as f32 * 0.125))
+                .collect::<Vec<_>>();
+            let weights = Dense {
+                w: gpu.upload(words_as_bytes(&w))?,
+                b: gpu.upload(words_as_bytes(&b))?,
+                n,
+                k,
+            };
+            let xf = gpu.upload(fbytes(&x))?;
+            let y = gpu.buffer(m * n * 4)?;
+            gpu.submit(|cb| gpu.vae_linear(cb, &gpu.vae.short, &xf, &weights, &y, m))?;
+            let expected = (0..m * n)
+                .map(|i| {
+                    let (r, c) = (i / n, i % n);
+                    (0..k)
+                        .map(|j| x[r * k + j] * from_bf16(w[c * k + j]))
+                        .sum::<f32>()
+                        + from_bf16(b[c])
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(fwords(&y), expected);
+            Ok(())
+        })
+    }
+    #[test]
+    fn independent_attention_tiles() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let m = 37usize;
+            let d = 64usize;
+            let b = 2usize;
+            let q = fixture(m * b, d);
+            let k = fixture(m * b, d).into_iter().rev().collect::<Vec<_>>();
+            let v = fixture(m * b, d)
+                .into_iter()
+                .enumerate()
+                .map(|(i, x)| bf16(from_bf16(x) * 0.25 + if i < m * d { -1.0 } else { 1.0 }))
+                .collect::<Vec<_>>();
+            let qb = gpu.upload(words_as_bytes(&q))?;
+            let kb = gpu.upload(words_as_bytes(&k))?;
+            let vb = gpu.upload(words_as_bytes(&v))?;
+            let y = gpu.buffer(m * b * d * 2)?;
+            gpu.dispatch(
+                &gpu.vae.attention,
+                &[&qb, &kb, &vb, &y],
+                shape(m, 1, 0),
+                groups(m.div_ceil(32), b),
+                128,
+            )?;
+            let out = read_words(&y);
+            for t in 0..b {
+                for r in 0..m {
+                    let p = (0..m)
+                        .map(|c| {
+                            ((0..d)
+                                .map(|j| {
+                                    f64::from(from_bf16(q[(t * m + r) * d + j]))
+                                        * f64::from(from_bf16(k[(t * m + c) * d + j]))
+                                })
+                                .sum::<f64>()
+                                * 0.125)
+                                .exp()
+                        })
+                        .collect::<Vec<_>>();
+                    let sum = p.iter().sum::<f64>();
+                    for j in 0..d {
+                        let expected = p
+                            .iter()
+                            .enumerate()
+                            .map(|(c, w)| w * f64::from(from_bf16(v[(t * m + c) * d + j])))
+                            .sum::<f64>()
+                            / sum;
+                        assert!(
+                            (f64::from(from_bf16(out[(t * m + r) * d + j])) - expected).abs()
+                                < 0.005,
+                            "tile {t}, row {r}, channel {j}"
+                        );
+                    }
+                }
+            }
+            Ok(())
+        })
+    }
+    #[test]
+    fn row_stitch_preserves_raw_neighbour_blend() -> Result<()> {
+        let offsets = [0, 2];
+        let overlaps = [2];
+        let mut s = Stitcher::new(&offsets, &offsets, &overlaps, &overlaps, 4, 4, 6, 6);
+        for value in [0.0f32, 1.0, 2.0, 3.0] {
+            s.push(vec![value; 4 * 4 * 3])?;
+        }
+        let rgb = s.finish()?;
+        let red = |v: f32| ((v * 0.229 + 0.485) * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+        assert_eq!(rgb.get_pixel(0, 0).0[0], red(0.0));
+        assert_eq!(rgb.get_pixel(2, 2).0[0], red(2.0));
+        // Top neighbour = 1, new tile = 3, then raw left = 2.
+        assert_eq!(rgb.get_pixel(3, 3).0[0], red(2.0));
+        assert_eq!(rgb.get_pixel(5, 5).0[0], red(3.0));
+        Ok(())
+    }
+    #[test]
+    fn coverage() {
+        for overlap in [32, 48, 64] {
+            for n in (32..=8192).step_by(16) {
+                let (offsets, ov, size) = tiles(n, overlap);
+                assert_eq!(offsets[0], 0);
+                assert_eq!(offsets.last().unwrap() + size, n);
+                for (i, &o) in ov.iter().enumerate() {
+                    assert!(o >= overlap && o < 256);
+                    assert_eq!(offsets[i] + size - o, offsets[i + 1]);
+                }
+            }
+        }
+    }
+}

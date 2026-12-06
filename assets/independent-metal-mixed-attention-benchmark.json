@@ -1,0 +1,559 @@
+{
+  "machine": "Apple M1 Max, 32 GiB",
+  "profiles": {
+    "mixed4": {
+      "elements": 28951552,
+      "errors": [
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 561873,
+          "max_abs": 0.0625,
+          "relative_l2": 0.0003380393283127251
+        },
+        {
+          "changed": 561873,
+          "max_abs": 0.0625,
+          "relative_l2": 0.0003380393283127251
+        }
+      ],
+      "max_qkv": [
+        12.0,
+        13.125,
+        71.0
+      ],
+      "median_ms": [
+        172.866458,
+        215.174584,
+        321.1635,
+        368.929833
+      ],
+      "names": [
+        "wide_fp32",
+        "half_qk",
+        "half_pv",
+        "half_both"
+      ],
+      "times_ms": [
+        [
+          172.866458,
+          158.776625,
+          183.212959,
+          182.06770799999998,
+          160.751917,
+          164.448875,
+          182.97733399999998
+        ],
+        [
+          225.943792,
+          214.658083,
+          208.99499999999998,
+          215.308541,
+          215.174584,
+          210.11970799999997,
+          224.65925000000001
+        ],
+        [
+          317.936125,
+          329.620542,
+          320.36979199999996,
+          328.20208299999996,
+          320.685583,
+          327.488208,
+          321.1635
+        ],
+        [
+          361.946583,
+          376.956583,
+          369.570917,
+          359.55291700000004,
+          368.929833,
+          369.888375,
+          352.823416
+        ]
+      ],
+      "tokens": 4039,
+      "wall_seconds": 14.21,
+      "peak_footprint_bytes": 1818953360,
+      "max_rss_bytes": 1221640192
+    },
+    "packed4": {
+      "elements": 28951552,
+      "errors": [
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 561873,
+          "max_abs": 0.0625,
+          "relative_l2": 0.0003380393283127251
+        },
+        {
+          "changed": 561873,
+          "max_abs": 0.0625,
+          "relative_l2": 0.0003380393283127251
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 561873,
+          "max_abs": 0.0625,
+          "relative_l2": 0.0003380393283127251
+        },
+        {
+          "changed": 561873,
+          "max_abs": 0.0625,
+          "relative_l2": 0.0003380393283127251
+        }
+      ],
+      "max_qkv": [
+        12.0,
+        13.125,
+        71.0
+      ],
+      "median_ms": [
+        359.904291,
+        754.0850839999999,
+        650.869791,
+        737.051875,
+        281.43654200000003,
+        296.91354199999995,
+        284.239208
+      ],
+      "names": [
+        "wide_fp32",
+        "half_qk",
+        "half_pv",
+        "half_both",
+        "prepacked_qk",
+        "prepacked_pv",
+        "prepacked_both"
+      ],
+      "times_ms": [
+        [
+          565.3044590000001,
+          1011.0641250000001,
+          1661.973041,
+          310.060333,
+          353.73175000000003,
+          359.904291,
+          311.28087500000004
+        ],
+        [
+          842.01225,
+          1097.102459,
+          2915.2099580000004,
+          748.2077499999999,
+          727.00825,
+          648.9457910000001,
+          754.0850839999999
+        ],
+        [
+          996.370792,
+          685.1793339999999,
+          650.869791,
+          404.616,
+          635.8584579999999,
+          578.510542,
+          695.525458
+        ],
+        [
+          1048.1574170000001,
+          902.043042,
+          681.91025,
+          414.63975,
+          737.051875,
+          878.967042,
+          712.315292
+        ],
+        [
+          583.217,
+          831.9064579999999,
+          258.486791,
+          166.327209,
+          257.71058400000004,
+          281.43654200000003,
+          293.384417
+        ],
+        [
+          615.071459,
+          812.808042,
+          208.15941700000002,
+          180.404,
+          249.857833,
+          341.5615,
+          296.91354199999995
+        ],
+        [
+          425.26266699999996,
+          378.64912499999997,
+          138.38225,
+          142.898541,
+          284.259375,
+          284.239208,
+          247.763583
+        ]
+      ],
+      "tokens": 4039,
+      "wall_seconds": 43.21,
+      "peak_footprint_bytes": 1990510200,
+      "max_rss_bytes": 1218478080
+    },
+    "focus8": {
+      "elements": 56361984,
+      "errors": [
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 4191,
+          "max_abs": 0.03125,
+          "relative_l2": 4.512345836431626e-05
+        },
+        {
+          "changed": 4191,
+          "max_abs": 0.03125,
+          "relative_l2": 4.512345836431626e-05
+        },
+        {
+          "changed": 4191,
+          "max_abs": 0.03125,
+          "relative_l2": 4.512345836431626e-05
+        }
+      ],
+      "max_qkv": [
+        12.3125,
+        13.25,
+        77.5
+      ],
+      "median_ms": [
+        965.019125,
+        790.2233749999999,
+        964.795916,
+        1789.188667,
+        1805.003417,
+        2672.795667
+      ],
+      "names": [
+        "wide_fp32",
+        "prepacked_qk",
+        "skip_rescale",
+        "key32",
+        "key32_qk",
+        "key32_skip"
+      ],
+      "times_ms": [
+        [
+          999.223542,
+          1002.208333,
+          963.58475,
+          965.019125,
+          1016.3069579999999,
+          655.201458,
+          656.8294999999999
+        ],
+        [
+          776.121792,
+          814.667459,
+          854.250167,
+          790.2233749999999,
+          815.4878749999999,
+          538.176792,
+          551.269792
+        ],
+        [
+          970.850583,
+          1040.955333,
+          958.4281249999999,
+          964.795916,
+          1035.004375,
+          659.139458,
+          645.742459
+        ],
+        [
+          1800.0812079999998,
+          1800.225417,
+          1830.753291,
+          1789.188667,
+          1583.733542,
+          1349.0785,
+          1309.226125
+        ],
+        [
+          1852.1092079999999,
+          1869.557,
+          1821.0667919999999,
+          1805.003417,
+          1710.564417,
+          1678.027,
+          1310.698666
+        ],
+        [
+          3100.8197499999997,
+          3482.848,
+          2597.685042,
+          2672.795667,
+          3486.456333,
+          2436.552625,
+          1113.530042
+        ]
+      ],
+      "tokens": 7863,
+      "wall_seconds": 79.74,
+      "peak_footprint_bytes": 3020261224,
+      "max_rss_bytes": 1622016000
+    },
+    "checked8": {
+      "checked_heads": 56,
+      "elements": 56361984,
+      "errors": [
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "max_abs": 0.0,
+          "relative_l2": 0.0
+        }
+      ],
+      "max_qkv": [
+        12.3125,
+        13.25,
+        77.5
+      ],
+      "median_ms": [
+        545.083042,
+        363.52725000000004,
+        429.804416
+      ],
+      "names": [
+        "wide_fp32",
+        "prepacked_qk",
+        "checked_qk"
+      ],
+      "times_ms": [
+        [
+          328.72425,
+          577.0929169999999,
+          578.789667,
+          558.8406249999999,
+          545.083042,
+          410.319375,
+          398.214625
+        ],
+        [
+          325.20241599999997,
+          475.756791,
+          499.740708,
+          490.438375,
+          363.52725000000004,
+          337.94287499999996,
+          337.64
+        ],
+        [
+          317.867875,
+          443.451375,
+          463.59187499999996,
+          475.3795,
+          329.77325,
+          429.804416,
+          336.24425
+        ]
+      ],
+      "tokens": 7863,
+      "wall_seconds": 15.97,
+      "peak_footprint_bytes": 3021522552,
+      "max_rss_bytes": 1442037760
+    }
+  },
+  "abba": {
+    "abba8": {
+      "baseline_seconds": [
+        16.857447167,
+        17.671045958
+      ],
+      "changed": 0,
+      "elements": 42271488,
+      "half_qk_seconds": [
+        16.869832208,
+        16.660112625
+      ],
+      "layers": 8,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "tokens": 7863,
+      "wall_seconds": 77.68,
+      "peak_footprint_bytes": 3473918712,
+      "max_rss_bytes": 2345959424,
+      "baseline_median_seconds": 17.2642465625,
+      "half_qk_median_seconds": 16.7649724165
+    },
+    "checked-abba8": {
+      "baseline_seconds": [
+        16.95598725,
+        19.275330625
+      ],
+      "changed": 0,
+      "elements": 42271488,
+      "half_qk_seconds": [
+        16.772847375,
+        16.79288575
+      ],
+      "layers": 8,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "tokens": 7863,
+      "wall_seconds": 72.54,
+      "peak_footprint_bytes": 3406629576,
+      "max_rss_bytes": 2038611968,
+      "baseline_median_seconds": 18.1156589375,
+      "half_qk_median_seconds": 16.7828665625
+    },
+    "checked-repeat8": {
+      "baseline_seconds": [
+        9.289959959,
+        9.302276375
+      ],
+      "changed": 0,
+      "elements": 42271488,
+      "half_qk_seconds": [
+        8.842019167,
+        8.859603959
+      ],
+      "layers": 8,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "tokens": 7863,
+      "wall_seconds": 37.12,
+      "peak_footprint_bytes": 4311403760,
+      "max_rss_bytes": 3035660288,
+      "baseline_median_seconds": 9.296118167,
+      "half_qk_median_seconds": 8.850811563
+    }
+  },
+  "normal": {
+    "normal-0": {
+      "elements": 42271488,
+      "layers": 8,
+      "output_hash": "08841d8fa01c3f53",
+      "seconds": 19.262094125,
+      "tokens": 7863,
+      "wall_seconds": 19.53,
+      "peak_footprint_bytes": 3145304584,
+      "max_rss_bytes": 1875132416
+    },
+    "normal-2": {
+      "elements": 42271488,
+      "layers": 8,
+      "output_hash": "08841d8fa01c3f53",
+      "seconds": 23.613436583,
+      "tokens": 7863,
+      "wall_seconds": 23.89,
+      "peak_footprint_bytes": 3145124336,
+      "max_rss_bytes": 1874968576
+    }
+  },
+  "render": {
+    "pair-0": {
+      "condition_seconds": 2.588116167,
+      "decode_seconds": 25.570950834,
+      "denoise_seconds": 35.380446291,
+      "height": 2432,
+      "prepare_seconds": 0.226288,
+      "q4_cpu_mode": null,
+      "q4_prefetch": false,
+      "request_seconds": 65.196936792,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        35.143982916
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 65.37,
+      "peak_footprint_bytes": 2493745216,
+      "max_rss_bytes": 5161697280,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c"
+    },
+    "pair-2": {
+      "condition_seconds": 2.309913209,
+      "decode_seconds": 56.940721,
+      "denoise_seconds": 25.652195417,
+      "height": 2432,
+      "prepare_seconds": 0.228454208,
+      "q4_cpu_mode": null,
+      "q4_prefetch": false,
+      "request_seconds": 85.165409458,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        25.415270167
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 85.18,
+      "peak_footprint_bytes": 2553186344,
+      "max_rss_bytes": 5318148096,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c"
+    },
+    "scope": "Same 4MP BF16 checkpoint/prompt/seed/source latent, final scheduler step (50 layers), CPU half, wide staging, activation reuse, VAE half8 batch4 and prefetch. Only checked QK differs. H3 rollout baseline; candidate had no competing generator observed during denoise boundary check, new H3 compare during VAE. Different load, not controlled. Exact PNG and latent, also exact against historical BF16 reference refinement. Swap unchanged or decreased. Tuning build before normal opt-in promotion."
+  },
+  "research": [
+    {
+      "repo": "metal-flash-attention",
+      "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+      "reviewed": "Sources/FlashAttention/Attention/AttentionDescriptor/AttentionDescriptor+Precisions.swift; mixed precision effects on M1/M4. Existing clone inspected; independent kernels, no dependency added."
+    }
+  ],
+  "scope": "Actual 4039/7863 token BF16 first-layer QKV. All profiles contended, comparisons include conversion when prepacked/checked. Checked mode converts only heads where scaled FP16 (1024x) restores all finite BF16 input bits; otherwise retain original head. Softmax and accumulators FP32, original 16-key order. 8-layer ABBA uses real activations, CPU half and prefetch, compact reuse, wide staging both sides. abba8 uses unchecked fused QK conversion 32x, checked-abba8 and checked-repeat8 use roundtrip check. Repeat no competing generator observed at start/end, tight times. Normal separate-process tests used H3-contended GPU; hashes equal but speed not controlled.",
+  "decision": "Checked mode now opt-in in normal native-metal: P_IMAGE_HALF_QK=2, Apple M1 Max, publisher BF16, >=2048 tokens, activation reuse and supported 256-thread pipeline. Extra flag capacity 224 bytes (56 heads), Q/K conversion in place. Default unchanged. Unchecked mode 1, probability/value half, larger key tiles and rescale skipping remain tuning-only. Full 8MP render, full eight-step generation and Q4 checked mode not qualified."
+}

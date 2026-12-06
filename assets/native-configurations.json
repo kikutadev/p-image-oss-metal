@@ -1,0 +1,607 @@
+{
+  "machine": "Apple M1 Max · 32 GiB",
+  "groups": [
+    {
+      "id": "presets",
+      "title": "Curated presets · 4MP",
+      "width": 1664,
+      "height": 2432,
+      "scope": "Full 8-step generation; same prompt/seed, varying GPU load. Quality and Compact are qualified; Speed and Draft are experimental. No guaranteed speed ranking.",
+      "reference": "SSIM vs the original BF16 image. Speed and Compact are Q4; Draft is approximate. Checkpoint capacity is not RAM.",
+      "rows": [
+        {
+          "id": "quality",
+          "label": "Quality",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 351.0422335,
+          "footprint_bytes": 2504233808,
+          "rss_bytes": 5131780096,
+          "ssim": 1.0,
+          "source": "independent-metal-presets-benchmark.json",
+          "note": "New full CLI run, 400 layers. Exact BF16 reference PNG and latent; timing load varied.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 37.68914487212896
+        },
+        {
+          "id": "speed",
+          "label": "Speed (experimental)",
+          "settings": {
+            "model": "q4",
+            "profile": "balanced",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": null,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-speed-preset-benchmark.json",
+          "note": "Historical GPU Q4 route: 271.45 s with older decoder. New Speed failed/cancelled; no completed full-run measurements.",
+          "samples": 0,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "compact",
+          "label": "Compact",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 311.151961084,
+          "footprint_bytes": 2532201944,
+          "rss_bytes": 5119934464,
+          "ssim": 0.7025700242711873,
+          "source": "independent-metal-presets-benchmark.json",
+          "note": "New full CLI run, 400 layers. Exact Q4 reference PNG and latent; BF16 differs. Metal interactivity retry recovered.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "draft",
+          "label": "Draft (approximate)",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "wide",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": 3,
+            "reuse_max_rel_l2": null
+          },
+          "seconds": 386.832121458,
+          "footprint_bytes": 2577748648,
+          "rss_bytes": 5127733248,
+          "ssim": 0.8788529016746012,
+          "source": "independent-metal-residual-benchmark.json",
+          "note": "Historical wide/reuse3 run; 358 layers. Approximate output. Different load from new runs.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 37.68914487212896
+        }
+      ],
+      "operation": "generate",
+      "steps": 8
+    },
+    {
+      "id": "generate",
+      "title": "4MP · full generation",
+      "width": 1664,
+      "height": 2432,
+      "scope": "8 steps; same prompt/seed, variable GPU load; historical runs, not a controlled race.",
+      "reference": "BF16 reference PNG (SSIM measures similarity, not artistic quality).",
+      "rows": [
+        {
+          "id": "bf16-wide",
+          "label": "BF16 · wide",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "wide",
+            "checked_attention": false,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 483.483284625,
+          "footprint_bytes": 2502379536,
+          "rss_bytes": 5128028160,
+          "ssim": 1.0,
+          "source": "independent-metal-residual-benchmark.json",
+          "note": "Exact reference PNG; all 400 layers. BF16 checkpoint ~37.7 GiB.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "bf16-reuse3",
+          "label": "BF16 · reuse step 3",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "wide",
+            "checked_attention": false,
+            "reuse_step": 3,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 386.832121458,
+          "footprint_bytes": 2577748648,
+          "rss_bytes": 5127733248,
+          "ssim": 0.8788529016746012,
+          "source": "independent-metal-residual-benchmark.json",
+          "note": "Approximate; 358 layers, local details change.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "q4-fast",
+          "label": "Q4 · fast",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 445.178115333,
+          "footprint_bytes": 2536949728,
+          "rss_bytes": 5313363968,
+          "ssim": 0.7025700242711873,
+          "source": "independent-metal-ui-benchmark.json",
+          "note": "Q4 checkpoint ~10.9 GiB; exact historical Q4 PNG, not BF16. Same seed, different precision.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "quality_source": "independent-metal-model-similarity.json"
+        }
+      ],
+      "operation": "generate",
+      "steps": 8
+    },
+    {
+      "id": "refine",
+      "title": "4MP · latent refinement",
+      "width": 1664,
+      "height": 2432,
+      "scope": "One final step; same input latent, prompt and seed; varying GPU load.",
+      "reference": "BF16 reference refinement PNG.",
+      "rows": [
+        {
+          "id": "refine-wide",
+          "label": "BF16 · wide",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "wide",
+            "checked_attention": false,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 65.196936792,
+          "footprint_bytes": 2493745216,
+          "rss_bytes": 5161697280,
+          "ssim": 1.0,
+          "source": "independent-metal-mixed-attention-benchmark.json",
+          "note": "Exact reference PNG and latent.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "refine-checked",
+          "label": "BF16 · checked Q/K",
+          "settings": {
+            "model": "bf16",
+            "profile": "fast",
+            "attention_staging": "wide",
+            "checked_attention": true,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 85.165409458,
+          "footprint_bytes": 2553186344,
+          "rss_bytes": 5318148096,
+          "ssim": 1.0,
+          "source": "independent-metal-mixed-attention-benchmark.json",
+          "note": "Exact reference PNG and latent; denoise faster in this run, VAE slower.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        }
+      ],
+      "operation": "refine",
+      "steps": 1
+    },
+    {
+      "id": "decode",
+      "title": "8MP · VAE decode only",
+      "width": 3456,
+      "height": 2304,
+      "scope": "Same saved latent, half8 VAE, 36 layers; mixed GPU load. Median and range when repeated. No text/DiT time included.",
+      "reference": "64px overlap reference PNG.",
+      "rows": [
+        {
+          "id": "o64-b4",
+          "label": "64px · batch 4",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4
+          },
+          "seconds": 105.51282143750001,
+          "footprint_bytes": 870657744.0,
+          "rss_bytes": 4652998656.0,
+          "ssim": 1.0,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reference overlap; exact PNG. 216 tiles.",
+          "samples": 2,
+          "seconds_min": 53.157847583,
+          "seconds_max": 157.867795292
+        },
+        {
+          "id": "o64-b8",
+          "label": "64px · batch 8",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 8
+          },
+          "seconds": 139.580131604,
+          "footprint_bytes": 975474084.0,
+          "rss_bytes": 3985129472.0,
+          "ssim": 1.0,
+          "source": "independent-metal-vae-overlap-benchmark.json",
+          "note": "Reference overlap; exact PNG. 216 tiles.",
+          "samples": 2,
+          "seconds_min": 130.200322125,
+          "seconds_max": 148.959941083
+        },
+        {
+          "id": "o64-b16",
+          "label": "64px · batch 16",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 16
+          },
+          "seconds": 57.511983416999996,
+          "footprint_bytes": 1246513948.0,
+          "rss_bytes": 3520520192.0,
+          "ssim": 1.0,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reference overlap; exact PNG. 216 tiles.",
+          "samples": 2,
+          "seconds_min": 57.008727125,
+          "seconds_max": 58.015239709
+        },
+        {
+          "id": "o48-b4",
+          "label": "48px · batch 4",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 48,
+            "vae_batch": 4
+          },
+          "seconds": 61.189916291,
+          "footprint_bytes": 808079608,
+          "rss_bytes": 5117329408,
+          "ssim": 0.9852790676966512,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reduced overlap; local details may differ. 187 tiles.",
+          "samples": 1,
+          "seconds_min": 61.189916291,
+          "seconds_max": 61.189916291
+        },
+        {
+          "id": "o48-b8",
+          "label": "48px · batch 8",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 48,
+            "vae_batch": 8
+          },
+          "seconds": 103.432156917,
+          "footprint_bytes": 903745712,
+          "rss_bytes": 2970009600,
+          "ssim": 0.9852790676966512,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reduced overlap; local details may differ. 187 tiles.",
+          "samples": 1,
+          "seconds_min": 103.432156917,
+          "seconds_max": 103.432156917
+        },
+        {
+          "id": "o48-b16",
+          "label": "48px · batch 16",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 48,
+            "vae_batch": 16
+          },
+          "seconds": 163.222436375,
+          "footprint_bytes": 1121144696,
+          "rss_bytes": 2436481024,
+          "ssim": 0.9852790676966512,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reduced overlap; local details may differ. 187 tiles.",
+          "samples": 1,
+          "seconds_min": 163.222436375,
+          "seconds_max": 163.222436375
+        },
+        {
+          "id": "o32-b4",
+          "label": "32px · batch 4",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 32,
+            "vae_batch": 4
+          },
+          "seconds": 107.574250708,
+          "footprint_bytes": 791430968,
+          "rss_bytes": 3595927552,
+          "ssim": 0.9847853496201012,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reduced overlap; local details may differ. 176 tiles.",
+          "samples": 1,
+          "seconds_min": 107.574250708,
+          "seconds_max": 107.574250708
+        },
+        {
+          "id": "o32-b8",
+          "label": "32px · batch 8",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 32,
+            "vae_batch": 8
+          },
+          "seconds": 116.0582410625,
+          "footprint_bytes": 894045472.0,
+          "rss_bytes": 3730374656.0,
+          "ssim": 0.9847853496201012,
+          "source": "independent-metal-vae-overlap-benchmark.json",
+          "note": "Reduced overlap; local details may differ. 176 tiles.",
+          "samples": 2,
+          "seconds_min": 115.866041416,
+          "seconds_max": 116.250440709
+        },
+        {
+          "id": "o32-b16",
+          "label": "32px · batch 16",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 32,
+            "vae_batch": 16
+          },
+          "seconds": 84.533656334,
+          "footprint_bytes": 1098779240,
+          "rss_bytes": 4576313344,
+          "ssim": 0.9847853496201012,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "Reduced overlap; local details may differ. 176 tiles.",
+          "samples": 1,
+          "seconds_min": 84.533656334,
+          "seconds_max": 84.533656334
+        }
+      ],
+      "operation": "decode"
+    },
+    {
+      "id": "decode-low",
+      "title": "8MP · lower-load observations",
+      "width": 3456,
+      "height": 2304,
+      "scope": "Separate observations from the same matrix with no named competing generator at sampled boundaries; not a controlled GPU benchmark.",
+      "reference": "64px overlap reference PNG.",
+      "rows": [
+        {
+          "id": "low-o64-b4",
+          "label": "64px · batch 4",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4
+          },
+          "seconds": 53.157847583,
+          "footprint_bytes": 878349864,
+          "rss_bytes": 5131255808,
+          "ssim": 1.0,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "No competing H3/Anima process observed at sampled boundaries; not guaranteed isolated.",
+          "samples": 1,
+          "seconds_min": 53.157847583,
+          "seconds_max": 53.157847583
+        },
+        {
+          "id": "low-o64-b16",
+          "label": "64px · batch 16",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 16
+          },
+          "seconds": 57.511983416999996,
+          "footprint_bytes": 1246513948.0,
+          "rss_bytes": 3520520192.0,
+          "ssim": 1.0,
+          "source": "independent-metal-config-matrix-benchmark.json",
+          "note": "No competing H3/Anima process observed at sampled boundaries; not guaranteed isolated.",
+          "samples": 2,
+          "seconds_min": 57.008727125,
+          "seconds_max": 58.015239709
+        }
+      ],
+      "operation": "decode"
+    },
+    {
+      "id": "decode4",
+      "title": "4MP · VAE precision",
+      "width": 1664,
+      "height": 2432,
+      "scope": "Same retained latent; prefetch, batch 8, overlap 64. Historical quiet-boundary runs; Half32 sampled once.",
+      "reference": "Original BF16 decoder PNG.",
+      "rows": [
+        {
+          "id": "precision-bf16",
+          "label": "BF16 · 64px / batch 8",
+          "settings": {
+            "vae_precision": "bf16",
+            "vae_overlap": 64,
+            "vae_batch": 8
+          },
+          "seconds": 27.525369896,
+          "footprint_bytes": 723529556.0,
+          "rss_bytes": 5129551872.0,
+          "ssim": 1.0,
+          "source": "independent-metal-sync-benchmark.json",
+          "note": "Exact reference PNG.",
+          "samples": 2,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "precision-half8",
+          "label": "HALF8 · 64px / batch 8",
+          "settings": {
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 8
+          },
+          "seconds": 21.9622729995,
+          "footprint_bytes": 763276348.0,
+          "rss_bytes": 5129224192.0,
+          "ssim": 1.0,
+          "source": "independent-metal-sync-benchmark.json",
+          "note": "Exact reference PNG.",
+          "samples": 2,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "precision-half32",
+          "label": "HALF32 · 64px / batch 8",
+          "settings": {
+            "vae_precision": "half32",
+            "vae_overlap": 64,
+            "vae_batch": 8
+          },
+          "seconds": 23.14888325,
+          "footprint_bytes": 769461536,
+          "rss_bytes": 5129060352,
+          "ssim": 1.0,
+          "source": "independent-metal-sync-benchmark.json",
+          "note": "Exact reference PNG.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        }
+      ],
+      "operation": "decode"
+    },
+    {
+      "id": "stack",
+      "title": "4MP · weight cache diagnostic",
+      "width": 1664,
+      "height": 2432,
+      "scope": "8 real DiT layers × 3 passes; median per pass excludes setup. No final image or per-mode peak memory.",
+      "reference": "Identical intermediate activation words in both modes; no image SSIM.",
+      "rows": [
+        {
+          "id": "stream",
+          "label": "Q4 · streaming",
+          "settings": {
+            "model": "q4",
+            "profile": "balanced",
+            "resident_blocks": 0
+          },
+          "seconds": 5.688193417,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-residency-gemm-benchmark.json",
+          "note": "No resident cache. Setup included separately.",
+          "samples": 3,
+          "seconds_min": null,
+          "seconds_max": null,
+          "additional_bytes": 0,
+          "setup_seconds": 0.084439
+        },
+        {
+          "id": "resident4",
+          "label": "Q4 · 4 resident blocks",
+          "settings": {
+            "model": "q4",
+            "profile": "balanced",
+            "resident_blocks": 4
+          },
+          "seconds": 5.568304667,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-residency-gemm-benchmark.json",
+          "note": "Exact intermediate words; extra immutable weight buffers.",
+          "samples": 3,
+          "seconds_min": null,
+          "seconds_max": null,
+          "additional_bytes": 3082901504,
+          "setup_seconds": 0.307068791
+        }
+      ],
+      "operation": "stack"
+    }
+  ]
+}

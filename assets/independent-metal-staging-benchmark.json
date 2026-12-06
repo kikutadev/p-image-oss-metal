@@ -1,0 +1,758 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "screen": {
+    "4": {
+      "elements": 28951552,
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "heads": 56,
+      "median_ms": [
+        152.358334,
+        160.81562499999998,
+        141.19737500000002,
+        146.3135,
+        146.003667,
+        226.595375,
+        124.314959,
+        199.561291,
+        133.914458,
+        147.52741699999999,
+        136.859083,
+        129.199416,
+        195.919542,
+        154.45279200000002,
+        194.569625,
+        127.16791699999999,
+        128.936958,
+        150.803834,
+        188.160042
+      ],
+      "names": [
+        "attention_shared4",
+        "attention_register4",
+        "attention_register4_pad8",
+        "attention_register4_pad16",
+        "attention_register4_pad32",
+        "attention_register2_pad8",
+        "attention_register8_pad8",
+        "attention_ping4_pad8",
+        "attention_ping8_pad8",
+        "attention_ping8_pad0",
+        "attention_ping8_pad16",
+        "attention_load2_g8",
+        "attention_load2_g4",
+        "attention_load3_g8",
+        "attention_load3_g4",
+        "attention_wide1_g8",
+        "attention_wide2_g8",
+        "attention_wide3_g8",
+        "attention_wide2_g4"
+      ],
+      "times_ms": [
+        [
+          149.49425,
+          149.701709,
+          152.358334,
+          167.40337499999998,
+          168.91725
+        ],
+        [
+          150.378542,
+          155.534708,
+          160.81562499999998,
+          162.508208,
+          177.478833
+        ],
+        [
+          126.34308399999999,
+          139.44650000000001,
+          141.19737500000002,
+          148.777583,
+          170.526875
+        ],
+        [
+          102.547167,
+          145.41758299999998,
+          146.3135,
+          158.911167,
+          162.88587500000003
+        ],
+        [
+          102.144584,
+          108.811833,
+          146.003667,
+          151.94954199999998,
+          155.455917
+        ],
+        [
+          187.0075,
+          226.473208,
+          226.595375,
+          232.677625,
+          237.33075
+        ],
+        [
+          113.59525,
+          116.07545800000001,
+          124.314959,
+          125.75025000000001,
+          139.15112499999998
+        ],
+        [
+          183.60999999999999,
+          185.945708,
+          199.561291,
+          211.313583,
+          216.470041
+        ],
+        [
+          91.848,
+          114.359458,
+          133.914458,
+          135.76254200000002,
+          136.765375
+        ],
+        [
+          134.395083,
+          144.44575,
+          147.52741699999999,
+          152.381292,
+          156.924708
+        ],
+        [
+          93.18887500000001,
+          124.968208,
+          136.859083,
+          153.758084,
+          156.46591700000002
+        ],
+        [
+          96.652292,
+          98.788667,
+          129.199416,
+          132.02054099999998,
+          138.892791
+        ],
+        [
+          129.86025,
+          133.068292,
+          195.919542,
+          215.020667,
+          218.0905
+        ],
+        [
+          139.646,
+          148.59275,
+          154.45279200000002,
+          161.605458,
+          185.488667
+        ],
+        [
+          187.56375,
+          191.036625,
+          194.569625,
+          218.16829099999998,
+          228.916708
+        ],
+        [
+          114.868042,
+          114.93379200000001,
+          127.16791699999999,
+          129.384042,
+          139.410666
+        ],
+        [
+          127.436208,
+          127.88137499999999,
+          128.936958,
+          142.246375,
+          151.338208
+        ],
+        [
+          134.041292,
+          134.054916,
+          150.803834,
+          169.68391699999998,
+          173.33124999999998
+        ],
+        [
+          177.30475,
+          178.87687499999998,
+          188.160042,
+          223.368542,
+          226.802291
+        ]
+      ],
+      "tokens": 4039,
+      "wall_seconds": 24.22,
+      "peak_footprint_bytes": 1818445216,
+      "max_rss_bytes": 1046675456
+    },
+    "8": {
+      "elements": 56361984,
+      "exact": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "heads": 56,
+      "median_ms": [
+        508.678792,
+        532.450792,
+        517.214042,
+        565.144708,
+        495.28870800000004,
+        814.252833,
+        493.716459,
+        663.7559170000001,
+        474.85537500000004,
+        455.041834,
+        462.304958,
+        433.953916,
+        729.923125,
+        470.85575,
+        807.6875,
+        378.95166600000005,
+        497.875458,
+        439.123041,
+        679.9533749999999
+      ],
+      "names": [
+        "attention_shared4",
+        "attention_register4",
+        "attention_register4_pad8",
+        "attention_register4_pad16",
+        "attention_register4_pad32",
+        "attention_register2_pad8",
+        "attention_register8_pad8",
+        "attention_ping4_pad8",
+        "attention_ping8_pad8",
+        "attention_ping8_pad0",
+        "attention_ping8_pad16",
+        "attention_load2_g8",
+        "attention_load2_g4",
+        "attention_load3_g8",
+        "attention_load3_g4",
+        "attention_wide1_g8",
+        "attention_wide2_g8",
+        "attention_wide3_g8",
+        "attention_wide2_g4"
+      ],
+      "times_ms": [
+        [
+          389.557958,
+          496.768208,
+          508.678792,
+          565.6972089999999,
+          623.9455
+        ],
+        [
+          380.863209,
+          490.42570800000004,
+          532.450792,
+          534.5236669999999,
+          590.397667
+        ],
+        [
+          472.64320799999996,
+          509.18483299999997,
+          517.214042,
+          554.863667,
+          581.72775
+        ],
+        [
+          508.93825000000004,
+          520.399,
+          565.144708,
+          593.696875,
+          636.6487079999999
+        ],
+        [
+          475.952542,
+          487.42816700000003,
+          495.28870800000004,
+          601.088208,
+          614.5395420000001
+        ],
+        [
+          645.4795829999999,
+          790.166542,
+          814.252833,
+          918.747,
+          927.414708
+        ],
+        [
+          401.108417,
+          442.24733399999997,
+          493.716459,
+          508.755375,
+          514.5235
+        ],
+        [
+          552.829709,
+          656.909666,
+          663.7559170000001,
+          691.673417,
+          755.127083
+        ],
+        [
+          341.93325000000004,
+          414.99399999999997,
+          474.85537500000004,
+          501.029625,
+          526.3618749999999
+        ],
+        [
+          385.66925000000003,
+          444.60275,
+          455.041834,
+          460.310916,
+          465.34304199999997
+        ],
+        [
+          353.445625,
+          452.317667,
+          462.304958,
+          478.277042,
+          511.92779099999996
+        ],
+        [
+          369.585125,
+          414.880375,
+          433.953916,
+          445.635375,
+          460.2385
+        ],
+        [
+          617.8440830000001,
+          702.211833,
+          729.923125,
+          731.3825830000001,
+          747.7971660000001
+        ],
+        [
+          364.122708,
+          459.66675000000004,
+          470.85575,
+          506.47008400000004,
+          593.599958
+        ],
+        [
+          752.8617079999999,
+          773.0849159999999,
+          807.6875,
+          883.1252499999999,
+          908.632542
+        ],
+        [
+          327.695791,
+          354.194458,
+          378.95166600000005,
+          384.997708,
+          438.834209
+        ],
+        [
+          337.805708,
+          396.09875,
+          497.875458,
+          499.78695899999997,
+          572.424291
+        ],
+        [
+          349.61087499999996,
+          437.049958,
+          439.123041,
+          442.652708,
+          551.562458
+        ],
+        [
+          609.71325,
+          677.6430829999999,
+          679.9533749999999,
+          701.9137079999999,
+          726.677625
+        ]
+      ],
+      "tokens": 7863,
+      "wall_seconds": 73.12,
+      "peak_footprint_bytes": 2795046520,
+      "max_rss_bytes": 1282834432
+    }
+  },
+  "focused": {
+    "4": {
+      "elements": 28951552,
+      "exact": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "heads": 56,
+      "median_ms": [
+        163.739459,
+        135.312625,
+        136.189125,
+        153.754542
+      ],
+      "names": [
+        "attention_register8_pad8",
+        "attention_ping8_pad0",
+        "attention_load2_g8",
+        "attention_wide1_g8"
+      ],
+      "times_ms": [
+        [
+          134.891666,
+          163.739459,
+          203.366208,
+          135.733458,
+          133.340083,
+          256.885875,
+          119.041125,
+          169.160042,
+          190.610333
+        ],
+        [
+          134.217958,
+          126.18325,
+          149.476167,
+          155.283625,
+          230.398708,
+          109.303,
+          145.08491700000002,
+          135.312625,
+          132.21016699999998
+        ],
+        [
+          198.288875,
+          136.189125,
+          157.744792,
+          96.84774999999999,
+          137.543875,
+          96.89366600000001,
+          132.464792,
+          151.771416,
+          131.882209
+        ],
+        [
+          148.243917,
+          127.93491600000002,
+          179.29979200000002,
+          188.61283400000002,
+          153.754542,
+          121.895833,
+          271.938333,
+          123.541458,
+          155.800125
+        ]
+      ],
+      "tokens": 4039,
+      "wall_seconds": 11.96,
+      "peak_footprint_bytes": 1817085416,
+      "max_rss_bytes": 1045282816
+    },
+    "8": {
+      "elements": 56361984,
+      "exact": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "heads": 56,
+      "median_ms": [
+        649.2065,
+        723.071334,
+        677.823083,
+        617.708166
+      ],
+      "names": [
+        "attention_register8_pad8",
+        "attention_ping8_pad0",
+        "attention_load2_g8",
+        "attention_wide1_g8"
+      ],
+      "times_ms": [
+        [
+          645.375042,
+          651.586291,
+          650.362375,
+          659.357792,
+          646.9865420000001,
+          640.8921250000001,
+          648.369458,
+          649.2065,
+          651.4415
+        ],
+        [
+          723.071334,
+          732.766041,
+          721.6851250000001,
+          716.148,
+          713.725875,
+          726.466167,
+          732.918625,
+          729.503334,
+          715.991375
+        ],
+        [
+          678.3451660000001,
+          677.004542,
+          679.317041,
+          679.3958749999999,
+          677.823083,
+          680.435208,
+          675.0065830000001,
+          667.7010839999999,
+          671.194708
+        ],
+        [
+          617.708166,
+          618.2860000000001,
+          609.201125,
+          625.116125,
+          602.029458,
+          615.6949579999999,
+          627.9275829999999,
+          632.6107079999999,
+          607.63475
+        ]
+      ],
+      "tokens": 7863,
+      "wall_seconds": 32.79,
+      "peak_footprint_bytes": 2793244088,
+      "max_rss_bytes": 1281130496
+    }
+  },
+  "focused8_repeat": {
+    "elements": 56361984,
+    "exact": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "heads": 56,
+    "median_ms": [
+      358.36062499999997,
+      398.94033299999995,
+      390.513083,
+      346.32912500000003
+    ],
+    "names": [
+      "attention_register8_pad8",
+      "attention_ping8_pad0",
+      "attention_load2_g8",
+      "attention_wide1_g8"
+    ],
+    "times_ms": [
+      [
+        369.831833,
+        360.05195899999995,
+        349.589333,
+        358.36062499999997,
+        376.244625,
+        359.24195799999995,
+        355.08162500000003,
+        357.464292,
+        346.038125
+      ],
+      [
+        420.468416,
+        411.492167,
+        398.357917,
+        396.278208,
+        391.101208,
+        398.94033299999995,
+        402.33975,
+        401.91808299999997,
+        398.903083
+      ],
+      [
+        377.688584,
+        393.99679199999997,
+        405.51445800000005,
+        372.76883399999997,
+        390.513083,
+        370.333292,
+        384.991958,
+        390.55279199999995,
+        392.024
+      ],
+      [
+        356.390375,
+        352.589708,
+        363.944416,
+        341.06341699999996,
+        340.45599999999996,
+        346.32912500000003,
+        358.863584,
+        345.307959,
+        344.0405
+      ]
+    ],
+    "tokens": 7863,
+    "wall_seconds": 24.12,
+    "peak_footprint_bytes": 2793866680,
+    "max_rss_bytes": 1281753088
+  },
+  "resident": {
+    "resident": {
+      "cache_seconds": [
+        6.572611042,
+        5.023035166,
+        4.484102125
+      ],
+      "cache_setup_seconds": 1.3456705420000001,
+      "exact_elements": 65140992,
+      "extra_bytes": 4624352256,
+      "format": "PublisherBf16",
+      "layers": 8,
+      "passes": 3,
+      "resident_blocks": 6,
+      "stream_seconds": [
+        8.958196375,
+        8.803059917,
+        7.150379334
+      ],
+      "stream_setup_seconds": 0.15013425,
+      "tokens": 4039,
+      "wall_seconds": 43.16,
+      "peak_footprint_bytes": 7436867416,
+      "max_rss_bytes": 6597853184
+    },
+    "resident-repeat": {
+      "cache_seconds": [
+        7.068336708,
+        10.003987542,
+        6.683159209
+      ],
+      "cache_setup_seconds": 1.84616375,
+      "exact_elements": 65140992,
+      "extra_bytes": 4624352256,
+      "format": "PublisherBf16",
+      "layers": 8,
+      "passes": 3,
+      "resident_blocks": 6,
+      "stream_seconds": [
+        6.40918875,
+        7.048375166,
+        9.435368125
+      ],
+      "stream_setup_seconds": 0.157152583,
+      "tokens": 4039,
+      "wall_seconds": 49.14,
+      "peak_footprint_bytes": 7435081536,
+      "max_rss_bytes": 5416484864
+    }
+  },
+  "wide_abba": {
+    "wide-abba8": {
+      "baseline_seconds": [
+        13.200745375,
+        9.410672541
+      ],
+      "both_prefetch": true,
+      "exact_elements": 42271488,
+      "layers": 8,
+      "tokens": 7863,
+      "wide_seconds": [
+        9.27801225,
+        9.265057708
+      ],
+      "wall_seconds": 43.23,
+      "peak_footprint_bytes": 4513090824,
+      "max_rss_bytes": 2821013504,
+      "baseline_median_seconds": 11.305708958,
+      "wide_median_seconds": 9.271534979
+    },
+    "wide-abba8-repeat": {
+      "baseline_seconds": [
+        9.414406083,
+        9.406839917
+      ],
+      "both_prefetch": true,
+      "exact_elements": 42271488,
+      "layers": 8,
+      "tokens": 7863,
+      "wide_seconds": [
+        9.27756625,
+        9.268987583
+      ],
+      "wall_seconds": 38.07,
+      "peak_footprint_bytes": 4512009384,
+      "max_rss_bytes": 2819964928,
+      "baseline_median_seconds": 9.410623,
+      "wide_median_seconds": 9.273276916499999
+    }
+  },
+  "normal": {
+    "0": {
+      "elements": 42271488,
+      "layers": 8,
+      "output_hash": "08841d8fa01c3f53",
+      "seconds": 18.580129792,
+      "tokens": 7863,
+      "wall_seconds": 18.83,
+      "peak_footprint_bytes": 3145091544,
+      "max_rss_bytes": 1874821120,
+      "activation_capacity_bytes": 1183601664
+    },
+    "default": {
+      "elements": 42271488,
+      "layers": 8,
+      "output_hash": "08841d8fa01c3f53",
+      "seconds": 10.577877666,
+      "tokens": 7863,
+      "wall_seconds": 10.83,
+      "peak_footprint_bytes": 3144976832,
+      "max_rss_bytes": 1874722816,
+      "activation_capacity_bytes": 1183601664
+    }
+  },
+  "research": [
+    {
+      "repo": "metal-flash-attention",
+      "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+      "reviewed": "Attention descriptor precision and threadgroup tiling in existing clone; new kernels independently implemented; no runtime dependency"
+    }
+  ],
+  "scope": "Exact attention comparison on actual publisher BF16 first-block QKV at 4039 and 7863 tokens. Screens and focused tests had Anima/H3 activity; quiet8 filename is historical, not a quiet run. Eight-layer repeat ABBA had no competing generator observed at start/end, tightly clustered times. Both CPU half with weight prefetch. Residency tests were mixed load, no reliable speedup. Normal build separately executed with activation reuse, H3 overlap on baseline; no timing claim. No final PNG/full render measured this milestone.",
+  "decision": "Use wide128-bit staging by default only in normal native-metal build, Apple M1 Max, publisher BF16, >=7863 tokens and supported 256-thread workgroup. Existing register attention for smaller inputs/Q4. P_IMAGE_WIDE_ATTENTION=0/1 overrides choice on eligible register path. Threshold conservative, chosen at measured 8MP fixture; other sizes and full renders not measured. Other staging variants tuning-only."
+}

@@ -1,0 +1,117 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "renderer_revision": "2ea794f",
+  "generation_revision": "integration draft preceding saved-latent default",
+  "generation": {
+    "condition_seconds": 2.520506208,
+    "decode_seconds": 38.186531084,
+    "denoise_seconds": 403.902557333,
+    "evaluated_layers": 400,
+    "height": 2432,
+    "max_rss_bytes": 5313363968,
+    "peak_footprint_bytes": 2536949728,
+    "prepare_seconds": 0.147837542,
+    "q4_cpu_mode": 1,
+    "q4_prefetch": false,
+    "request_seconds": 445.178115333,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      63.661114916,
+      61.172049167,
+      30.120004209,
+      31.576693084,
+      27.738302584,
+      62.854834875,
+      67.247242208,
+      59.362179416
+    ],
+    "tokens": 83,
+    "width": 1664
+  },
+  "generation_quality": {
+    "exact_pixels_percent": 100.0,
+    "height": 2432,
+    "luma_ssim": 1.0,
+    "max_channel_error": 0,
+    "p95_channel_error": 0,
+    "p99_channel_error": 0,
+    "pixels": 4046848,
+    "psnr_db": null,
+    "region_xywh": null,
+    "rgb_mae": 0.0,
+    "rgb_rmse": 0.0,
+    "width": 1664,
+    "within_2_rgb_levels_percent": 100.0
+  },
+  "generation_png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+  "historical_generation": {
+    "request_seconds": 271.452438666,
+    "denoise_seconds": 230.689471416,
+    "decode_seconds": 35.589060959,
+    "peak_footprint_bytes": 2131202728,
+    "max_rss_bytes": 7820738560,
+    "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+  },
+  "refinement": {
+    "condition_seconds": 2.384528292,
+    "decode_seconds": 63.031806083,
+    "denoise_seconds": 27.561167291,
+    "evaluated_layers": 50,
+    "height": 2432,
+    "max_rss_bytes": 5152751616,
+    "peak_footprint_bytes": 2478327824,
+    "prepare_seconds": 0.210704208,
+    "q4_cpu_mode": null,
+    "q4_prefetch": false,
+    "request_seconds": 93.5460555,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      0.528718,
+      0.0
+    ],
+    "steps": 1,
+    "steps_seconds": [
+      27.340907542
+    ],
+    "tokens": 83,
+    "width": 1664
+  },
+  "refinement_png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+  "refinement_latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c",
+  "historical_refinement": {
+    "request_seconds": 117.860904292,
+    "denoise_seconds": 46.226699958,
+    "decode_seconds": 67.653469709,
+    "peak_footprint_bytes": 2723681032,
+    "max_rss_bytes": 5165039616,
+    "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+    "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c"
+  },
+  "verification": {
+    "generation": "POST native local GUI generation API, Q4 fast, 4MP eight steps, gallery registration; exact PNG relative to historical native Q4. No latent saved by pre-sidecar GUI build.",
+    "refinement": "Actual browser UI, same 4MP BF16 source latent and prompt, seed 42, fast profile, one refinement step, saved PNG and latent exact relative to historical native refinement; gallery parent and metrics verified.",
+    "http": "foreign Host 403, missing local header 403, unsupported edit 400, concurrent second request 400; no external binding",
+    "dependencies": "otool native binary shows system libraries and Metal framework only, no MLX",
+    "scope": "Different competing H3/Anima GPU loads; historical comparisons are not controlled speed tests. Renderer request_seconds (not process wall). Peak physical footprint and max RSS measured by macOS rusage APIs; not total system RAM."
+  }
+}

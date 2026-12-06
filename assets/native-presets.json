@@ -1,0 +1,91 @@
+[
+  {
+    "id": "quality",
+    "label": "Quality",
+    "description": "BF16 weights, every layer evaluated, reference overlap. Prioritizes fidelity while using qualified fast kernels.",
+    "checkpoint_gib": 37.68914487212896,
+    "settings": {
+      "model": "bf16",
+      "profile": "fast",
+      "attention_staging": "auto",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": null,
+      "reuse_max_rel_l2": null
+    },
+    "operations": [
+      "generate",
+      "refine"
+    ]
+  },
+  {
+    "id": "speed",
+    "label": "Speed (experimental)",
+    "description": "Q4 GPU expansion with packed-weight prefetch on M1 Max at high resolution, Half8 decoder, all layers and reference overlap. Historical fast path; current qualification interrupted. Compact is the verified alternative.",
+    "checkpoint_gib": 10.862402874976397,
+    "settings": {
+      "model": "q4",
+      "profile": "balanced",
+      "attention_staging": "auto",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": null,
+      "reuse_max_rel_l2": null
+    },
+    "operations": [
+      "generate",
+      "refine"
+    ],
+    "experimental": true
+  },
+  {
+    "id": "compact",
+    "label": "Compact",
+    "description": "Q4 CPU-prepared half operands at high resolution, all layers, reference overlap. Smaller checkpoint and bounded weight reads.",
+    "checkpoint_gib": 10.862402874976397,
+    "settings": {
+      "model": "q4",
+      "profile": "fast",
+      "attention_staging": "auto",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": null,
+      "reuse_max_rel_l2": null
+    },
+    "operations": [
+      "generate",
+      "refine"
+    ]
+  },
+  {
+    "id": "draft",
+    "label": "Draft (approximate)",
+    "description": "Experimental BF16 residual reuse at step 3: 42 fewer layers. Details can change; not a final-image setting.",
+    "checkpoint_gib": 37.68914487212896,
+    "settings": {
+      "model": "bf16",
+      "profile": "fast",
+      "attention_staging": "wide",
+      "checked_attention": false,
+      "resident_blocks": 0,
+      "vae_precision": "half8",
+      "vae_overlap": 64,
+      "vae_batch": 4,
+      "reuse_step": 3,
+      "reuse_max_rel_l2": null
+    },
+    "operations": [
+      "generate"
+    ],
+    "experimental": true
+  }
+]

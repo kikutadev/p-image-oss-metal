@@ -1,0 +1,1248 @@
+//! Independent text-to-image denoiser with prepared refined text and noise.
+//! FP32 scheduler and heads, BF16 core, no MLX calls.
+use super::*;
+use safetensors::tensor::{Dtype as ST, TensorView};
+const H: usize = 5376;
+pub const SIGMAS: [f64; 9] = [
+    1., 0.984753, 0.967905, 0.951688, 0.925372, 0.881923, 0.810083, 0.528718, 0.,
+];
+
+pub(super) struct Pipelines {
+    patch: ComputePipelineState,
+    norm: ComputePipelineState,
+    euler: ComputePipelineState,
+    apply_delta: ComputePipelineState,
+}
+impl Pipelines {
+    pub(super) fn new(p: &impl Fn(&str) -> Result<ComputePipelineState>) -> Result<Self> {
+        Ok(Self {
+            patch: p("patch_input")?,
+            norm: p("final_norm")?,
+            euler: p("patch_output_euler")?,
+            apply_delta: p("apply_middle_delta")?,
+        })
+    }
+}
+pub struct DenoiseInput<'a> {
+    pub text: &'a [u16],  // refined [text_tokens,5376] BF16
+    pub video: &'a [f32], // initial patchified [image_tokens,96]
+    pub audio: &'a [f32], // initial [4,32]
+    pub height: u32,      // latent grid, not pixels
+    pub width: u32,
+    /// Number of immutable expanded DiT blocks to keep across steps.
+    pub resident_blocks: usize,
+    /// Strictly descending noise levels, terminal zero. Inputs already contain noise at the first level.
+    pub sigmas: &'a [f64],
+}
+pub struct DenoiseResult {
+    pub video: Vec<f32>,
+    pub audio: Vec<f32>,
+    pub steps_seconds: Vec<f64>,
+    pub prepare_seconds: f64,
+    pub resident_blocks: usize,
+    pub q4_prefetch: bool,
+    pub q4_cpu_mode: Option<u8>,
+    pub evaluated_layers: usize,
+    pub residual_reuse_step: Option<usize>,
+    pub residual_reuse_requested: Option<usize>,
+    pub residual_head_relative_l2: Option<f64>,
+}
+// Request-local cache. No reuse across prompts, requests or seeds.
+struct MiddleCache {
+    snapshots: Option<[Buffer; 2]>,
+    reuse_step: usize, // zero-based
+    head_relative_l2: Option<f64>,
+    max_head_relative_l2: Option<f64>,
+    reused: bool,
+}
+fn head_distance(reference: &[u16], current: &[u16]) -> Result<f64> {
+    ensure!(reference.len() == current.len(), "head shape changed");
+    let (mut norm, mut err) = (0f64, 0f64);
+    for (&a, &b) in reference.iter().zip(current).step_by(97) {
+        let a = from_bf16(a) as f64;
+        let b = from_bf16(b) as f64;
+        norm += a * a;
+        err += (a - b) * (a - b);
+    }
+    ensure!(
+        norm.is_finite() && err.is_finite() && norm > 0.,
+        "invalid cached head"
+    );
+    Ok((err / norm).sqrt())
+}
+/// Mix a clean patchified latent with fresh seed noise, following the
+/// reference FP32 rounding order. Return the first remaining scheduler step.
+pub fn prepare_refinement(video: &mut [f32], clean: &[f32], steps: usize) -> Result<usize> {
+    ensure!((1..=7).contains(&steps), "refinement requires 1..=7 steps");
+    let first = 8 - steps;
+    mix_refinement(video, clean, SIGMAS[first])?;
+    Ok(first)
+}
+
+/// Validate a schedule before allocating or submitting GPU work.
+pub fn validate_sigmas(sigmas: &[f64]) -> Result<()> {
+    ensure!(
+        (2..=9).contains(&sigmas.len())
+            && sigmas.last() == Some(&0.)
+            && sigmas[..sigmas.len() - 1]
+                .iter()
+                .all(|x| x.is_finite() && *x > 0. && *x <= 1.)
+            && sigmas.windows(2).all(|w| (w[0] as f32) > (w[1] as f32))
+            && sigmas[sigmas.len() - 2] as f32 > 0.,
+        "expected 1..=8 descending noise levels in (0,1], followed by zero"
+    );
+    Ok(())
+}
+pub fn mix_refinement(video: &mut [f32], clean: &[f32], sigma: f64) -> Result<()> {
+    ensure!(
+        sigma.is_finite() && sigma > 0. && sigma < 1. && (sigma as f32) > 0. && (sigma as f32) < 1.,
+        "refinement sigma must be in (0,1)"
+    );
+    ensure!(
+        !video.is_empty()
+            && video.len() == clean.len()
+            && video.iter().chain(clean).all(|x| x.is_finite()),
+        "invalid refinement input"
+    );
+    let t = (1. - sigma) as f32;
+    for (noise, clean) in video.iter_mut().zip(clean) {
+        *noise = *clean * t + *noise * (1. - t);
+    }
+    ensure!(
+        video.iter().all(|x| x.is_finite()),
+        "nonfinite refinement input"
+    );
+    Ok(())
+}
+
+fn floats(view: TensorView<'_>, shape: &[usize]) -> Result<Vec<f32>> {
+    ensure!(
+        view.dtype() == ST::F32 && view.shape() == shape,
+        "unexpected FP32 tensor"
+    );
+    Ok(view
+        .data()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
+        .collect())
+}
+fn fbytes(x: &[f32]) -> &[u8] {
+    // F32 is padding-free, little-endian on the target host.
+    unsafe { std::slice::from_raw_parts(x.as_ptr().cast(), x.len() * 4) }
+}
+fn read_floats(b: &BufferRef) -> Vec<f32> {
+    // Called only after GPU command completion and before releasing buffer.
+    unsafe { std::slice::from_raw_parts(b.contents().cast::<f32>(), b.length() as usize / 4) }
+        .to_vec()
+}
+fn groups(x: u32) -> MTLSize {
+    MTLSize {
+        width: u64::from(x),
+        height: 1,
+        depth: 1,
+    }
+}
+fn time_embedding(cp: &Checkpoint, sigmas: &[f64]) -> Result<Vec<[f32; 16]>> {
+    let table = floats(cp.view("adaln_t_table")?, &[4097, 16])?;
+    Ok(sigmas[..sigmas.len() - 1]
+        .iter()
+        .map(|&sigma| {
+            let p = (1. - sigma) as f32 * 4096.;
+            let i = (p.floor() as usize).min(4095);
+            let f = p - i as f32;
+            std::array::from_fn(|j| table[i * 16 + j] * (1. - f) + table[(i + 1) * 16 + j] * f)
+        })
+        .collect())
+}
+fn timestep_project(cp: &Checkpoint, stem: &str, n: usize, temb: &[f32; 16]) -> Result<Vec<f32>> {
+    let w = cp.view(&format!("{stem}.weight"))?;
+    let b = floats(cp.view(&format!("{stem}.bias"))?, &[n])?;
+    let w = floats(w, &[n, 16])?;
+    Ok(w.as_chunks::<16>()
+        .0
+        .iter()
+        .zip(b)
+        .map(|(r, b)| {
+            // FP32 dot product with explicit multiply-add, bias last.
+            r.iter()
+                .zip(temb)
+                .fold(0.0f32, |a, (&x, &y)| x.mul_add(y, a))
+                + b
+        })
+        .collect())
+}
+fn modulation(cp: &Checkpoint, i: usize, t: &[f32; 16]) -> Result<[Vec<u16>; 6]> {
+    let m = timestep_project(cp, &format!("blocks.{i}.adaln_proj.linear"), 18 * H, t)?;
+    Ok(std::array::from_fn(|j| {
+        (0..3)
+            .flat_map(|r| {
+                m[(r * 6 + j) * H..(r * 6 + j + 1) * H]
+                    .iter()
+                    .map(|&v| bf16(v))
+            })
+            .collect()
+    }))
+}
+fn rotary(text: usize, h: u32, w: u32) -> (Vec<u32>, Vec<u16>, Vec<u16>) {
+    let area = f64::from(h * w).sqrt();
+    let axis = |n: u32| {
+        let ratio = f64::from(n) / area;
+        let left = (1. - ratio) / 2.;
+        let step = ((left + ratio) - left) / f64::from(n / 2);
+        (0..n / 2)
+            .map(|i| ((left + f64::from(i) * step) * 32.) as f32)
+            .collect::<Vec<_>>()
+    };
+    let xs = axis(w);
+    let ys = axis(h);
+    let mut pos = (0..text).map(|i| [i as f32, 0., 0.]).collect::<Vec<_>>();
+    let mut rows = vec![1; text];
+    for x in [xs[0], xs[xs.len() - 1]] {
+        for i in 0..2 {
+            pos.push([(text + i) as f32, 0., x]);
+            rows.push(2);
+        }
+    }
+    for y in ys {
+        for &x in &xs {
+            pos.push([text as f32, y, x]);
+            rows.push(0);
+        }
+    }
+    // Fixed publisher frequencies, shared with the existing oracle.
+    let f = [
+        0x3f800000, 0x3f0ff59a, 0x3ea1e89c, 0x3e361887, 0x3dcccccd, 0x3d6655c2, 0x3d0186e3,
+        0x3c91ad39, 0x3c23d70a, 0x3bb8449c, 0x3b4f3e38, 0x3ae91528, 0x3a83126f, 0x3a136a17,
+        0x39a5cb60, 0x393a7753,
+    ]
+    .map(f32::from_bits);
+    let mut cos = Vec::with_capacity(pos.len() * 96);
+    let mut sin = Vec::with_capacity(pos.len() * 96);
+    for p in pos {
+        for _ in 0..2 {
+            for a in p {
+                for v in f {
+                    let t = a * v;
+                    cos.push(bf16(t.cos()));
+                    sin.push(bf16(t.sin()));
+                }
+            }
+        }
+    }
+    (rows, cos, sin)
+}
+struct Head {
+    w: Buffer,
+    b: Buffer,
+}
+impl Runtime {
+    fn head(&self, cp: &Checkpoint, name: &str, n: usize, k: usize) -> Result<Head> {
+        let w = cp.view(&format!("{name}.weight"))?;
+        let b = cp.view(&format!("{name}.bias"))?;
+        ensure!(
+            w.dtype() == ST::F32 && w.shape() == [n, k] && b.dtype() == ST::F32 && b.shape() == [n],
+            "unexpected head {name}"
+        );
+        Ok(Head {
+            w: self.upload(w.data())?,
+            b: self.upload(b.data())?,
+        })
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn run_denoise_layers(
+        &self,
+        cp: &Checkpoint,
+        b: &mut block::CoreBlock,
+        resident: &[block::SpareCoreWeights],
+        streaming: &mut Option<block::SpareCoreWeights>,
+        spare: &mut Option<block::SpareCoreWeights>,
+        packed: &mut Option<block::PackedCoreWeights>,
+        temb: &[f32; 16],
+        layers: usize,
+    ) -> Result<()> {
+        ensure!(
+            layers > resident.len() && layers <= cp.block_count(),
+            "invalid core layer range"
+        );
+        let first_streamed = resident.len();
+        if !resident.is_empty() {
+            for (i, entry) in resident.iter().enumerate() {
+                if i > 0 {
+                    let tables = modulation(cp, i, temb)?;
+                    self.select_cached_core(
+                        b,
+                        entry,
+                        std::array::from_fn(|j| tables[j].as_slice()),
+                    )?;
+                }
+                self.run_core_block(b)?;
+            }
+            self.restore_streaming_weights(
+                b,
+                streaming.as_ref().context("missing stream weights")?,
+            );
+            let tables = modulation(cp, first_streamed, temb)?;
+            self.advance_core_block(
+                cp,
+                first_streamed,
+                b,
+                std::array::from_fn(|j| tables[j].as_slice()),
+            )?;
+        }
+        if let Some(spare) = spare.as_mut() {
+            for i in first_streamed..layers - 1 {
+                self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
+            }
+            self.run_core_block(b)?;
+        } else if let Some(packed) = packed.as_mut() {
+            for i in first_streamed..layers - 1 {
+                self.run_q4_prefetch_next(cp, b, packed, i + 1, || modulation(cp, i + 1, temb))?;
+            }
+            self.run_core_block(b)?;
+        } else {
+            for i in first_streamed..layers {
+                if i > first_streamed {
+                    let tables = modulation(cp, i, temb)?;
+                    self.advance_core_block(
+                        cp,
+                        i,
+                        b,
+                        std::array::from_fn(|j| tables[j].as_slice()),
+                    )?;
+                }
+                self.run_core_block(b)?;
+            }
+        }
+        if !resident.is_empty() {
+            // Prefetch may swap the streaming weight/norm buffers.
+            *streaming = Some(self.retain_streaming_weights(b));
+        }
+        Ok(())
+    }
+
+    // Only the selected source and target steps use this scheduler.
+    // Each prefetch advances both the activation and weight ownership.
+    // During reuse the next loaded weight is block 46, never block 4.
+    fn run_residual_step(
+        &self,
+        cp: &Checkpoint,
+        b: &mut block::CoreBlock,
+        spare: &mut block::SpareCoreWeights,
+        temb: &[f32; 16],
+        cache: &mut MiddleCache,
+        reuse: bool,
+    ) -> Result<bool> {
+        let n = u32::try_from(b.x.length() / 2)?;
+        let [head, tail] = cache
+            .snapshots
+            .as_ref()
+            .context("missing residual snapshots")?;
+        let guarded = reuse && cache.max_head_relative_l2.is_some();
+        for i in 0..4 {
+            if guarded && i == 3 {
+                self.run_core_block(b)?;
+                break;
+            }
+            let next = if reuse && i == 3 { 46 } else { i + 1 };
+            self.run_bf16_prefetch_next(cp, b, spare, next, || modulation(cp, next, temb))?;
+        }
+        let mut use_cache = reuse;
+        if reuse {
+            let current = if guarded { &b.output } else { &b.x };
+            let distance = head_distance(read_words(head), read_words(current))?;
+            cache.head_relative_l2 = Some(distance);
+            if let Some(max) = cache.max_head_relative_l2 {
+                use_cache = distance <= max;
+                let next = if use_cache { 46 } else { 4 };
+                let tables = modulation(cp, next, temb)?;
+                self.advance_core_block(
+                    cp,
+                    next,
+                    b,
+                    std::array::from_fn(|i| tables[i].as_slice()),
+                )?;
+            }
+        }
+        let sh = Shape { m: n, n: 0, k: 0 };
+        if use_cache {
+            self.dispatch(
+                &self.denoiser.apply_delta,
+                &[&b.x, head, tail],
+                sh,
+                groups(n.div_ceil(128)),
+                128,
+            )?;
+        } else {
+            // GPU work completed by prefetch; destination is exclusive.
+            if !reuse {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        b.x.contents().cast::<u8>(),
+                        head.contents().cast::<u8>(),
+                        b.x.length() as usize,
+                    );
+                }
+            }
+            for i in 4..46 {
+                self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
+            }
+            if !reuse {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        b.x.contents().cast::<u8>(),
+                        tail.contents().cast::<u8>(),
+                        b.x.length() as usize,
+                    );
+                }
+            }
+        }
+        for i in 46..49 {
+            self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
+        }
+        self.run_core_block(b)?;
+        Ok(use_cache)
+    }
+
+    pub fn denoise_text(
+        &self,
+        cp: &Checkpoint,
+        input: DenoiseInput<'_>,
+        mut on_step: impl FnMut(usize, f64),
+    ) -> Result<DenoiseResult> {
+        ensure!(
+            cp.block_count() == 50
+                && matches!(
+                    cp.format,
+                    Format::AffineQ4 { group: 64 } | Format::PublisherBf16
+                ),
+            "expected G64 Q4 or original BF16 core"
+        );
+        validate_sigmas(input.sigmas)?;
+        let (h, w) = (input.height, input.width);
+        ensure!(
+            (2..=512).contains(&h) && (2..=512).contains(&w) && h % 2 == 0 && w % 2 == 0,
+            "invalid latent grid"
+        );
+        #[cfg(not(feature = "native-gemm-tuning"))]
+        ensure!(
+            self.half_variant.is_none()
+                || cp.format == Format::PublisherBf16
+                || (self.q4_cpu && cp.format == (Format::AffineQ4 { group: 64 })),
+            "cpu8 requires BF16 or CPU-prepared G64 Q4 checkpoint"
+        );
+        let nt = input.text.len() / H;
+        let nv = (h * w / 4) as usize;
+        ensure!(
+            nt > 0
+                && input.text.len() == nt * H
+                && input.video.len() == nv * 96
+                && input.audio.len() == 128,
+            "invalid prepared input shapes"
+        );
+        let tokens = u32::try_from(nt + 4 + nv)?;
+        ensure!(tokens <= 16640, "too many tokens");
+        ensure!(
+            input.video.iter().chain(input.audio).all(|v| v.is_finite()),
+            "nonfinite noise"
+        );
+        // Bound this opt-in cache to 16 blocks (~11.5 GiB) on the current
+        // 32 GiB target. Cache capacity is not a process footprint claim.
+        ensure!(input.resident_blocks <= 16, "resident blocks must be 0..16");
+        let start = Instant::now();
+        let (rows, cos, sin) = rotary(nt, h, w);
+        let temb = time_embedding(cp, input.sigmas)?;
+        let mods = modulation(cp, 0, &temb[0])?;
+        let empty = vec![0u16; tokens as usize * H];
+        let mut b = self.core_block_render(
+            cp,
+            BlockInput {
+                tokens,
+                x: &empty,
+                rows: &rows,
+                cos: &cos,
+                sin: &sin,
+                modulation: std::array::from_fn(|i| mods[i].as_slice()),
+            },
+        )?;
+        drop(empty);
+        let vp = self.head(cp, "video_patch_proj", H, 96)?;
+        let ap = self.head(cp, "audio_patch_proj", H, 32)?;
+        let vo = self.head(cp, "final_layer.video_out", 96, H)?;
+        let ao = self.head(cp, "final_layer.audio_out", 32, H)?;
+        let norm = cp.view("final_layer.norm.weight")?;
+        ensure!(
+            norm.dtype() == ST::BF16 && norm.shape() == [H],
+            "invalid final norm"
+        );
+        let norm = self.upload(norm.data())?;
+        let final_hidden = self.buffer((nv + 4) * H * 4)?;
+        let video = self.upload(fbytes(input.video))?;
+        let audio = self.upload(fbytes(input.audio))?;
+        // BF16 reads directly into a spare dense set; optional Q4 prefetch
+        // reads into separate packed staging, then expands on the GPU.
+        let mut spare = if b.uses_cpu_weights() {
+            Some(self.spare_bf16_weights(&b)?)
+        } else {
+            None
+        };
+        let use_q4_prefetch =
+            if !b.uses_cpu_weights() && cp.format == (Format::AffineQ4 { group: 64 }) {
+                match std::env::var("P_IMAGE_Q4_PREFETCH") {
+                    Ok(v) if v == "1" => true,
+                    Ok(v) if v == "0" => false,
+                    Ok(_) => anyhow::bail!("P_IMAGE_Q4_PREFETCH must be 0 or 1"),
+                    Err(std::env::VarError::NotPresent) => {
+                        self.device_name() == "Apple M1 Max" && tokens >= 2048
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            } else {
+                false
+            };
+        let mut packed = if use_q4_prefetch {
+            Some(self.packed_core_weights(&b)?)
+        } else {
+            None
+        };
+        let resident = self.cache_core_weights(cp, &b, input.resident_blocks)?;
+        let mut streaming = (!resident.is_empty()).then(|| self.retain_streaming_weights(&b));
+        let mut cache = match std::env::var("P_IMAGE_RESIDUAL_REUSE_STEP") {
+            Err(std::env::VarError::NotPresent) => None,
+            Ok(v) => {
+                let step = v.parse::<usize>()?;
+                ensure!(
+                    (2..input.sigmas.len() - 1).contains(&step),
+                    "reuse requires an interior 1-based step"
+                );
+                ensure!(
+                    cp.format == Format::PublisherBf16
+                        && input.resident_blocks == 0
+                        && spare.is_some(),
+                    "residual reuse requires streamed BF16 and no resident cache"
+                );
+                let max_head_relative_l2 = match std::env::var("P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2")
+                {
+                    Ok(v) => {
+                        let value = v.parse::<f64>()?;
+                        ensure!(
+                            value.is_finite() && value >= 0.,
+                            "invalid residual reuse threshold"
+                        );
+                        Some(value)
+                    }
+                    Err(std::env::VarError::NotPresent) => None,
+                    Err(e) => return Err(e.into()),
+                };
+                Some(MiddleCache {
+                    snapshots: Some([
+                        self.buffer(tokens as usize * H * 2)?,
+                        self.buffer(tokens as usize * H * 2)?,
+                    ]),
+                    reuse_step: step - 1,
+                    head_relative_l2: None,
+                    max_head_relative_l2,
+                    reused: false,
+                })
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let mut evaluated_layers = 0;
+        let prepare_seconds = start.elapsed().as_secs_f64();
+        let mut steps_seconds = Vec::new();
+        for (step, embedding) in temb.iter().enumerate() {
+            let start = Instant::now();
+            if step > 0 {
+                let mods = modulation(cp, 0, embedding)?;
+                if let Some(first) = resident.first() {
+                    self.select_cached_core(
+                        &mut b,
+                        first,
+                        std::array::from_fn(|i| mods[i].as_slice()),
+                    )?;
+                } else {
+                    self.restart_core_block(
+                        cp,
+                        &mut b,
+                        std::array::from_fn(|i| mods[i].as_slice()),
+                    )?;
+                }
+            }
+            // Copy immutable text once per step into the exclusively owned
+            // shared input buffer, before any commands using it are submitted.
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    input.text.as_ptr(),
+                    b.x.contents().cast::<u16>(),
+                    input.text.len(),
+                );
+            }
+            self.submit(|cb| {
+                for (sample, head, m, n, k) in [
+                    (&audio, &ap, 4, 32, nt as u32),
+                    (&video, &vp, nv as u32, 96, nt as u32 + 4),
+                ] {
+                    Self::encode(
+                        cb,
+                        &self.denoiser.patch,
+                        &[sample, &head.w, &head.b, &b.x],
+                        Shape { m, n, k },
+                        groups((m * H as u32).div_ceil(4)),
+                        128,
+                    );
+                }
+            })?;
+            if let Some(c) = cache
+                .as_mut()
+                .filter(|c| step == c.reuse_step || step + 1 == c.reuse_step)
+            {
+                let reuse = step == c.reuse_step;
+                let used = self.run_residual_step(
+                    cp,
+                    &mut b,
+                    spare.as_mut().context("missing BF16 spare")?,
+                    embedding,
+                    c,
+                    reuse,
+                )?;
+                evaluated_layers += if used { 8 } else { 50 };
+                if reuse {
+                    c.snapshots = None;
+                    c.reused = used;
+                    eprintln!(
+                        "residual reuse step {}: skipped {} middle blocks, head relative L2 {:.6}",
+                        step + 1,
+                        if used { 42 } else { 0 },
+                        c.head_relative_l2.unwrap_or_default()
+                    );
+                }
+            } else {
+                self.run_denoise_layers(
+                    cp,
+                    &mut b,
+                    &resident,
+                    &mut streaming,
+                    &mut spare,
+                    &mut packed,
+                    embedding,
+                    50,
+                )?;
+                evaluated_layers += 50;
+            }
+            let m = timestep_project(cp, "final_layer.adaln_proj.linear", 2 * H, embedding)?;
+            let m = self.upload(fbytes(&m))?;
+            let t = (1. - input.sigmas[step]) as f32;
+            let ratio = input.sigmas[step + 1] as f32 / input.sigmas[step] as f32;
+            let factors = self.upload(fbytes(&[1. - t, ratio]))?;
+            self.submit(|cb| {
+                Self::encode(
+                    cb,
+                    &self.denoiser.norm,
+                    &[&b.output, &norm, &m, &final_hidden],
+                    Shape {
+                        m: (nv + 4) as u32,
+                        n: H as u32,
+                        k: nt as u32,
+                    },
+                    groups((nv + 4) as u32),
+                    128,
+                );
+                for (sample, head, m, n, k) in
+                    [(&audio, &ao, 4, 32, 0), (&video, &vo, nv as u32, 96, 4)]
+                {
+                    Self::encode(
+                        cb,
+                        &self.denoiser.euler,
+                        &[&final_hidden, &head.w, &head.b, &factors, sample],
+                        Shape { m, n, k },
+                        groups((m * n).div_ceil(4)),
+                        128,
+                    );
+                }
+            })?;
+            let seconds = start.elapsed().as_secs_f64();
+            steps_seconds.push(seconds);
+            on_step(step + 1, seconds);
+        }
+        let video = read_floats(&video);
+        let audio = read_floats(&audio);
+        ensure!(
+            video.iter().chain(&audio).all(|x| x.is_finite()),
+            "nonfinite denoise result"
+        );
+        Ok(DenoiseResult {
+            video,
+            audio,
+            steps_seconds,
+            prepare_seconds,
+            resident_blocks: input.resident_blocks,
+            q4_prefetch: packed.is_some(),
+            evaluated_layers,
+            residual_reuse_step: cache
+                .as_ref()
+                .filter(|c| c.reused)
+                .map(|c| c.reuse_step + 1),
+            residual_reuse_requested: cache.as_ref().map(|c| c.reuse_step + 1),
+            residual_head_relative_l2: cache.as_ref().and_then(|c| c.head_relative_l2),
+            q4_cpu_mode: (cp.format == (Format::AffineQ4 { group: 64 }) && b.uses_cpu_weights())
+                .then_some(self.q4_direct),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn head_distance_is_zero_for_equal_and_detects_changes() -> Result<()> {
+        let a = vec![bf16(1.0); 195];
+        assert_eq!(head_distance(&a, &a)?, 0.);
+        let b = vec![bf16(1.25); 195];
+        assert_eq!(head_distance(&a, &b)?, 0.25);
+        assert!(head_distance(&a, &b[..2]).is_err());
+        Ok(())
+    }
+    #[test]
+    fn middle_residual_preserves_fp32_difference_and_bf16_boundary() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let a = (0..1027)
+                .map(|i| bf16((i % 63 - 31) as f32 * 0.125))
+                .collect::<Vec<_>>();
+            let b = (0..1027)
+                .map(|i| bf16((i % 37 - 18) as f32 * 0.03125))
+                .collect::<Vec<_>>();
+            let x = (0..1027)
+                .map(|i| bf16((i % 101 - 50) as f32 * 0.0625))
+                .collect::<Vec<_>>();
+            let expected = x
+                .iter()
+                .zip(&a)
+                .zip(&b)
+                .map(|((&x, &a), &b)| bf16(from_bf16(x) + (from_bf16(b) - from_bf16(a))))
+                .collect::<Vec<_>>();
+            let aa = gpu.upload(words_as_bytes(&a))?;
+            let bb = gpu.upload(words_as_bytes(&b))?;
+            let xx = gpu.upload(words_as_bytes(&x))?;
+            let n = x.len() as u32;
+            gpu.dispatch(
+                &gpu.denoiser.apply_delta,
+                &[&xx, &aa, &bb],
+                Shape { m: n, n: 0, k: 0 },
+                groups(n.div_ceil(128)),
+                128,
+            )?;
+            assert_eq!(read_words(&xx), expected);
+            Ok(())
+        })
+    }
+    #[test]
+    #[ignore = "requires real 4 MP fixture and installed checkpoint"]
+    fn resident_real_4mp() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let p = std::path::PathBuf::from(std::env::var("P_IMAGE_NATIVE_4MP_FIXTURE")?);
+            let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+                "P_IMAGE_TEST_CHECKPOINT",
+            )?))?;
+            let count = std::env::var("P_IMAGE_TEST_RESIDENT")?.parse::<usize>()?;
+            ensure!((1..8).contains(&count), "test cache must hold 1..7 layers");
+            let words = |name: &str| -> Result<Vec<u16>> {
+                let raw = std::fs::read(p.join(format!("{name}.bf16")))?;
+                ensure!(raw.len().is_multiple_of(2), "invalid fixture");
+                Ok(raw
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|v| u16::from_le_bytes(*v))
+                    .collect())
+            };
+            let x = words("x")?;
+            let cos = words("cos")?;
+            let sin = words("sin")?;
+            let raw = std::fs::read(p.join("rows.u32"))?;
+            let rows = raw
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|v| u32::from_le_bytes(*v))
+                .collect::<Vec<_>>();
+            ensure!(rows.len() == 4039, "requires real 4 MP fixture");
+            let temb = time_embedding(&cp, &SIGMAS)?;
+            let gpu = Runtime::new()?;
+            let run = |resident_count: usize| -> Result<(f64, Vec<f64>, Vec<Vec<u16>>)> {
+                let start = Instant::now();
+                let mods = modulation(&cp, 0, &temb[0])?;
+                let mut b = gpu.core_block(
+                    &cp,
+                    0,
+                    BlockInput {
+                        tokens: 4039,
+                        x: &x,
+                        rows: &rows,
+                        cos: &cos,
+                        sin: &sin,
+                        modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                    },
+                )?;
+                let resident = gpu.cache_core_weights(&cp, &b, resident_count)?;
+                let mut streaming =
+                    (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
+                let mut spare = if b.uses_cpu_weights() {
+                    Some(gpu.spare_bf16_weights(&b)?)
+                } else {
+                    None
+                };
+                let mut packed = if cp.format == (Format::AffineQ4 { group: 64 })
+                    && std::env::var("P_IMAGE_Q4_PREFETCH").as_deref() == Ok("1")
+                {
+                    Some(gpu.packed_core_weights(&b)?)
+                } else {
+                    None
+                };
+                let setup = start.elapsed().as_secs_f64();
+                let mut times = Vec::new();
+                let mut outputs = Vec::new();
+                for (step, embedding) in temb.iter().enumerate().take(3) {
+                    let start = Instant::now();
+                    if step > 0 {
+                        let tables = modulation(&cp, 0, embedding)?;
+                        if let Some(first) = resident.first() {
+                            gpu.select_cached_core(
+                                &mut b,
+                                first,
+                                std::array::from_fn(|i| tables[i].as_slice()),
+                            )?;
+                        } else {
+                            gpu.restart_core_block(
+                                &cp,
+                                &mut b,
+                                std::array::from_fn(|i| tables[i].as_slice()),
+                            )?;
+                        }
+                        // Same immutable real input for both modes, changing timestep tables.
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                x.as_ptr(),
+                                b.x.contents().cast::<u16>(),
+                                x.len(),
+                            );
+                        }
+                    }
+                    gpu.run_denoise_layers(
+                        &cp,
+                        &mut b,
+                        &resident,
+                        &mut streaming,
+                        &mut spare,
+                        &mut packed,
+                        embedding,
+                        8,
+                    )?;
+                    times.push(start.elapsed().as_secs_f64());
+                    outputs.push(b.trace().output.to_vec());
+                }
+                Ok((setup, times, outputs))
+            };
+            let (a, at, reference) = run(0)?;
+            let (b, bt, candidate) = run(count)?;
+            assert_eq!(reference, candidate, "cached trajectory differs");
+            println!(
+                "{}",
+                serde_json::json!({"format":format!("{:?}",cp.format),"tokens":4039,"layers":8,"passes":3,"resident_blocks":count,"stream_setup_seconds":a,"cache_setup_seconds":b,"stream_seconds":at,"cache_seconds":bt,"exact_elements":reference.iter().map(Vec::len).sum::<usize>(),"extra_bytes":count as u64*770725376})
+            );
+            Ok(())
+        })
+    }
+
+    #[test]
+    #[ignore = "requires publisher checkpoint and 4 MP fixture"]
+    fn weight_prefetch_real_4mp() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            use std::path::PathBuf;
+            let p = PathBuf::from(std::env::var("P_IMAGE_NATIVE_4MP_FIXTURE")?);
+            let cp = Checkpoint::open(std::path::Path::new(
+                &std::env::var("P_IMAGE_TEST_CHECKPOINT")
+                    .or_else(|_| std::env::var("P_IMAGE_BF16_CHECKPOINT"))?,
+            ))?;
+            let words = |name: &str| -> Result<Vec<u16>> {
+                let raw = std::fs::read(p.join(format!("{name}.bf16")))?;
+                ensure!(raw.len().is_multiple_of(2), "invalid fixture");
+                Ok(raw
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|v| u16::from_le_bytes(*v))
+                    .collect())
+            };
+            let x = words("x")?;
+            let cos = words("cos")?;
+            let sin = words("sin")?;
+            let mods = (0..6)
+                .map(|i| words(&format!("mod-{i}")))
+                .collect::<Result<Vec<_>>>()?;
+            let raw = std::fs::read(p.join("rows.u32"))?;
+            ensure!(raw.len().is_multiple_of(4), "invalid rows");
+            let rows = raw
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|v| u32::from_le_bytes(*v))
+                .collect::<Vec<_>>();
+            let tokens = u32::try_from(rows.len())?;
+            ensure!(
+                matches!(tokens, 4039 | 7863),
+                "requires real 4MP or 8MP fixture"
+            );
+            let temb = time_embedding(&cp, &SIGMAS)?;
+            let compare_split = std::env::var("P_IMAGE_TEST_SPLIT_BLOCK").as_deref() == Ok("1");
+            #[cfg(feature = "native-gemm-tuning")]
+            let half_qk_mode = std::env::var("P_IMAGE_TEST_HALF_QK")
+                .ok()
+                .and_then(|x| x.parse::<u8>().ok())
+                .unwrap_or(0);
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_half_qk = half_qk_mode != 0;
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_half_qk = false;
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_groups = std::env::var("P_IMAGE_TEST_GROUP_TILES").as_deref() == Ok("1");
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_groups = false;
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_q4 = std::env::var("P_IMAGE_TEST_Q4_CPU")
+                .ok()
+                .and_then(|v| v.parse::<u8>().ok())
+                .unwrap_or(0);
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_q4 = 0;
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_wide = std::env::var("P_IMAGE_TEST_WIDE_ATTENTION").as_deref() == Ok("1");
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_wide = false;
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_fusion = std::env::var("P_IMAGE_TEST_FUSION")
+                .ok()
+                .and_then(|v| v.parse::<u8>().ok())
+                .unwrap_or(0);
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_fusion = 0;
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_half = std::env::var("P_IMAGE_TEST_HALF").as_deref() == Ok("1");
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_shapes = std::env::var("P_IMAGE_TEST_HALF_SHAPES").as_deref() == Ok("1");
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_ping = std::env::var("P_IMAGE_TEST_PING").as_deref() == Ok("1");
+            #[cfg(feature = "native-gemm-tuning")]
+            let compare_packed = std::env::var("P_IMAGE_TEST_PACKED").as_deref() == Ok("1");
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_half = false;
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_shapes = false;
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_ping = false;
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let compare_packed = false;
+            #[cfg(feature = "native-gemm-tuning")]
+            let mut gpu = Runtime::new()?;
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            let gpu = Runtime::new()?;
+            #[allow(unused_mut)]
+            let mut run = |candidate: bool| -> Result<(f64, Vec<u16>)> {
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_half {
+                    ensure!(
+                        cp.format == Format::PublisherBf16,
+                        "CPU half test needs BF16"
+                    );
+                    gpu.half_variant = candidate.then_some(9);
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_ping {
+                    gpu.ping_variant = candidate;
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_packed {
+                    gpu.packed_variant = candidate;
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_shapes {
+                    ensure!(
+                        cp.format == Format::PublisherBf16,
+                        "half shape test requires BF16"
+                    );
+                    gpu.half_variant = Some(9);
+                    gpu.half_shape_variant = candidate;
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_fusion != 0 {
+                    gpu.fusion = if candidate { compare_fusion } else { 0 };
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_wide {
+                    gpu.wide_attention = Some(candidate);
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_q4 != 0 {
+                    ensure!(
+                        cp.format == (Format::AffineQ4 { group: 64 }),
+                        "Q4 checkpoint required"
+                    );
+                    gpu.q4_cpu = candidate || matches!(compare_q4, 3 | 5);
+                    gpu.q4_direct = if compare_q4 == 5 {
+                        if candidate { 2 } else { 1 }
+                    } else if candidate && compare_q4 >= 3 {
+                        1
+                    } else {
+                        0
+                    };
+                    gpu.half_variant = ((candidate && compare_q4 >= 2)
+                        || matches!(compare_q4, 3 | 5))
+                    .then_some(9);
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_groups {
+                    gpu.group_variant = candidate;
+                    gpu.half_variant = Some(9);
+                }
+                #[cfg(feature = "native-gemm-tuning")]
+                if compare_half_qk {
+                    gpu.half_qk = if candidate {
+                        half_qk_mode
+                    } else if half_qk_mode == 3 {
+                        2
+                    } else {
+                        0
+                    };
+                    gpu.fusion = 8;
+                    gpu.wide_attention = Some(true);
+                    gpu.half_variant = Some(9);
+                }
+                if compare_split {
+                    gpu.split_blocks
+                        .store(candidate, std::sync::atomic::Ordering::Relaxed);
+                }
+                let prefetch = compare_split
+                    || compare_half_qk
+                    || compare_groups
+                    || compare_q4 != 0
+                    || compare_wide
+                    || compare_fusion != 0
+                    || compare_shapes
+                    || compare_half
+                    || compare_ping
+                    || compare_packed
+                    || candidate;
+                let mut b = gpu.core_block_render(
+                    &cp,
+                    BlockInput {
+                        tokens,
+                        x: &x,
+                        rows: &rows,
+                        cos: &cos,
+                        sin: &sin,
+                        modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                    },
+                )?;
+                let mut spare = if prefetch && b.uses_cpu_weights() {
+                    Some(gpu.spare_bf16_weights(&b)?)
+                } else {
+                    None
+                };
+                let mut packed = if prefetch
+                    && !b.uses_cpu_weights()
+                    && cp.format == (Format::AffineQ4 { group: 64 })
+                {
+                    Some(gpu.packed_core_weights(&b)?)
+                } else {
+                    None
+                };
+                if std::env::var_os("P_IMAGE_TEST_SINGLE").is_some() {
+                    println!("activation_capacity_bytes={}", b.activation_capacity());
+                }
+                let start = Instant::now();
+                gpu.run_denoise_layers(
+                    &cp,
+                    &mut b,
+                    &[],
+                    &mut None,
+                    &mut spare,
+                    &mut packed,
+                    &temb[0],
+                    8,
+                )?;
+                Ok((
+                    start.elapsed().as_secs_f64(),
+                    read_words(&b.output).to_vec(),
+                ))
+            };
+            if std::env::var_os("P_IMAGE_TEST_SINGLE").is_some() {
+                use std::hash::{Hash, Hasher};
+                let (seconds, out) = run(true)?;
+                let mut hash = std::collections::hash_map::DefaultHasher::new();
+                out.hash(&mut hash);
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"seconds":seconds,"elements":out.len(),"output_hash":format!("{:016x}",hash.finish())})
+                );
+                return Ok(());
+            }
+            let (a, reference) = run(false)?;
+            let (b, candidate) = run(true)?;
+            if compare_half_qk {
+                let (c, repeat) = run(true)?;
+                assert!(candidate == repeat, "candidate not deterministic");
+                let (d, repeat) = run(false)?;
+                assert!(reference == repeat, "baseline not deterministic");
+                let mut norm = 0f64;
+                let mut err = 0f64;
+                let mut max = 0f64;
+                let mut changed = 0usize;
+                for (&x, &y) in reference.iter().zip(&candidate) {
+                    let x1 = from_bf16(x) as f64;
+                    let y1 = from_bf16(y) as f64;
+                    ensure!(x1.is_finite() && y1.is_finite(), "nonfinite half QK block");
+                    norm += x1 * x1;
+                    let z = (x1 - y1).abs();
+                    err += z * z;
+                    max = max.max(z);
+                    changed += usize::from(x != y);
+                }
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"half_qk_seconds":[b,c],"mode":std::env::var("P_IMAGE_TEST_HALF_QK").ok(),"elements":reference.len(),"changed":changed,"relative_l2":(err/norm).sqrt(),"max_abs":max})
+                );
+                return Ok(());
+            }
+            assert_eq!(reference, candidate, "prefetched output differs");
+            let (c, repeat) = run(true)?;
+            assert_eq!(reference, repeat, "prefetched repeat differs");
+            let (d, repeat) = run(false)?;
+            assert_eq!(reference, repeat, "serial repeat differs");
+            if compare_split {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"split_seconds":[b,c],"exact_elements":reference.len()})
+                );
+                return Ok(());
+            }
+            if compare_groups {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"group_seconds":[b,c],"exact_elements":reference.len(),"both_cpu_half":true})
+                );
+                return Ok(());
+            }
+            if compare_q4 != 0 {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"cpu_seconds":[b,c],"mode":compare_q4,"exact_elements":reference.len(),"both_prefetch":true})
+                );
+                return Ok(());
+            }
+            if compare_wide {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"wide_seconds":[b,c],"exact_elements":reference.len(),"both_prefetch":true})
+                );
+                return Ok(());
+            }
+            if compare_fusion != 0 {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"fused_seconds":[b,c],"mode":compare_fusion,"exact_elements":reference.len(),"both_prefetch":true})
+                );
+                return Ok(());
+            }
+            if compare_shapes {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"shape_seconds":[b,c],"exact_elements":reference.len(),"both_cpu_half":true})
+                );
+                return Ok(());
+            }
+            if compare_packed {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"packed_seconds":[b,c],"exact_elements":reference.len(),"both_prefetch":true,"format":format!("{:?}",cp.format)})
+                );
+                return Ok(());
+            }
+            if compare_ping {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"ping_seconds":[b,c],"exact_elements":reference.len(),"both_prefetch":true,"format":format!("{:?}",cp.format)})
+                );
+                return Ok(());
+            }
+            if compare_half {
+                println!(
+                    "{}",
+                    serde_json::json!({"tokens":tokens,"layers":8,"baseline_seconds":[a,d],"cpu_half_seconds":[b,c],"exact_elements":reference.len(),"both_prefetch":true})
+                );
+                return Ok(());
+            }
+            println!(
+                "{}",
+                serde_json::json!({"tokens":tokens,"layers":8,"serial_seconds":[a,d],"prefetch_seconds":[b,c],"exact_elements":reference.len(),"format":format!("{:?}",cp.format),"extra_bytes":if cp.format==Format::PublisherBf16 {2u64*(3*7168*5376+5376*7168+2*14336*5376+5376*14336)+2*(2*5376+2*128)} else {(3*7168*5376+5376*7168+2*14336*5376+5376*14336)*9u64/16+2*(2*5376+2*128)}})
+            );
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn custom_sigma_schedule_validation_and_mixing() -> Result<()> {
+        for valid in [&SIGMAS[..], &[0.8, 0.45, 0.][..], &[0.2, 0.][..]] {
+            validate_sigmas(valid)?;
+        }
+        for invalid in [
+            &[][..],
+            &[0.][..],
+            &[0.8, 0.8, 0.][..],
+            &[0.2, 0.3, 0.][..],
+            &[f64::NAN, 0.][..],
+            &[1.1, 0.][..],
+            &[0.8, 0.2][..],
+            &[1e-100, 0.][..],
+        ] {
+            assert!(validate_sigmas(invalid).is_err());
+        }
+        let mut x = [1., -1.];
+        mix_refinement(&mut x, &[0., 0.], 0.25)?;
+        assert_eq!(x, [0.25, -0.25]);
+        assert!(mix_refinement(&mut x, &[0., 0.], 1.).is_err());
+        Ok(())
+    }
+    #[test]
+    fn refinement_noise_schedule_and_validation() -> Result<()> {
+        for steps in 1..=7 {
+            let mut x = [1.0f32, -1.0, 0.5];
+            let original = x;
+            let clean = [0.3f32, 0.8, -0.2];
+            assert_eq!(prepare_refinement(&mut x, &clean, steps)?, 8 - steps);
+            let t = (1. - SIGMAS[8 - steps]) as f32;
+            assert_eq!(
+                x,
+                std::array::from_fn(|i| clean[i] * t + original[i] * (1. - t))
+            );
+        }
+        let mut x = [0.0];
+        assert!(prepare_refinement(&mut x, &[1.0], 0).is_err());
+        assert!(prepare_refinement(&mut x, &[1.0], 8).is_err());
+        assert!(prepare_refinement(&mut x, &[f32::NAN], 1).is_err());
+        assert!(prepare_refinement(&mut x, &[1.0, 2.0], 1).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn rotary_layout_4mp() {
+        let (r, c, s) = rotary(83, 152, 104);
+        assert_eq!(r.len(), 4039);
+        assert_eq!(c.len(), 4039 * 96);
+        assert_eq!(s.len(), c.len());
+        assert_eq!(&r[83..87], &[2; 4]);
+        assert_eq!(r[87], 0);
+    }
+}
+
+// Opt-in checkpoint qualification; normal unit tests never require weights.

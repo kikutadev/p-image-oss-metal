@@ -1,0 +1,659 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "tokens": 4039,
+  "q4_projection_screen": {
+    "names": [
+      "expand+gemm_64_64_8_s4",
+      "gemm_q4_64_64_8",
+      "gemm_q4_64_64_16",
+      "gemm_q4_64_64_32",
+      "gemm_q4_64_64_64",
+      "gemm_q4_128_64_16",
+      "gemm_q4_64_128_16",
+      "gemm_q4_64_64_16_ping"
+    ],
+    "projections": [
+      {
+        "elements": 86854656,
+        "exact": true,
+        "expanded_bytes": 231211008,
+        "median_ms": [
+          621.3607920000001,
+          887.440875,
+          755.785042,
+          565.542875,
+          635.270541,
+          585.201709,
+          584.5406250000001,
+          545.6585
+        ],
+        "name": "attn.qkv_proj",
+        "packed_bytes": 65028096,
+        "times_ms": [
+          [
+            475.259833,
+            621.3607920000001,
+            639.546792
+          ],
+          [
+            660.958208,
+            887.440875,
+            909.135792
+          ],
+          [
+            534.406667,
+            755.785042,
+            772.448125
+          ],
+          [
+            551.410917,
+            647.35375,
+            565.542875
+          ],
+          [
+            680.500791,
+            635.270541,
+            616.7510000000001
+          ],
+          [
+            578.8506249999999,
+            627.763917,
+            585.201709
+          ],
+          [
+            564.40775,
+            584.5406250000001,
+            598.213
+          ],
+          [
+            534.365583,
+            553.094958,
+            545.6585
+          ]
+        ]
+      },
+      {
+        "elements": 21713664,
+        "exact": true,
+        "expanded_bytes": 77070336,
+        "median_ms": [
+          151.21675000000002,
+          210.169417,
+          188.67800000000003,
+          203.660292,
+          198.272375,
+          199.13975,
+          191.884041,
+          194.52429199999997
+        ],
+        "name": "attn.out_proj",
+        "packed_bytes": 21676032,
+        "times_ms": [
+          [
+            141.75412500000002,
+            151.21675000000002,
+            166.039167
+          ],
+          [
+            214.25875,
+            209.436542,
+            210.169417
+          ],
+          [
+            178.123667,
+            188.67800000000003,
+            197.069
+          ],
+          [
+            194.722125,
+            221.889208,
+            203.660292
+          ],
+          [
+            211.14233299999998,
+            192.665458,
+            198.272375
+          ],
+          [
+            193.556917,
+            219.469209,
+            199.13975
+          ],
+          [
+            191.884041,
+            206.268541,
+            177.069291
+          ],
+          [
+            185.772292,
+            194.52429199999997,
+            195.368167
+          ]
+        ]
+      },
+      {
+        "elements": 115806208,
+        "exact": true,
+        "expanded_bytes": 308281344,
+        "median_ms": [
+          625.1984170000001,
+          803.7512919999999,
+          602.914958,
+          677.6419999999999,
+          790.291709,
+          784.888708,
+          760.561417,
+          723.736084
+        ],
+        "name": "mlp.fc1",
+        "packed_bytes": 86704128,
+        "times_ms": [
+          [
+            882.1474999999999,
+            625.1984170000001,
+            494.724375
+          ],
+          [
+            1094.883791,
+            702.4730000000001,
+            803.7512919999999
+          ],
+          [
+            951.416916,
+            602.914958,
+            583.412083
+          ],
+          [
+            961.9170839999999,
+            677.6419999999999,
+            664.312083
+          ],
+          [
+            989.121334,
+            772.7983750000001,
+            790.291709
+          ],
+          [
+            784.888708,
+            651.972459,
+            1743.0290830000001
+          ],
+          [
+            792.0187090000001,
+            588.3529589999999,
+            760.561417
+          ],
+          [
+            741.716,
+            723.736084,
+            678.1055
+          ]
+        ]
+      },
+      {
+        "elements": 21713664,
+        "exact": true,
+        "expanded_bytes": 154140672,
+        "median_ms": [
+          99.625125,
+          132.447417,
+          115.38870800000001,
+          117.929125,
+          212.516584,
+          199.853542,
+          210.078875,
+          231.910458
+        ],
+        "name": "mlp.fc2",
+        "packed_bytes": 43352064,
+        "times_ms": [
+          [
+            224.02375,
+            99.625125,
+            96.588458
+          ],
+          [
+            465.936625,
+            132.428125,
+            132.447417
+          ],
+          [
+            253.90400000000002,
+            115.38870800000001,
+            115.179209
+          ],
+          [
+            228.76054200000002,
+            117.929125,
+            117.539
+          ],
+          [
+            342.574084,
+            212.516584,
+            130.433625
+          ],
+          [
+            199.853542,
+            203.961708,
+            128.955541
+          ],
+          [
+            210.313083,
+            210.078875,
+            126.25087500000001
+          ],
+          [
+            231.910458,
+            257.67895899999996,
+            115.56008299999999
+          ]
+        ]
+      }
+    ],
+    "tokens": 4039,
+    "wall_seconds": 65.16,
+    "peak_footprint_bytes": 2395768632,
+    "max_rss_bytes": 968966144
+  },
+  "q4_lut_focused": {
+    "names": [
+      "expand+gemm_64_64_8_s4",
+      "gemm_q4_64_64_16",
+      "gemm_q4_64_64_32",
+      "gemm_q4_64_64_16_ping",
+      "gemm_q4_lut_16",
+      "gemm_q4_lut_32",
+      "gemm_q4_lut_16_ping"
+    ],
+    "projections": [
+      {
+        "elements": 86854656,
+        "exact": true,
+        "expanded_bytes": 231211008,
+        "lut_bytes": 57802752,
+        "median_ms": [
+          242.163875,
+          321.895125,
+          264.19350000000003,
+          301.94,
+          278.725167,
+          284.164042,
+          291.973708
+        ],
+        "name": "attn.qkv_proj",
+        "packed_bytes": 65028096,
+        "times_ms": [
+          [
+            248.723792,
+            242.163875,
+            238.447875
+          ],
+          [
+            321.895125,
+            198.141083,
+            375.10387499999996
+          ],
+          [
+            264.19350000000003,
+            412.95029100000005,
+            259.009875
+          ],
+          [
+            290.169083,
+            303.480458,
+            301.94
+          ],
+          [
+            273.612958,
+            308.824042,
+            278.725167
+          ],
+          [
+            271.683958,
+            322.98395800000003,
+            284.164042
+          ],
+          [
+            291.315208,
+            300.824667,
+            291.973708
+          ]
+        ]
+      },
+      {
+        "elements": 21713664,
+        "exact": true,
+        "expanded_bytes": 77070336,
+        "lut_bytes": 19267584,
+        "median_ms": [
+          71.129125,
+          101.945708,
+          94.648666,
+          99.01174999999999,
+          100.527417,
+          90.995458,
+          92.202584
+        ],
+        "name": "attn.out_proj",
+        "packed_bytes": 21676032,
+        "times_ms": [
+          [
+            67.38104200000001,
+            77.493792,
+            71.129125
+          ],
+          [
+            91.572792,
+            101.945708,
+            108.109916
+          ],
+          [
+            90.787834,
+            94.648666,
+            99.448375
+          ],
+          [
+            99.01174999999999,
+            90.929,
+            139.87050000000002
+          ],
+          [
+            108.981708,
+            100.527417,
+            58.866042
+          ],
+          [
+            90.995458,
+            101.864833,
+            63.006499999999996
+          ],
+          [
+            92.202584,
+            95.054375,
+            67.7475
+          ]
+        ]
+      },
+      {
+        "elements": 115806208,
+        "exact": true,
+        "expanded_bytes": 308281344,
+        "lut_bytes": 77070336,
+        "median_ms": [
+          344.748042,
+          401.028,
+          387.885583,
+          405.063792,
+          389.526375,
+          361.851209,
+          399.932583
+        ],
+        "name": "mlp.fc1",
+        "packed_bytes": 86704128,
+        "times_ms": [
+          [
+            344.748042,
+            333.525334,
+            418.16004200000003
+          ],
+          [
+            386.808292,
+            403.25575000000003,
+            401.028
+          ],
+          [
+            404.162208,
+            359.788041,
+            387.885583
+          ],
+          [
+            533.919208,
+            363.640084,
+            405.063792
+          ],
+          [
+            382.648583,
+            469.025333,
+            389.526375
+          ],
+          [
+            361.851209,
+            358.0315,
+            363.794833
+          ],
+          [
+            400.13312499999995,
+            386.087042,
+            399.932583
+          ]
+        ]
+      },
+      {
+        "elements": 21713664,
+        "exact": true,
+        "expanded_bytes": 154140672,
+        "lut_bytes": 38535168,
+        "median_ms": [
+          137.390833,
+          161.13595899999999,
+          152.879,
+          171.9815,
+          153.794458,
+          155.158666,
+          158.05070800000001
+        ],
+        "name": "mlp.fc2",
+        "packed_bytes": 43352064,
+        "times_ms": [
+          [
+            117.332208,
+            137.390833,
+            148.857292
+          ],
+          [
+            122.17699999999999,
+            161.887083,
+            161.13595899999999
+          ],
+          [
+            152.879,
+            149.92470899999998,
+            168.917625
+          ],
+          [
+            171.9815,
+            169.058792,
+            172.13358300000002
+          ],
+          [
+            153.794458,
+            155.798875,
+            151.306208
+          ],
+          [
+            155.158666,
+            151.225584,
+            162.21741600000001
+          ],
+          [
+            158.05070800000001,
+            166.755583,
+            152.304959
+          ]
+        ]
+      }
+    ],
+    "tokens": 4039,
+    "wall_seconds": 32.79,
+    "peak_footprint_bytes": 2474903304,
+    "max_rss_bytes": 971341824
+  },
+  "cpu_abba": {
+    "cpu-abba1": {
+      "baseline_seconds": [
+        10.660132834,
+        9.805265583
+      ],
+      "both_prefetch": true,
+      "cpu_seconds": [
+        9.415165,
+        9.463998625
+      ],
+      "exact_elements": 21713664,
+      "layers": 8,
+      "mode": 1,
+      "tokens": 4039,
+      "wall_seconds": 39.7,
+      "peak_footprint_bytes": 3892630112,
+      "max_rss_bytes": 4671586304
+    },
+    "cpu-repeat-2": {
+      "baseline_seconds": [
+        4.665114208,
+        9.654627166000001
+      ],
+      "both_prefetch": true,
+      "cpu_seconds": [
+        4.259739542,
+        6.901704416
+      ],
+      "exact_elements": 21713664,
+      "layers": 8,
+      "mode": 2,
+      "tokens": 4039,
+      "wall_seconds": 30.72,
+      "peak_footprint_bytes": 3623998120,
+      "max_rss_bytes": 4446519296
+    },
+    "cpu-repeat-1": {
+      "baseline_seconds": [
+        9.725553625,
+        4.634373125
+      ],
+      "both_prefetch": true,
+      "cpu_seconds": [
+        9.763247542,
+        5.123794041
+      ],
+      "exact_elements": 21713664,
+      "layers": 8,
+      "mode": 1,
+      "tokens": 4039,
+      "wall_seconds": 29.61,
+      "peak_footprint_bytes": 2895384752,
+      "max_rss_bytes": 4208345088
+    }
+  },
+  "research": [
+    {
+      "repo": "mlx-metal-kernels",
+      "commit": "9fc1d38a0076a017ac8521653d3ab469abcc22bf",
+      "reviewed": "kernels/dequant_q4.metal; note different scale/zero convention"
+    },
+    {
+      "repo": "MLX",
+      "commit": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+      "reviewed": "mlx/backend/metal/kernels/quantized.h, quantized_utils.h; qmm_t_impl, tiled dequantization"
+    }
+  ],
+  "scope": "All projection candidates checked against exact GPU expansion and production BF16 GEMM. First screen contended. Focused repeat no competing generator observed at boundaries, all slower than baseline. CPU ABBA mixed load, no reliable speedup yet. CPU Q4 expansion uses G64 exact BF16 rounding and NEON byte lookup, separate projection worker threads, existing dense double-buffer schedule. CPU half mode has theoretical tiny value loss, tested output exact. All new paths experimental tuning feature. No new runtime dependencies.",
+  "cpu_striped_pack": {
+    "hash": "db636a6c22e99961",
+    "separate_seconds": [
+      0.12045775,
+      0.068064334,
+      0.0689245
+    ],
+    "striped_seconds": [
+      0.0342485,
+      0.033355708,
+      0.033878584
+    ],
+    "weight_elements": 385351680,
+    "wall_seconds": 2.14,
+    "peak_footprint_bytes": 784254776,
+    "max_rss_bytes": 1011695616,
+    "scope": "Actual first-layer all four Q4 projections, CPU-only weight preparation, two separate passes vs cache-local 64-row stripes, same buffers, alternating order, same complete weight and scale hash across six runs. H3 active. Timing excludes hashing and allocation.",
+    "separate_median_seconds": 0.0689245,
+    "striped_median_seconds": 0.033878584
+  },
+  "cpu_striped_abba": {
+    "baseline_seconds": [
+      8.765276334,
+      8.422670083
+    ],
+    "both_prefetch": true,
+    "cpu_seconds": [
+      6.951766542,
+      7.89472025
+    ],
+    "exact_elements": 21713664,
+    "layers": 8,
+    "mode": 2,
+    "tokens": 4039,
+    "wall_seconds": 32.5,
+    "peak_footprint_bytes": 3216560352,
+    "max_rss_bytes": 4093673472,
+    "scope": "Actual 4MP eight-layer ABBA, baseline GPU Q4 packed prefetch vs CPU striped expansion and FP16 operands, both prefetched, H3 active at boundaries. Exact BF16 output. Not controlled against other GPU load."
+  },
+  "full_pair": {
+    "0": {
+      "condition_seconds": 3.270142209,
+      "decode_seconds": 75.78535225,
+      "denoise_seconds": 79.026678042,
+      "height": 2432,
+      "prepare_seconds": 0.094772417,
+      "q4_prefetch": true,
+      "request_seconds": 159.517420458,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        78.916819834
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 159.8,
+      "peak_footprint_bytes": 2140541656,
+      "max_rss_bytes": 5188845568,
+      "png_sha256": "281d146c9b026e74b2eab94ba83d346479988d7aa02ed0bf061a523857823546",
+      "latent_sha256": "8a28085cc0dc042b1a4e4b326cfe15aacf20f1b6d7a880fbcbd47e6858106ffe"
+    },
+    "2": {
+      "condition_seconds": 2.777093834,
+      "decode_seconds": 21.942741291,
+      "denoise_seconds": 40.6811635,
+      "height": 2432,
+      "prepare_seconds": 0.34884825,
+      "q4_prefetch": false,
+      "request_seconds": 65.741566,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        40.293918541
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 65.75,
+      "peak_footprint_bytes": 2712971152,
+      "max_rss_bytes": 12899074048,
+      "png_sha256": "281d146c9b026e74b2eab94ba83d346479988d7aa02ed0bf061a523857823546",
+      "latent_sha256": "8a28085cc0dc042b1a4e4b326cfe15aacf20f1b6d7a880fbcbd47e6858106ffe"
+    },
+    "scope": "Same Q4 checkpoint, retained 4MP BF16 source latent, prompt/seed and one final scheduler step, 50 layers, text/VAE prefetch and VAE half8. Baseline GPU expansion and packed prefetch; candidate CPU NEON expansion then separate CPU half packing (before striped enhancement). Different H3 load, baseline overlapped rollout and block compare, candidate only block compare early. No controlled speedup claim. Exact PNG and latent. Peak RSS includes mapped checkpoint pages, footprint separately reported. Swap did not grow."
+  },
+  "decision": "Retain exact fused and LUT kernels and CPU Q4 expansion as tuning-only. CPU striped preparation is faster than previous two-pass preparation; end-to-end speed improvement still needs controlled comparison. Normal production path unchanged."
+}

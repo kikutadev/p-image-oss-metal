@@ -1,0 +1,122 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "revision": "dddc91a",
+  "scope": "Decode-only, same retained 3456x2304 native BF16 latent, 36 layers, half8 VAE, prefetch, batch 8; order 64,32,32,64. H3 and Anima competing workloads varied, not controlled GPU load. No new full generation or 48px render measured. Default overlap 64.",
+  "runs": {
+    "64": [
+      {
+        "decode_seconds": 148.959941083,
+        "height": 2304,
+        "layers": 36,
+        "vae_batch": 8,
+        "vae_overlap": 64,
+        "vae_tiles": 216,
+        "width": 3456,
+        "wall_seconds": 149.66,
+        "peak_footprint_bytes": 968413312,
+        "max_rss_bytes": 3581444096,
+        "png_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b"
+      },
+      {
+        "decode_seconds": 130.200322125,
+        "height": 2304,
+        "layers": 36,
+        "vae_batch": 8,
+        "vae_overlap": 64,
+        "vae_tiles": 216,
+        "width": 3456,
+        "wall_seconds": 130.34,
+        "peak_footprint_bytes": 982534856,
+        "max_rss_bytes": 4388814848,
+        "png_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b"
+      }
+    ],
+    "32": [
+      {
+        "decode_seconds": 115.866041416,
+        "height": 2304,
+        "layers": 36,
+        "vae_batch": 8,
+        "vae_overlap": 32,
+        "vae_tiles": 176,
+        "width": 3456,
+        "wall_seconds": 115.99,
+        "peak_footprint_bytes": 893504224,
+        "max_rss_bytes": 3404496896,
+        "png_sha256": "c43cbdb3ce8ed9817580cc807cfc8fa7b2f87bdeea789e34f7c708ed22c8340f"
+      },
+      {
+        "decode_seconds": 116.250440709,
+        "height": 2304,
+        "layers": 36,
+        "vae_batch": 8,
+        "vae_overlap": 32,
+        "vae_tiles": 176,
+        "width": 3456,
+        "wall_seconds": 116.44,
+        "peak_footprint_bytes": 894586720,
+        "max_rss_bytes": 4056252416,
+        "png_sha256": "c43cbdb3ce8ed9817580cc807cfc8fa7b2f87bdeea789e34f7c708ed22c8340f"
+      }
+    ]
+  },
+  "medians": {
+    "64": {
+      "decode_seconds": 139.580131604,
+      "wall_seconds": 140.0,
+      "peak_footprint_bytes": 975474084.0,
+      "max_rss_bytes": 3985129472.0
+    },
+    "32": {
+      "decode_seconds": 116.0582410625,
+      "wall_seconds": 116.215,
+      "peak_footprint_bytes": 894045472.0,
+      "max_rss_bytes": 3730374656.0
+    }
+  },
+  "decode_time_reduction_percent": 16.851890216175956,
+  "reference_png_exact": true,
+  "latent_sha256": "52249cc812d95ddd413d73260a2392fc97e1729ebc1930ac65772e7f2c970170",
+  "quality": {
+    "exact_pixels_percent": 12.20019933127572,
+    "height": 2304,
+    "luma_ssim": 0.9847853496201012,
+    "max_channel_error": 195,
+    "p95_channel_error": 5,
+    "p99_channel_error": 13,
+    "pixels": 7962624,
+    "psnr_db": 38.26332573848321,
+    "region_xywh": null,
+    "rgb_mae": 1.4914711532278806,
+    "rgb_rmse": 3.114396434493583,
+    "width": 3456,
+    "within_2_rgb_levels_percent": 74.72736374340921
+  },
+  "seam_metrics": {
+    "overlap_band_mae": 1.740148651465941,
+    "interior_mae": 1.347754936713677,
+    "overlap_band_fraction": 0.3662551440329218,
+    "0": {
+      "candidate_edge_gradient": 4.258338155864197,
+      "reference_edge_gradient": 4.1129243827160495
+    },
+    "1": {
+      "candidate_edge_gradient": 3.806327160493827,
+      "reference_edge_gradient": 3.693455825617284
+    }
+  },
+  "visual_review": "768px preview and matching native-resolution 576x576 portrait crops. Face, hands, embroidery, hair and overall architecture coherent, no obvious seam at inspected locations; fine detail differs. Single image only.",
+  "research": [
+    {
+      "repo": "https://github.com/mrbizarro/minimax-h3-mlx",
+      "commit": "26010372e81af2224da97e6ea27e6be3bcb6d957",
+      "reviewed": "reference/diffusers/autoencoder_kl_minimax_h3.py: _split_tiles, _blend, _stitch_tiles"
+    },
+    {
+      "repo": "https://github.com/felix-ab/minimax-h3-image-mlx",
+      "commit": "ef7f9f869d83f77261ad9eed5c72ad81ea6cd7f5",
+      "reviewed": "minimax_h3_mlx/vae.py: split_tiles, _blend, stitch"
+    }
+  ],
+  "integration": "Installed independent p-image-oss-metal in cargo bin. Both models recognized via existing model directory. CLI and GUI validate overlap and batch, store settings in gallery metadata, report tile count. Actual installed HTTP server exposes controls, rejects invalid values. New options not submitted in full browser generation; previous GUI generation/refinement already qualified. No external runtime added."
+}

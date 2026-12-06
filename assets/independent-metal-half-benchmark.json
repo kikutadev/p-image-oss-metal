@@ -1,0 +1,1450 @@
+{
+  "machine": "Apple M1 Max, 32 GiB unified memory",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "tokens": 4039,
+  "fixed_half": {
+    "exact": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "median_ms": [
+      1098.795041,
+      804.762667,
+      964.50225,
+      1094.081292,
+      1225.1767499999999,
+      1250.077084
+    ],
+    "stage_errors": [
+      [
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 115806208,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 57903104,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        }
+      ],
+      [
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 115806208,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 57903104,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 5377,
+          "elements": 21713664,
+          "max_abs": 4.76837158203125e-07,
+          "nonfinite": 5376,
+          "relative_l2": 1.2996630997900511e-12
+        },
+        {
+          "changed": 5376,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 5376,
+          "relative_l2": 0.0
+        }
+      ],
+      [
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 115806208,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 57903104,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 5377,
+          "elements": 21713664,
+          "max_abs": 4.76837158203125e-07,
+          "nonfinite": 5376,
+          "relative_l2": 1.2996630997900511e-12
+        },
+        {
+          "changed": 5376,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 5376,
+          "relative_l2": 0.0
+        }
+      ],
+      [
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 115806208,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 57903104,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 5377,
+          "elements": 21713664,
+          "max_abs": 4.76837158203125e-07,
+          "nonfinite": 5376,
+          "relative_l2": 1.2996630997900511e-12
+        },
+        {
+          "changed": 5376,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 5376,
+          "relative_l2": 0.0
+        }
+      ],
+      [
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 115806208,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 57903104,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 10752,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 10752,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 10752,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 10752,
+          "relative_l2": 0.0
+        }
+      ],
+      [
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 115806208,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 0,
+          "elements": 57903104,
+          "max_abs": 0.0,
+          "nonfinite": 0,
+          "relative_l2": 0.0
+        },
+        {
+          "changed": 5377,
+          "elements": 21713664,
+          "max_abs": 4.76837158203125e-07,
+          "nonfinite": 5376,
+          "relative_l2": 1.2996630997900511e-12
+        },
+        {
+          "changed": 5376,
+          "elements": 21713664,
+          "max_abs": 0.0,
+          "nonfinite": 5376,
+          "relative_l2": 0.0
+        }
+      ]
+    ],
+    "tiles": [
+      [
+        64,
+        64,
+        8,
+        "gemm_64_64_8_s4"
+      ],
+      [
+        64,
+        64,
+        8,
+        "gemm_half_64_64_8_s16"
+      ],
+      [
+        64,
+        64,
+        16,
+        "gemm_half_64_64_16_s16"
+      ],
+      [
+        64,
+        64,
+        32,
+        "gemm_half_64_64_32_s16"
+      ],
+      [
+        64,
+        64,
+        16,
+        "gemm_half_64_64_16_s64"
+      ],
+      [
+        64,
+        128,
+        16,
+        "gemm_half_64_128_16_s16"
+      ]
+    ],
+    "times": [
+      [
+        1039.174208,
+        1098.795041,
+        1364.8510410000001
+      ],
+      [
+        609.498834,
+        804.762667,
+        938.9185839999999
+      ],
+      [
+        635.85275,
+        964.50225,
+        2027.19375
+      ],
+      [
+        951.109792,
+        1094.081292,
+        1169.352958
+      ],
+      [
+        1148.606417,
+        1225.1767499999999,
+        1305.148416
+      ],
+      [
+        712.992916,
+        1250.077084,
+        2114.4181670000003
+      ]
+    ],
+    "tokens": 4039,
+    "wall_seconds": 32.29,
+    "peak_footprint_bytes": 2220083336,
+    "max_rss_bytes": 2054914048
+  },
+  "dynamic_half_scalar": {
+    "tokens": 4039,
+    "trials": [
+      {
+        "baseline_ms": [
+          1138.801958,
+          1157.641041,
+          1173.699042
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1084.002,
+          1095.3499579999998,
+          1103.2629590000001
+        ],
+        "k_tile": 8,
+        "max_abs": 0.0,
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1160.1663330000001,
+          1149.075834,
+          1125.5481670000001
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1221.1855,
+          1213.4055830000002,
+          1222.956584
+        ],
+        "k_tile": 16,
+        "max_abs": 0.0,
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1178.73025,
+          1164.889625,
+          1172.88725
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1133.827541,
+          1111.895791,
+          1141.946833
+        ],
+        "k_tile": 32,
+        "max_abs": 0.0,
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      }
+    ],
+    "wall_seconds": 27.74,
+    "peak_footprint_bytes": 2122761584,
+    "max_rss_bytes": 969523200
+  },
+  "dynamic_half_vector": {
+    "tokens": 4039,
+    "trials": [
+      {
+        "baseline_ms": [
+          904.258542,
+          1151.843458,
+          1153.326708
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1104.1945,
+          1073.6225829999998,
+          828.192917
+        ],
+        "k_tile": 8,
+        "max_abs": 0.0,
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1163.395125,
+          1151.0479579999999,
+          653.926417
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1199.338416,
+          1193.91525,
+          602.617417
+        ],
+        "k_tile": 16,
+        "max_abs": 0.0,
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          571.836667,
+          571.573417,
+          571.4080419999999
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          550.919083,
+          550.9499169999999,
+          555.398459
+        ],
+        "k_tile": 32,
+        "max_abs": 0.0,
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      }
+    ],
+    "wall_seconds": 20.23,
+    "peak_footprint_bytes": 2122466672,
+    "max_rss_bytes": 969228288
+  },
+  "dynamic_inline": {
+    "tokens": 4039,
+    "trials": [
+      {
+        "baseline_ms": [
+          1076.168375,
+          1092.5107919999998,
+          1097.769458
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1005.5806670000001,
+          1000.1755830000001,
+          981.9462920000001
+        ],
+        "k_tile": 8,
+        "max_abs": 0.0,
+        "mode": "prepared",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1034.227708,
+          1174.507542,
+          1156.661084
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          963.640375,
+          1135.235917,
+          1168.045042
+        ],
+        "k_tile": 16,
+        "max_abs": 0.0,
+        "mode": "prepared",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1169.618292,
+          1085.9961250000001,
+          1069.2245
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1002.3130840000001,
+          963.436417,
+          1046.46
+        ],
+        "k_tile": 32,
+        "max_abs": 0.0,
+        "mode": "prepared",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1068.652708,
+          1020.2546669999999,
+          1036.123459
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1104.1312910000001,
+          1050.726708,
+          1009.387834
+        ],
+        "k_tile": 8,
+        "max_abs": 0.0,
+        "mode": "inline",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1162.2463329999998,
+          1168.687083,
+          1132.883333
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1262.059834,
+          1253.741834,
+          1107.4381250000001
+        ],
+        "k_tile": 16,
+        "max_abs": 0.0,
+        "mode": "inline",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          1062.3304170000001,
+          1072.127,
+          1077.563416
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1067.04225,
+          1072.161041,
+          1091.132042
+        ],
+        "k_tile": 32,
+        "max_abs": 0.0,
+        "mode": "inline",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      }
+    ],
+    "wall_seconds": 49.27,
+    "peak_footprint_bytes": 2125301200,
+    "max_rss_bytes": 971898880
+  },
+  "native_load": {
+    "tokens": 4039,
+    "trials": [
+      {
+        "baseline_ms": [
+          924.0343330000001,
+          945.2698750000001,
+          1016.449
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          722.7077079999999,
+          882.26725,
+          931.630708
+        ],
+        "k_tile": 8,
+        "max_abs": 0.0,
+        "mode": "prepared",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          942.120875,
+          916.340083,
+          968.280875
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          953.48275,
+          952.6097500000001,
+          885.300291
+        ],
+        "k_tile": 32,
+        "max_abs": 0.0,
+        "mode": "prepared",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          822.011791,
+          1661.3283330000002,
+          835.283167
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1293.798083,
+          2750.130333,
+          917.303125
+        ],
+        "k_tile": 8,
+        "max_abs": 0.0,
+        "mode": "native-load",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          578.1547919999999,
+          879.26725,
+          645.391917
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          891.7932920000001,
+          966.1364580000001,
+          1342.177542
+        ],
+        "k_tile": 16,
+        "max_abs": 0.0,
+        "mode": "native-load",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      },
+      {
+        "baseline_ms": [
+          934.8185,
+          831.862917,
+          622.943458
+        ],
+        "changed": 0,
+        "elements": 21713664,
+        "half_ms": [
+          1035.671,
+          1010.72275,
+          1014.5252090000001
+        ],
+        "k_tile": 32,
+        "max_abs": 0.0,
+        "mode": "native-load",
+        "nonfinite": 0,
+        "relative_l2": 0.0
+      }
+    ],
+    "wall_seconds": 40.13,
+    "peak_footprint_bytes": 2125612448,
+    "max_rss_bytes": 971309056
+  },
+  "full_gpu_prepack": {
+    "baseline": {
+      "condition_seconds": 3.308577417,
+      "decode_seconds": 51.380773167,
+      "denoise_seconds": 47.03249375,
+      "height": 2432,
+      "prepare_seconds": 0.204382709,
+      "q4_prefetch": false,
+      "request_seconds": 102.540364125,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        46.794498584
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 102.88,
+      "peak_footprint_bytes": 2584597256,
+      "max_rss_bytes": 5121835008
+    },
+    "candidate": {
+      "condition_seconds": 3.864340209,
+      "decode_seconds": 54.109910833,
+      "denoise_seconds": 47.899313667,
+      "height": 2432,
+      "prepare_seconds": 0.177082833,
+      "q4_prefetch": false,
+      "request_seconds": 106.122419125,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        47.698295541
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 106.14,
+      "peak_footprint_bytes": 2981876320,
+      "max_rss_bytes": 4416339968
+    },
+    "image_comparison": {
+      "exact_pixels_percent": 100.0,
+      "height": 2432,
+      "luma_ssim": 1.0,
+      "max_channel_error": 0,
+      "p95_channel_error": 0,
+      "p99_channel_error": 0,
+      "pixels": 4046848,
+      "psnr_db": null,
+      "region_xywh": null,
+      "rgb_mae": 0.0,
+      "rgb_rmse": 0.0,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 100.0
+    },
+    "latent_comparison": {
+      "elements": 379392,
+      "changed": 0,
+      "relative_l2": 0.0,
+      "max_abs": 0.0
+    },
+    "scope": "Same BF16 source latent, prompt, seed and one final scheduler step, all 50 blocks and PNG. Both use text/VAE prefetch. System swap grew across both runs and other GPU/CPU work was active; no speedup established."
+  },
+  "research": [
+    {
+      "repo": "tensorcore",
+      "commit": "ca343743ad70590f8aa67e405adb3dfb515d6f7e",
+      "reviewed": "kernels/metal/gemm_simdgroup.metal and gemm_async.metal FP16 operands with FP32 accumulator, contiguous shared loads"
+    },
+    {
+      "repo": "metal-flash-attention",
+      "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+      "reviewed": "GEMM register and storage precision combinations"
+    }
+  ],
+  "scope": "All dynamic half block results checked on actual 4MP first block. Fixed shift overflowed, rejected. Trials differ in host load; no cross-trial speed claim. All half kernels experimental behind native-gemm-tuning; production BF16 unchanged.",
+  "cpu_full": {
+    "cpu-pair-cpu8": {
+      "condition_seconds": 2.376981083,
+      "decode_seconds": 27.815106749999998,
+      "denoise_seconds": 39.915742458,
+      "height": 2432,
+      "prepare_seconds": 0.202864041,
+      "q4_prefetch": false,
+      "request_seconds": 70.977529542,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        39.676441542
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 71.3,
+      "peak_footprint_bytes": 2713752160,
+      "max_rss_bytes": 5302337536,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c",
+      "png_exact": true,
+      "latent_exact": true
+    },
+    "cpu-pair-0": {
+      "condition_seconds": 2.4488935,
+      "decode_seconds": 32.307471208,
+      "denoise_seconds": 29.293103709,
+      "height": 2432,
+      "prepare_seconds": 0.186825417,
+      "q4_prefetch": false,
+      "request_seconds": 64.303301916,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        29.084543375
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 64.32,
+      "peak_footprint_bytes": 2585842464,
+      "max_rss_bytes": 5131255808,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c",
+      "png_exact": true,
+      "latent_exact": true
+    },
+    "quiet-cpu": {
+      "condition_seconds": 2.569396416,
+      "decode_seconds": 28.426809792,
+      "denoise_seconds": 28.393219333,
+      "height": 2432,
+      "prepare_seconds": 0.190251542,
+      "q4_prefetch": false,
+      "request_seconds": 59.655666125,
+      "resident_blocks": 0,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        28.180953917
+      ],
+      "tokens": 83,
+      "width": 1664,
+      "wall_seconds": 59.68,
+      "peak_footprint_bytes": 2722812680,
+      "max_rss_bytes": 5314740224,
+      "png_sha256": "a5da42ae4cfd48b219c940ec314ac97d3802b348b424eef4942c57d057913668",
+      "latent_sha256": "d5ca9a5111e6953e4caa523774eef1e94bb41dfa774b9f8c552b247645a6f60c",
+      "png_exact": true,
+      "latent_exact": true
+    },
+    "scope": "All 50 layers, same BF16 source latent/seed/prompt and final scheduler step; text and VAE prefetch enabled. First CPU run overlapped H3; baseline cpu-pair-0 and quiet-cpu had no competing generator observed at boundaries. Separate sequential runs; decode times differ and no isolated total speedup claim. All PNG and latent bytes exact. Quiet CPU swap unchanged."
+  },
+  "cpu_abba": {
+    "baseline_seconds": [
+      4.697217417,
+      4.683464916
+    ],
+    "both_prefetch": true,
+    "cpu_half_seconds": [
+      4.357938584,
+      4.367831375
+    ],
+    "exact_elements": 21713664,
+    "layers": 8,
+    "tokens": 4039,
+    "peak_footprint_bytes": 3644312720,
+    "max_rss_bytes": 2775105536,
+    "baseline_median_seconds": 4.6903411665,
+    "cpu_half_median_seconds": 4.3628849795,
+    "scope": "Same-process alternating baseline/cpu/cpu/baseline, real 4MP input, 8 layers with production BF16 prefetch. No competing generator at boundaries; swap decreased 8 MiB. Exact final outputs."
+  },
+  "text_abba": {
+    "0a": {
+      "condition_seconds": 3.198936667,
+      "ids": [
+        32,
+        6233,
+        3908,
+        6683,
+        5220,
+        304,
+        458,
+        58608,
+        22809,
+        11297,
+        18378,
+        39034,
+        11,
+        1293,
+        35512,
+        6319,
+        6869,
+        11,
+        44958,
+        782,
+        79736,
+        6414,
+        11,
+        35201,
+        4158,
+        323,
+        6303,
+        92659,
+        8511,
+        11,
+        9963,
+        264,
+        2613,
+        91613,
+        315,
+        4158,
+        19281,
+        448,
+        2176,
+        6078,
+        11,
+        11259,
+        304,
+        264,
+        7015,
+        31635,
+        13551,
+        10199,
+        448,
+        27539,
+        60641,
+        323,
+        6176,
+        722,
+        13,
+        80210,
+        18037,
+        11,
+        56116,
+        9805,
+        2445,
+        11,
+        8413,
+        29481,
+        398,
+        71734,
+        11,
+        8205,
+        5810,
+        3100,
+        11,
+        77123,
+        3579,
+        11,
+        37191,
+        1894,
+        26308,
+        11,
+        11682,
+        13055,
+        323,
+        19281,
+        13
+      ],
+      "tokens": 83,
+      "wall_seconds": 3.21,
+      "peak_footprint_bytes": 503694704,
+      "max_rss_bytes": 676347904
+    },
+    "1a": {
+      "condition_seconds": 1.291721542,
+      "ids": [
+        32,
+        6233,
+        3908,
+        6683,
+        5220,
+        304,
+        458,
+        58608,
+        22809,
+        11297,
+        18378,
+        39034,
+        11,
+        1293,
+        35512,
+        6319,
+        6869,
+        11,
+        44958,
+        782,
+        79736,
+        6414,
+        11,
+        35201,
+        4158,
+        323,
+        6303,
+        92659,
+        8511,
+        11,
+        9963,
+        264,
+        2613,
+        91613,
+        315,
+        4158,
+        19281,
+        448,
+        2176,
+        6078,
+        11,
+        11259,
+        304,
+        264,
+        7015,
+        31635,
+        13551,
+        10199,
+        448,
+        27539,
+        60641,
+        323,
+        6176,
+        722,
+        13,
+        80210,
+        18037,
+        11,
+        56116,
+        9805,
+        2445,
+        11,
+        8413,
+        29481,
+        398,
+        71734,
+        11,
+        8205,
+        5810,
+        3100,
+        11,
+        77123,
+        3579,
+        11,
+        37191,
+        1894,
+        26308,
+        11,
+        11682,
+        13055,
+        323,
+        19281,
+        13
+      ],
+      "tokens": 83,
+      "wall_seconds": 1.3,
+      "peak_footprint_bytes": 565216552,
+      "max_rss_bytes": 878575616
+    },
+    "1b": {
+      "condition_seconds": 1.300246458,
+      "ids": [
+        32,
+        6233,
+        3908,
+        6683,
+        5220,
+        304,
+        458,
+        58608,
+        22809,
+        11297,
+        18378,
+        39034,
+        11,
+        1293,
+        35512,
+        6319,
+        6869,
+        11,
+        44958,
+        782,
+        79736,
+        6414,
+        11,
+        35201,
+        4158,
+        323,
+        6303,
+        92659,
+        8511,
+        11,
+        9963,
+        264,
+        2613,
+        91613,
+        315,
+        4158,
+        19281,
+        448,
+        2176,
+        6078,
+        11,
+        11259,
+        304,
+        264,
+        7015,
+        31635,
+        13551,
+        10199,
+        448,
+        27539,
+        60641,
+        323,
+        6176,
+        722,
+        13,
+        80210,
+        18037,
+        11,
+        56116,
+        9805,
+        2445,
+        11,
+        8413,
+        29481,
+        398,
+        71734,
+        11,
+        8205,
+        5810,
+        3100,
+        11,
+        77123,
+        3579,
+        11,
+        37191,
+        1894,
+        26308,
+        11,
+        11682,
+        13055,
+        323,
+        19281,
+        13
+      ],
+      "tokens": 83,
+      "wall_seconds": 1.31,
+      "peak_footprint_bytes": 519357808,
+      "max_rss_bytes": 741015552
+    },
+    "0b": {
+      "condition_seconds": 1.721613917,
+      "ids": [
+        32,
+        6233,
+        3908,
+        6683,
+        5220,
+        304,
+        458,
+        58608,
+        22809,
+        11297,
+        18378,
+        39034,
+        11,
+        1293,
+        35512,
+        6319,
+        6869,
+        11,
+        44958,
+        782,
+        79736,
+        6414,
+        11,
+        35201,
+        4158,
+        323,
+        6303,
+        92659,
+        8511,
+        11,
+        9963,
+        264,
+        2613,
+        91613,
+        315,
+        4158,
+        19281,
+        448,
+        2176,
+        6078,
+        11,
+        11259,
+        304,
+        264,
+        7015,
+        31635,
+        13551,
+        10199,
+        448,
+        27539,
+        60641,
+        323,
+        6176,
+        722,
+        13,
+        80210,
+        18037,
+        11,
+        56116,
+        9805,
+        2445,
+        11,
+        8413,
+        29481,
+        398,
+        71734,
+        11,
+        8205,
+        5810,
+        3100,
+        11,
+        77123,
+        3579,
+        11,
+        37191,
+        1894,
+        26308,
+        11,
+        11682,
+        13055,
+        323,
+        19281,
+        13
+      ],
+      "tokens": 83,
+      "wall_seconds": 1.73,
+      "peak_footprint_bytes": 504890736,
+      "max_rss_bytes": 686473216
+    },
+    "scope": "Same direct I/O implementation, toggle next-layer prefetch, all output bytes equal. First serial cold; warm serial 1.722s versus two prefetch runs 1.292/1.300s. No competing generator observed at boundaries. Default enabled on M1 Max and independently checked.",
+    "default": {
+      "condition_seconds": 1.5313579590000002,
+      "ids": [
+        32,
+        6233,
+        3908,
+        6683,
+        5220,
+        304,
+        458,
+        58608,
+        22809,
+        11297,
+        18378,
+        39034,
+        11,
+        1293,
+        35512,
+        6319,
+        6869,
+        11,
+        44958,
+        782,
+        79736,
+        6414,
+        11,
+        35201,
+        4158,
+        323,
+        6303,
+        92659,
+        8511,
+        11,
+        9963,
+        264,
+        2613,
+        91613,
+        315,
+        4158,
+        19281,
+        448,
+        2176,
+        6078,
+        11,
+        11259,
+        304,
+        264,
+        7015,
+        31635,
+        13551,
+        10199,
+        448,
+        27539,
+        60641,
+        323,
+        6176,
+        722,
+        13,
+        80210,
+        18037,
+        11,
+        56116,
+        9805,
+        2445,
+        11,
+        8413,
+        29481,
+        398,
+        71734,
+        11,
+        8205,
+        5810,
+        3100,
+        11,
+        77123,
+        3579,
+        11,
+        37191,
+        1894,
+        26308,
+        11,
+        11682,
+        13055,
+        323,
+        19281,
+        13
+      ],
+      "tokens": 83
+    }
+  }
+}

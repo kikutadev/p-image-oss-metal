@@ -1,0 +1,206 @@
+{
+  "machine": "Apple M1 Max, 32 GiB",
+  "renderer_revision": "75d2786",
+  "baseline": {
+    "condition_seconds": 2.58493625,
+    "decode_seconds": 47.341152542,
+    "denoise_seconds": 432.98941875,
+    "height": 2432,
+    "prepare_seconds": 0.316501833,
+    "q4_cpu_mode": null,
+    "q4_prefetch": false,
+    "request_seconds": 483.483284625,
+    "resident_blocks": 0,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      59.483606166,
+      62.099178125,
+      59.709656041,
+      51.932817208,
+      50.960477917,
+      53.439703834,
+      53.37950925,
+      41.639479875
+    ],
+    "tokens": 83,
+    "width": 1664,
+    "wall_seconds": 483.83,
+    "peak_footprint_bytes": 2502379536,
+    "max_rss_bytes": 5128028160,
+    "png_sha256": "7d08704f945f07388bc4f338f44cec18cbca9a04a82c22d40034859a18c5a2e9",
+    "latent_sha256": "007ff9e870327b13cbb1995a163c3a48c4a78cb02a859e54e7784359724daa49"
+  },
+  "checked_failed": {
+    "wall_seconds": 165.0,
+    "peak_footprint_bytes": 2500383400,
+    "max_rss_bytes": 1820622848,
+    "completed_steps_seconds": [
+      43.232,
+      44.414,
+      49.53
+    ],
+    "error": "Metal code 1: Impacting Interactivity during fourth denoise step; no final latent or PNG"
+  },
+  "tiled_profile8": {
+    "checked_heads": 56,
+    "elements": 56361984,
+    "errors": [
+      {
+        "changed": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      },
+      {
+        "changed": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      },
+      {
+        "changed": 0,
+        "max_abs": 0.0,
+        "relative_l2": 0.0
+      }
+    ],
+    "max_qkv": [
+      12.3125,
+      13.25,
+      77.5
+    ],
+    "median_ms": [
+      921.8133750000001,
+      793.998042,
+      734.296375
+    ],
+    "names": [
+      "wide_fp32",
+      "checked_qk",
+      "tiled_checked_qk"
+    ],
+    "pack_median_ms": [
+      3.8308750000000003,
+      4.797708
+    ],
+    "pack_times_ms": [
+      [
+        3.896833,
+        3.655875,
+        4.037542,
+        2.955417,
+        3.063917,
+        3.584625,
+        4.571416,
+        4.876292,
+        3.8308750000000003
+      ],
+      [
+        6.522125,
+        4.797708,
+        2.61025,
+        3.805292,
+        5.965125,
+        5.176125,
+        2.172875,
+        4.8009580000000005,
+        3.094833
+      ]
+    ],
+    "tile_flag_bytes": 13888,
+    "times_ms": [
+      [
+        921.8133750000001,
+        905.947209,
+        927.280792,
+        969.2385,
+        1029.601125,
+        390.71533400000004,
+        390.327292
+      ],
+      [
+        830.8167920000001,
+        790.596791,
+        806.4216250000001,
+        793.998042,
+        879.195333,
+        371.613208,
+        300.21887499999997
+      ],
+      [
+        829.226209,
+        734.296375,
+        761.6645,
+        711.811791,
+        788.627042,
+        575.1592909999999,
+        323.423
+      ]
+    ],
+    "tokens": 7863,
+    "wall_seconds": 25.7,
+    "peak_footprint_bytes": 3020293968,
+    "max_rss_bytes": 1622228992
+  },
+  "tiled_abba8": {
+    "baseline_seconds": [
+      22.965656791,
+      15.026336416
+    ],
+    "changed": 0,
+    "elements": 42271488,
+    "half_qk_seconds": [
+      15.305343959,
+      14.826993583
+    ],
+    "layers": 8,
+    "max_abs": 0.0,
+    "mode": "3",
+    "relative_l2": 0.0,
+    "tokens": 7863,
+    "wall_seconds": 71.14,
+    "peak_footprint_bytes": 3404778184,
+    "max_rss_bytes": 2045100032
+  },
+  "split_abba8": {
+    "baseline_seconds": [
+      13.788989417,
+      14.113139542
+    ],
+    "exact_elements": 42271488,
+    "layers": 8,
+    "split_seconds": [
+      26.035419167,
+      31.733335417
+    ],
+    "tokens": 7863,
+    "wall_seconds": 88.47,
+    "peak_footprint_bytes": 3400157848,
+    "max_rss_bytes": 2158673920
+  },
+  "research": [
+    {
+      "repo": "https://github.com/vipshop/cache-dit",
+      "commit": "ba3576d862bf4b442461efc7625f1fbcfd2a3acc",
+      "reviewed": "src/cache_dit/caching/cache_blocks/pattern_base.py; first-block residual comparison and middle residual reuse. Sparse source-only clone retained. Future approximate cache research, not implemented."
+    },
+    {
+      "repo": "https://github.com/philipturner/metal-flash-attention",
+      "commit": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+      "reviewed": "AttentionKernel+Caching.swift, +OuterProduct.swift, +Softmax.swift; existing clone."
+    }
+  ],
+  "full_scope": "Same 4MP, seed, prompt, publisher BF16, CPU half, wide attention, VAE half8 batch4, prefetch and full 8-step schedule. Only checked QK mode differs. Baseline completed; candidate failed after three steps. Competing H3/Anima workloads and short own regression/build activity overlapped. Not a controlled speed comparison. No final quality conclusion for checked eight-step. Baseline PNG/latent identical to retained historical full reference. Swap decreased.",
+  "tile_scope": "Actual 7863-token BF16 first-block QKV, old per-head checked vs new 4096-vector tile checks, 56/56 heads accepted, exact 56,361,984 attention words. Added flag storage 13,888 bytes at 8MP (7,168 at 4MP); no large renderer buffer. FP16 normal range check accepts 7682 BF16 bit patterns exactly in independent CPU enumeration; fallback roundtrip retained; GPU full 65536-pattern parity and cross-tile late rejection tests passed. H3/Anima overlap, old/new pack-only medians 3.831/4.798 ms; combined attention 793.998/734.296 ms, no reliable speed claim. 8-layer ABBA exact; first baseline much slower than remaining trials.",
+  "split_scope": "Normal build 8MP checked CPU-half, monolithic vs forced five-phase execution, exact 42,271,488 BF16 words, combined test footprint. H3/Anima overlap. Forced split slower, retain monolithic default. On actual Impacting Interactivity error the failed block retries from immutable original input with five sequential phases, remaining blocks use split. Real error recovery and full render after this change unverified.",
+  "decision": "New tiled precision checking remains tuning-only P_IMAGE_HALF_QK=3. Normal checked mode remains opt-in 2. Add bounded automatic interactivity retry and optional P_IMAGE_SPLIT_BLOCK=1. No default arithmetic changes and no stable new speed gain established. Next qualify complete checked generation with recovery, measure isolated tiled performance, then investigate residual caching as explicitly approximate opt-in."
+}
