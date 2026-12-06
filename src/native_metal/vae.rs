@@ -14,7 +14,8 @@ pub(super) struct Pipelines {
 
     half_pack: ComputePipelineState,
 
-    half_dense: [ComputePipelineState; 2],
+    half_tile_pack: ComputePipelineState,
+    half_dense: [ComputePipelineState; 3],
     float: ComputePipelineState,
     short: ComputePipelineState,
     rms: ComputePipelineState,
@@ -33,7 +34,12 @@ impl Pipelines {
 
             half_pack: p("half_pack64")?,
 
-            half_dense: [p("dense_prepared_half8")?, p("dense_prepared_half32")?],
+            half_tile_pack: p("half_pack64_tiled8")?,
+            half_dense: [
+                p("dense_prepared_half8")?,
+                p("dense_prepared_half32")?,
+                p("dense_prepared_tiled8")?,
+            ],
             float: p("dense_f32_bias")?,
             short: p("dense_f32_short")?,
             rms: p("vae_rms")?,
@@ -253,12 +259,17 @@ impl Runtime {
         })
     }
 
-    fn vae_half_layer(&self, layer: &mut Layer) -> Result<[Buffer; 4]> {
+    fn vae_half_layer(&self, layer: &mut Layer, tiled: bool) -> Result<[Buffer; 4]> {
         #[cfg(not(target_arch = "aarch64"))]
         anyhow::bail!("VAE CPU half packing requires Apple Silicon");
         #[cfg(target_arch = "aarch64")]
         {
             let mut scales = Vec::new();
+            let mut tile_scratch = if tiled {
+                vec![0u16; 64 * INNER]
+            } else {
+                Vec::new()
+            };
             for d in [
                 &mut layer.qkv,
                 &mut layer.out,
@@ -274,7 +285,11 @@ impl Runtime {
                     std::slice::from_raw_parts_mut(scale.contents().cast::<f32>(), d.n.div_ceil(64))
                 };
                 for (words, factor) in w.chunks_mut(64 * d.k).zip(factors) {
-                    *factor = super::block::pack_half_cpu_group(words)?;
+                    *factor = if tiled {
+                        super::block::pack_half_cpu_group_tiled(words, &mut tile_scratch, d.k)?
+                    } else {
+                        super::block::pack_half_cpu_group(words)?
+                    };
                 }
                 scales.push(scale);
             }
@@ -348,9 +363,10 @@ impl Runtime {
         let half = match std::env::var("P_IMAGE_VAE_HALF") {
             Ok(v) if v == "8" => Some(0),
             Ok(v) if v == "32" => Some(1),
+            Ok(v) if v == "tiled8" => Some(2),
             Ok(v) if v == "0" => None,
             Err(std::env::VarError::NotPresent) => None,
-            _ => anyhow::bail!("P_IMAGE_VAE_HALF must be 0, 8 or 32"),
+            _ => anyhow::bail!("P_IMAGE_VAE_HALF must be 0, 8, 32 or tiled8"),
         };
         let cfg: serde_json::Value = serde_json::from_reader(std::fs::File::open(config)?)?;
         for (k, v) in [
@@ -453,7 +469,11 @@ impl Runtime {
 
         let half_scratch = if half.is_some() {
             Some(HalfDecoderScratch {
-                a: self.buffer(rows * INNER * 2)?,
+                a: self.buffer(if half == Some(2) {
+                    rows.div_ceil(64) * 64 * INNER * 2
+                } else {
+                    rows * INNER * 2
+                })?,
                 scales: self.buffer(rows.div_ceil(64) * 4)?,
             })
         } else {
@@ -463,7 +483,7 @@ impl Runtime {
             let mut layer = self.vae_layer(&cp, i)?;
 
             let scales = if half.is_some() {
-                Some(self.vae_half_layer(&mut layer)?)
+                Some(self.vae_half_layer(&mut layer, half == Some(2))?)
             } else {
                 None
             };
@@ -487,7 +507,11 @@ impl Runtime {
                                 {
                                     Self::encode(
                                         cb,
-                                        &self.vae.half_pack,
+                                        if variant == 2 {
+                                            &self.vae.half_tile_pack
+                                        } else {
+                                            &self.vae.half_pack
+                                        },
                                         &[x, &scratch.a, &scratch.scales],
                                         shape(m, 0, d.k),
                                         groups(m.div_ceil(64), 1),
@@ -644,6 +668,7 @@ impl Runtime {
             precision: match half {
                 Some(0) => "half8",
                 Some(1) => "half32",
+                Some(2) => "tiled8",
                 _ => "bf16",
             },
         })
@@ -791,6 +816,70 @@ mod tests {
             Ok(())
         })
     }
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn tiled_biased_half_projection_exact() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let (m, n, k) = (1044usize, 128usize, 192usize);
+            let x = fixture(m, k);
+            let mut w = fixture(n, k);
+            let mut t = w.clone();
+            let mut scratch = vec![0; 64 * k];
+            let mut sa = Vec::new();
+            let mut sb = Vec::new();
+            for (a, b) in w.chunks_mut(64 * k).zip(t.chunks_mut(64 * k)) {
+                sa.push(super::super::block::pack_half_cpu_group(a)?);
+                sb.push(super::super::block::pack_half_cpu_group_tiled(
+                    b,
+                    &mut scratch,
+                    k,
+                )?);
+                for r in 0..64 {
+                    for c in 0..k {
+                        assert_eq!(a[r * k + c], b[(c / 8) * 512 + r * 8 + c % 8]);
+                    }
+                }
+            }
+            assert_eq!(sa, sb);
+            let w = gpu.upload(words_as_bytes(&w))?;
+            let t = gpu.upload(words_as_bytes(&t))?;
+            let scale = gpu.upload(fbytes(&sa))?;
+            let bias = gpu.upload(words_as_bytes(&fixture(1, n)))?;
+            let x = gpu.upload(words_as_bytes(&x))?;
+            let a = gpu.buffer(m.div_ceil(64) * 64 * k * 2)?;
+            let a_scale = gpu.buffer(m.div_ceil(64) * 4)?;
+            let old = gpu.buffer(m * n * 2)?;
+            let new = gpu.buffer(m * n * 2)?;
+            for (variant, weight, out) in [(0, &w, &old), (2, &t, &new)] {
+                gpu.submit(|cb| {
+                    Runtime::encode(
+                        cb,
+                        if variant == 2 {
+                            &gpu.vae.half_tile_pack
+                        } else {
+                            &gpu.vae.half_pack
+                        },
+                        &[&x, &a, &a_scale],
+                        shape(m, 0, k),
+                        groups(m.div_ceil(64), 1),
+                        256,
+                    );
+                    Runtime::encode(
+                        cb,
+                        &gpu.vae.half_dense[variant],
+                        &[&a, weight, &bias, out, &a_scale, &scale],
+                        shape(m, n, k),
+                        groups(n.div_ceil(64), m.div_ceil(64)),
+                        128,
+                    );
+                })?;
+            }
+            assert_eq!(read_words(&old), read_words(&new));
+            Ok(())
+        })
+    }
+
     #[test]
     fn independent_attention_tiles() -> Result<()> {
         objc::rc::autoreleasepool(|| {

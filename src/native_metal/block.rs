@@ -393,6 +393,28 @@ fn refill(dest: &BufferRef, bytes: &[u8]) -> Result<()> {
 }
 #[cfg(target_arch = "aarch64")]
 pub(super) fn pack_half_cpu_group(words: &mut [u16]) -> Result<f32> {
+    pack_half_cpu_group_impl(words, None)
+}
+#[cfg(target_arch = "aarch64")]
+pub(super) fn pack_half_cpu_group_tiled(
+    words: &mut [u16],
+    scratch: &mut [u16],
+    columns: usize,
+) -> Result<f32> {
+    ensure!(
+        columns.is_multiple_of(8)
+            && columns > 0
+            && words.len() == 64 * columns
+            && scratch.len() >= words.len(),
+        "invalid decoder tile stripe"
+    );
+    pack_half_cpu_group_impl(words, Some((scratch, columns)))
+}
+#[cfg(target_arch = "aarch64")]
+fn pack_half_cpu_group_impl(
+    words: &mut [u16],
+    mut tile: Option<(&mut [u16], usize)>,
+) -> Result<f32> {
     use std::arch::aarch64::*;
     ensure!(
         !words.is_empty() && words.len().is_multiple_of(8),
@@ -414,7 +436,7 @@ pub(super) fn pack_half_cpu_group(words: &mut [u16]) -> Result<f32> {
         };
         ensure!(exponent + shift <= 14, "half packing range overflow");
         let factor = f32::from_bits(((shift + 127) as u32) << 23);
-        for v in words.as_chunks_mut::<8>().0 {
+        for (i, v) in words.as_chunks_mut::<8>().0.iter_mut().enumerate() {
             let x = vld1q_u16(v.as_ptr());
             let lo = vmulq_n_f32(
                 vreinterpretq_f32_u32(vshll_n_u16::<16>(vget_low_u16(x))),
@@ -431,7 +453,16 @@ pub(super) fn pack_half_cpu_group(words: &mut [u16]) -> Result<f32> {
                 out=out(vreg) packed, lo=in(vreg)lo, hi=in(vreg)hi,
                 options(nomem,nostack,preserves_flags)
             );
-            vst1q_u16(v.as_mut_ptr(), packed);
+            if let Some((scratch, k)) = tile.as_mut() {
+                let row = i / (*k / 8);
+                let col = i % (*k / 8);
+                vst1q_u16(scratch.as_mut_ptr().add(col * 512 + row * 8), packed);
+            } else {
+                vst1q_u16(v.as_mut_ptr(), packed);
+            }
+        }
+        if let Some((scratch, _)) = tile {
+            words.copy_from_slice(&scratch[..words.len()]);
         }
         Ok(f32::from_bits(((127 - shift) as u32) << 23))
     }
