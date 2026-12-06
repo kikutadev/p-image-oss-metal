@@ -111,3 +111,13 @@ activations/weights; keep changes diagnostic unless a sustained
 gain including packing is demonstrated. Preserve current presets
 and release gates; avoid overlapping large cache runs with other
 generators.
+
+- Milestone 37: direct tiled Q4 CPU/FP16 GPU layout qualified.
+  Real 20-layer ABBA 10.531→10.177 s, exact hashes and virtually
+  unchanged footprint; 8-resident pair also 3.38% shorter.
+  Full 4MP 400-layer CLI 228.108 s / 2.372 GiB, exact Q4
+  PNG and latent. Speed now tiled / no resident; old fused
+  cache retained in Custom and measured comparison. [Evidence](assets/independent-metal-tiled-layout.json).
+  Remaining: 8MP full qualification, GUI latent refine, fresh
+  model download. Next low-level focus: 8MP tile layout and
+  VAE throughput; no unmeasured preset proliferation.

@@ -115,3 +115,42 @@ demonstrated speed gain; keep existing kernels. Half projection
 512/64-row recovery arithmetic exact at 7995 tokens (synthetic
 128×128 narrow projection regression, not throughput or full recovery).
 Existing Metal Flash Attention clone reviewed; no new runtime dependency.
+
+## Direct tiled Q4 preparation
+
+[Measurements](../assets/independent-metal-tiled-layout.json).
+A 64-row, 8-element reduction-tile layout places each GPU
+workgroup's 128-bit reads consecutively. CPU affine Q4 expansion
+writes FP16 directly into that layout; GPU activation packing uses
+the same order. Original per-64-row scale, K accumulation order
+and BF16 epilogue are unchanged. No additional full weight
+buffer. Partial activation groups are padded in scratch only.
+Existing metal-benchmarks source reviewed; no new dependency.
+
+Actual 4MP, 20 layers, same initial input, two timestep tables,
+separate-process tiled/base/base/tiled. No competing named
+generators at sampled boundaries; stable step timings.
+
+| Route | Median (s) | Peak footprint (GiB) | RSS (GiB) |
+|---|---:|---:|---:|
+| Row-major, no resident | 10.531 | 2.256 | 1.858 |
+| Tiled, no resident | 10.177 | 2.258 | 1.860 |
+| Row-major, 8 resident | 10.677 | 8.002 | 7.601 |
+| Tiled, 8 resident | 10.317 | 8.003 | 7.601 |
+
+Same output hashes for every 21,713,664-word pass; 3.36% and
+3.38% shorter respectively. Resident comparison sequential pair.
+Separate 0/4/8/16 sweep under concurrent Anima: footprint
+2.257/5.137/8.010/13.780 GiB; no demonstrated advantage from
+increasing cache. Original 20-layer diagnostic is not full generation.
+First-block projection timings and repack costs are in JSON;
+both8 FC2 90.414→80.408 ms, including separate repack 86.259 ms.
+
+Full standalone CLI, mode4, no resident cache, 1664×2432,
+seed42, 8 steps, all 400 layers: 228.108 s request (203.134 s
+DiT, 23.208 s VAE), 2.372 GiB peak footprint, 4.958 GiB RSS.
+PNG and latent byte-identical to prior Q4 reference. Earlier
+Speed 241.651 s / 8.097 GiB is a separate-session observation;
+not a controlled full-render speedup. Use tiled/no-resident
+as Speed; old fused route remains Custom. 8MP and full latent
+refine qualification remain.

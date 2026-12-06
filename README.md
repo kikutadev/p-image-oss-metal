@@ -22,11 +22,11 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Speed (fused Q4, 8 resident) | 1664 × 2432 | 241.65 s | 8.10 GiB | 7.80 GiB | 10.86 GiB |
+| Speed (tiled Q4, no resident cache) | 1664 × 2432 | 228.11 s | 2.37 GiB | 4.96 GiB | 10.86 GiB |
 | Compact (GPU-prefetched Q4) | 1664 × 2432 | 260.30 s | 1.71 GiB | 4.95 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-Speed and Compact were measured sequentially with the same standalone renderer, prompt, seed and decoder (one run each); Speed was 7.16% shorter with higher memory use; both PNGs and latents match the earlier Q4 reference exactly. Q4 versus BF16 luminance SSIM is 0.703, not an aesthetic rating. Quality and the 8 MP image use historical measurements of the same engine before extraction. Host load varied; no controlled speed ranking is claimed. Process memory is not total system or GPU memory; weight size excludes other components.
+Speed writes Q4 weights directly into a GPU-friendly tile layout during CPU preparation, and packs activations into the same layout. Matched 4 MP 20-layer measurements are 3.36% shorter with identical output hashes. A full tiled render completed in 228.11 s at 2.37 GiB footprint with exact Q4 PNG and latent. Previous Speed (241.65 s, 8.10 GiB) and Compact are separate-session full measurements, not a controlled ranking. Q4 versus BF16 luminance SSIM is 0.703, not an aesthetic rating. Quality and the 8 MP image are historical pre-extraction measurements. Process memory is not total system memory; DiT weight size excludes other components.
 
 [Detailed evidence and limitations](docs/benchmarks.md)
 
@@ -72,7 +72,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-Quality uses BF16, Speed uses fused CPU Q4 preparation and eight resident blocks (generation only), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Actual throughput depends on host load; compare measured results. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
+Quality uses BF16, Speed uses fused tiled CPU Q4 preparation with no resident cache (generation only), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. The previous eight-resident route and cache sizes 0/4/8/16 remain available in Custom and Benchmarks. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
 
 ## License
 

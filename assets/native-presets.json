@@ -24,20 +24,20 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 fused CPU half preparation, eight resident DiT blocks. 4MP full render 241.65 s (7.16% shorter than Compact in the same-session pair), exact Q4 output; 8.10 GiB peak footprint. Best measured time, more memory. Generation only; CPU fusion requires >=2048 tokens.",
+    "description": "Q4 fused CPU tile preparation, no resident blocks. 4MP full render 228.11 s, 2.37 GiB peak footprint; exact Q4 output. Matched 20-layer tests 3.36% faster than row-major. Generation only; CPU fusion requires >=2048 tokens.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
       "profile": "fast",
       "attention_staging": "auto",
       "checked_attention": false,
-      "resident_blocks": 8,
+      "resident_blocks": 0,
       "vae_precision": "half8",
       "vae_overlap": 64,
       "vae_batch": 4,
       "reuse_step": null,
       "reuse_max_rel_l2": null,
-      "q4_preparation": "fused"
+      "q4_preparation": "tiled"
     },
     "operations": [
       "generate"

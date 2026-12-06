@@ -22,11 +22,11 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Speed (Q4融合・8層常駐) | 1664 × 2432 | 241.65秒 | 8.10 GiB | 7.80 GiB | 10.86 GiB |
+| Speed (Q4タイル配置・常駐なし) | 1664 × 2432 | 228.11秒 | 2.37 GiB | 4.96 GiB | 10.86 GiB |
 | Compact (Q4 GPU先読み) | 1664 × 2432 | 260.30秒 | 1.71 GiB | 4.95 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-SpeedとCompactを同一実行ファイル・プロンプト・seed・復元設定で連続計測（各1回）し、Speedは7.16%短縮（メモリ増加）、両方のPNG・latentが過去のQ4基準と完全一致しました。BF16との輝度SSIMは0.703です。Qualityと8MPは抽出前の同一エンジンの過去測定。GPU負荷が変動したため、速度順位は保証しません。プロセスのメモリはMac全体やGPU全体の使用量ではなく、DiT重み容量には他のモデルを含みません。
+新SpeedはQ4重みをCPUで展開する際にGPU向けタイル配置へ直接書き込み、入力も同じ配置に変換します。4MPの20層比較で同じ出力ハッシュのまま3.36%短縮。全生成も228.11秒・物理メモリ2.37 GiBで旧Q4基準PNG・latentに完全一致しました。旧Speed（241.65秒、8.10 GiB）とCompactは別セッションの実測で、全生成の厳密な速度順位は保証しません。BF16との輝度SSIMは0.703（美的品質の評価ではない）。Qualityと8MPは抽出前の過去測定。プロセスのメモリはMac全体の使用量ではなく、DiT容量には他モデルを含みません。
 
 現行Metal版のGUIからQualityも4MP・8ステップで完走し、旧BF16基準PNG・latentに完全一致しました。H3/Anima競合下で655.37秒、物理メモリ2.34 GiB、RSS 4.78 GiB。上の351.04秒は過去の参考値です。8MP Speedの検証はメモリ競合でキャンセルし、完走値は未計測です。
 
@@ -72,7 +72,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-QualityはBF16、SpeedはQ4融合CPU準備・8層常駐（新規生成用）、Compactは物理メモリを抑えたGPU先読みQ4です。SpeedとCompactは同一のQ4出力を確認済み。過去と今回の測定で速度順位が変わるため、実測を参照してください。Draft（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
+QualityはBF16、SpeedはQ4融合タイル配置・常駐なし（新規生成用）、Compactは物理メモリを抑えたGPU先読みQ4です。SpeedとCompactは同一のQ4出力を確認済み。旧8層常駐方式や0・4・8・16層の比較はCustomとBenchmarksから利用できます。Draft（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
 
 ## ライセンス
 
