@@ -230,7 +230,7 @@ function refreshConfiguration(){
   for(const n of document.querySelectorAll(".custom-performance"))n.hidden=Boolean(preset);
   $("#metal-settings").hidden=Boolean(preset);
   $("#preset-description").textContent=preset?preset.description+" · "+preset.checkpoint_gib.toFixed(1)+" GiB weights.":"Tune individual options.";
-  $("#compare-config").textContent=preset?"Compare presets":"Compare measurements";
+  $("#compare-config").textContent=preset?"Compare performance":"Compare measurements";
   const settings=currentNativeSettings(),[w,h]=nativeSize();
   const rows=$("#configuration-metrics");rows.replaceChildren();
   const groups=state.benchmarkData?.groups||[];
@@ -242,11 +242,11 @@ function refreshConfiguration(){
   const decodeGroup=groups.find(g=>g.operation==="decode" && g.width===w && g.height===h && g.rows.some(r=>sameSettings(r,settings)&&measured(r,"seconds")));
   const decode=decodeGroup?.rows.find(r=>sameSettings(r,settings)&&measured(r,"seconds"));
   if(full)appendMetrics(rows,full,group,true);
-  else if(decode)appendMetrics(rows,decode,decodeGroup,true);
   else if(example)appendMetrics(rows,example,presetGroup,true);
+  else if(decode)appendMetrics(rows,decode,decodeGroup,true);
   $("#configuration-note").textContent=full?group.title+" · Historical measurement, n="+full.samples+". "+full.note:
+    example?"Reference "+presetGroup.width+" × "+presetGroup.height+" / 8-step generation, not a prediction for the current size or operation. "+example.note:
     decode?decodeGroup.title+" · Decoder only, n="+decode.samples+". Whole generation is unmeasured.":
-    example?"Reference 1664 × 2432 / 8-step generation, not a prediction for the current size or operation. "+example.note:
     "No matching benchmark for "+w+" × "+h+" and these settings. No estimated rating.";
 }
 async function openBenchmarks(){
@@ -260,8 +260,8 @@ async function openBenchmarks(){
   const matching=g=>g.width===w && g.height===h && g.operation===op &&
     (op!=="refine"||g.steps===Number($("#steps").value));
   const exact=groups.find(g=>matching(g)&&g.rows.some(r=>sameSettings(r,settings)&&measured(r,"seconds")));
-  select.value=($("#composer").hidden||op==="generate"&&selectedPreset()?"presets":null)||
-    exact?.id||groups.find(matching)?.id||
+  select.value=($("#composer").hidden?"presets":null)||
+    exact?.id||groups.find(matching)?.id||(op==="generate"&&selectedPreset()?"presets":null)||
     groups.find(g=>g.width===w&&g.height===h&&g.operation==="decode")?.id||"presets";
   $("#benchmark-machine").textContent=state.benchmarkData.machine;
   renderBenchmarks();$("#benchmarks-dialog").showModal();
@@ -277,6 +277,7 @@ function applyBenchmark(group,row){
   }
   if(group.operation==="generate" && state.draft.operation!=="generate")return;
   if(group.operation==="refine" && state.draft.operation!=="refine")return;
+  if(row.settings.model!==undefined || row.settings.profile!==undefined)$("#q4-preparation").value=row.settings.q4_preparation??"direct";
   setPerformance(row.settings);
   if(row.settings.resident_blocks>0){
     $("#reuse-step").value="";$("#reuse-limit").value="";
