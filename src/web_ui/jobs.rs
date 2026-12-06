@@ -525,6 +525,17 @@ mod tests {
                 .arguments(&gallery, false)
                 .is_err()
         );
+        let speed: GenerationRequest = serde_json::from_str(
+            r#"{"operation":"generate","prompt":"tree","model":"q4","profile":"balanced","preset":"speed"}"#,
+        )?;
+        let speed = speed.arguments(&gallery, true)?;
+        assert!(speed.windows(2).any(|x| x == ["--preset", "speed"]));
+        assert!(!speed.contains(&"--profile".into()));
+        assert!(
+            request(r#","preset":"speed""#)?
+                .arguments(&gallery, true)
+                .is_err()
+        );
         let preset = request(r#","preset":"compact""#)?.arguments(&gallery, true)?;
         assert!(preset.windows(2).any(|x| x == ["--preset", "compact"]));
         assert!(!preset.contains(&"--model".into()));

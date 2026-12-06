@@ -134,6 +134,7 @@ fn main() -> Result<()> {
                     "P_IMAGE_WIDE_ATTENTION",
                     "P_IMAGE_REUSE_ACTIVATIONS",
                     "P_IMAGE_SPLIT_BLOCK",
+                    "P_IMAGE_SPLIT_PROJECTIONS",
                 ] {
                     std::env::remove_var(key);
                 }

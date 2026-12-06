@@ -1,0 +1,212 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "resolution": [
+    1664,
+    2432
+  ],
+  "seed": 42,
+  "scope": "One final refinement step (50 DiT layers) from the same retained BF16 latent, identical prompt/seed, Q4 checkpoint, half8 decoder overlap64 batch4. Sequential before/after/Compact. Concurrent H3 during denoise, H3 ended during Compact decoder. Not a controlled speed ranking. PNG and latent exactly identical across all three.",
+  "renderer_before": "e5503c9",
+  "renderer_after": "0e046b6",
+  "runs": {
+    "before": {
+      "condition_seconds": 2.350328958,
+      "decode_seconds": 48.546697417,
+      "denoise_seconds": 54.473980333,
+      "evaluated_layers": 50,
+      "height": 2432,
+      "max_rss_bytes": 5129322496,
+      "peak_footprint_bytes": 1881658024,
+      "prepare_seconds": 0.133178958,
+      "q4_cpu_mode": null,
+      "q4_prefetch": true,
+      "request_seconds": 105.93811375,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        54.308438459
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 106.25,
+      "png_sha256": "281d146c9b026e74b2eab94ba83d346479988d7aa02ed0bf061a523857823546",
+      "latent_sha256": "8a28085cc0dc042b1a4e4b326cfe15aacf20f1b6d7a880fbcbd47e6858106ffe"
+    },
+    "after": {
+      "condition_seconds": 2.300194291,
+      "decode_seconds": 45.889155125,
+      "denoise_seconds": 57.05849425,
+      "evaluated_layers": 50,
+      "height": 2432,
+      "max_rss_bytes": 5133795328,
+      "peak_footprint_bytes": 1813893752,
+      "prepare_seconds": 0.123175583,
+      "q4_cpu_mode": null,
+      "q4_prefetch": true,
+      "request_seconds": 105.53038925,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        56.908677333
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 105.84,
+      "png_sha256": "281d146c9b026e74b2eab94ba83d346479988d7aa02ed0bf061a523857823546",
+      "latent_sha256": "8a28085cc0dc042b1a4e4b326cfe15aacf20f1b6d7a880fbcbd47e6858106ffe"
+    },
+    "compact": {
+      "condition_seconds": 2.212864042,
+      "decode_seconds": 28.846828709,
+      "denoise_seconds": 44.855814834,
+      "evaluated_layers": 50,
+      "height": 2432,
+      "max_rss_bytes": 5325225984,
+      "peak_footprint_bytes": 2529478768,
+      "prepare_seconds": 0.13427325,
+      "q4_cpu_mode": 1,
+      "q4_prefetch": false,
+      "request_seconds": 76.166972292,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        0.528718,
+        0.0
+      ],
+      "steps": 1,
+      "steps_seconds": [
+        44.697634167
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 76.18,
+      "png_sha256": "281d146c9b026e74b2eab94ba83d346479988d7aa02ed0bf061a523857823546",
+      "latent_sha256": "8a28085cc0dc042b1a4e4b326cfe15aacf20f1b6d7a880fbcbd47e6858106ffe"
+    }
+  },
+  "staging_capacity_saved_bytes": 86704128,
+  "observed_peak_footprint_reduction_bytes": 67764272,
+  "vector_expansion": [
+    {
+      "exact": true,
+      "key": "blocks.0.attn.qkv_proj",
+      "scalar_ms": [
+        1.851292,
+        1.7785,
+        1.7778340000000001,
+        1.864708,
+        1.8495
+      ],
+      "vector_ms": [
+        1.732167,
+        2.581709,
+        2.536625,
+        1.9066249999999998,
+        1.83925
+      ],
+      "weights": 115605504,
+      "scalar_median_ms": 1.8495,
+      "vector_median_ms": 1.9066249999999998
+    },
+    {
+      "exact": true,
+      "key": "blocks.0.attn.out_proj",
+      "scalar_ms": [
+        1.273875,
+        0.540083,
+        0.53325,
+        1.736959,
+        1.025625
+      ],
+      "vector_ms": [
+        1.220208,
+        0.861458,
+        0.458667,
+        0.44337499999999996,
+        1.67725
+      ],
+      "weights": 38535168,
+      "scalar_median_ms": 1.025625,
+      "vector_median_ms": 0.861458
+    },
+    {
+      "exact": true,
+      "key": "blocks.0.mlp.fc1",
+      "scalar_ms": [
+        2.920041,
+        2.96575,
+        2.0241249999999997,
+        2.0412920000000003,
+        1.6521249999999998
+      ],
+      "vector_ms": [
+        2.852125,
+        2.831792,
+        2.4099999999999997,
+        2.388417,
+        3.919833
+      ],
+      "weights": 154140672,
+      "scalar_median_ms": 2.0412920000000003,
+      "vector_median_ms": 2.831792
+    },
+    {
+      "exact": true,
+      "key": "blocks.0.mlp.fc2",
+      "scalar_ms": [
+        1.581416,
+        1.667375,
+        0.796,
+        1.543625,
+        0.854708
+      ],
+      "vector_ms": [
+        1.836417,
+        1.1464590000000001,
+        0.768625,
+        2.226209,
+        0.8727919999999999
+      ],
+      "weights": 77070336,
+      "scalar_median_ms": 1.543625,
+      "vector_median_ms": 1.1464590000000001
+    }
+  ],
+  "vector_scope": "Actual first-layer Q4 projection weights, five alternating runs, separate from generation. No total speed gain established. Candidate retained only in tuning build.",
+  "research": {
+    "url": "https://github.com/ml-explore/mlx",
+    "commit": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+    "reviewed": "quantized.h scalar nibble extraction and affine scaling; independent vector FMA + BF16 rounding implementation."
+  }
+}

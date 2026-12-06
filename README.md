@@ -15,6 +15,8 @@ Independent source release candidate. Model weights and generated sample images 
 
 ## Performance
 
+![4 MP generation · measured](assets/native-performance.en.svg)
+
 Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only timings.
 
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |

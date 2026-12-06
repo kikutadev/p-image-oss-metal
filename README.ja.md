@@ -15,6 +15,8 @@ Apple Silicon向けの独立Rust / Metal画像生成エンジン。
 
 ## 実測性能
 
+![4MP生成の実測](assets/native-performance.ja.svg)
+
 M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生成時間です。
 
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |

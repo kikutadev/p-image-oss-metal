@@ -254,8 +254,13 @@ async function openBenchmarks(){
     const o=document.createElement("option");o.value=group.id;o.textContent=group.title;select.append(o);
   }
   const [w,h]=nativeSize(),op=state.draft.operation;
-  select.value=(($("#composer").hidden||selectedPreset())&&state.benchmarkData.groups.some(g=>g.id==="presets")?"presets":null)||state.benchmarkData.groups.find(g=>g.width===w && g.height===h && g.operation===op)?.id||
-    state.benchmarkData.groups.find(g=>g.width===w && g.height===h && g.operation==="decode")?.id||"decode";
+  const groups=state.benchmarkData.groups, settings=currentNativeSettings();
+  const matching=g=>g.width===w && g.height===h && g.operation===op &&
+    (op!=="refine"||g.steps===Number($("#steps").value));
+  const exact=groups.find(g=>matching(g)&&g.rows.some(r=>sameSettings(r,settings)&&measured(r,"seconds")));
+  select.value=($("#composer").hidden||op==="generate"&&selectedPreset()?"presets":null)||
+    exact?.id||groups.find(matching)?.id||
+    groups.find(g=>g.width===w&&g.height===h&&g.operation==="decode")?.id||"presets";
   $("#benchmark-machine").textContent=state.benchmarkData.machine;
   renderBenchmarks();$("#benchmarks-dialog").showModal();
 }

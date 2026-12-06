@@ -268,6 +268,68 @@
       "steps": 1
     },
     {
+      "id": "refine-q4",
+      "title": "4MP · Q4 latent refinement",
+      "width": 1664,
+      "height": 2432,
+      "scope": "One final step, 50 layers; same input latent, prompt and seed. H3 ran during denoise and ended during Compact decode. Not a controlled speed ranking.",
+      "reference": "GPU Q4 refinement reference PNG; all three tested PNGs and latents exact.",
+      "rows": [
+        {
+          "id": "refine-speed",
+          "label": "Speed · GPU prefetch",
+          "settings": {
+            "model": "q4",
+            "profile": "balanced",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 105.53038925,
+          "footprint_bytes": 1813893752,
+          "rss_bytes": 5133795328,
+          "ssim": 1.0,
+          "source": "independent-metal-prefetch-reuse-benchmark.json",
+          "note": "Current GPU route; reused staging. Exact Q4 output.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        },
+        {
+          "id": "refine-compact",
+          "label": "Compact · CPU half",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "resident_blocks": 0,
+            "vae_batch": 4,
+            "vae_overlap": 64,
+            "vae_precision": "half8"
+          },
+          "seconds": 76.166972292,
+          "footprint_bytes": 2529478768,
+          "rss_bytes": 5325225984,
+          "ssim": 1.0,
+          "source": "independent-metal-prefetch-reuse-benchmark.json",
+          "note": "Exact Q4 output; different load during VAE.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null
+        }
+      ],
+      "operation": "refine",
+      "steps": 1
+    },
+    {
       "id": "decode",
       "title": "8MP · VAE decode only",
       "width": 3456,
