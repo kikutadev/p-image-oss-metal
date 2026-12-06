@@ -24,7 +24,7 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 fused CPU half preparation, eight resident DiT blocks. 4MP 8-step full render 241.65 s, exact Q4 PNG and latent; peak physical footprint 8.10 GiB. Higher memory than Compact; fastest observed full render, not a guarantee on other resolutions.",
+    "description": "Q4 fused CPU half preparation, eight resident DiT blocks. 4MP full render 241.65 s (7.16% shorter than Compact in the same-session pair), exact Q4 output; 8.10 GiB peak footprint. Best measured time, more memory. Generation only; CPU fusion requires >=2048 tokens.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
@@ -46,7 +46,7 @@
   {
     "id": "compact",
     "label": "Compact",
-    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. Lower physical footprint; latest 4MP run was faster than Speed. Same Q4 checkpoint and reference output.",
+    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. 4MP full render 260.30 s, 1.71 GiB peak footprint. Same exact Q4 output, less physical memory.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",

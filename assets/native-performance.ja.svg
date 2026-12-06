@@ -5,40 +5,40 @@
 <text x="38" y="78" font-size="16" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · seed 42</text>
 <rect x="38" y="100" width="12" height="12" rx="2" fill="#63b3ff"/>
 <text x="59" y="111" font-size="15">Quality · BF16</text>
-<rect x="338" y="100" width="12" height="12" rx="2" fill="#f5bd70"/>
-<text x="359" y="111" font-size="15">Speed · CPU Q4</text>
-<rect x="638" y="100" width="12" height="12" rx="2" fill="#8ed0a7"/>
-<text x="659" y="111" font-size="15">Compact · GPU Q4</text>
+<rect x="348" y="100" width="12" height="12" rx="2" fill="#f5bd70"/>
+<text x="369" y="111" font-size="15">Speed · Q4 fused + cache</text>
+<rect x="658" y="100" width="12" height="12" rx="2" fill="#8ed0a7"/>
+<text x="679" y="111" font-size="15">Compact · GPU Q4</text>
 <text x="38" y="150" font-size="18">生成時間</text>
 <rect x="38" y="166" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="166" width="214.1" height="17" rx="4" fill="#63b3ff"/>
+<rect x="38" y="166" width="267.7" height="17" rx="4" fill="#63b3ff"/>
 <text x="358" y="180" font-size="15">351.04 s</text>
 <rect x="38" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="197" width="283.1" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="211" font-size="15">464.04 s</text>
+<rect x="38" y="197" width="184.3" height="17" rx="4" fill="#f5bd70"/>
+<text x="358" y="211" font-size="15">241.65 s</text>
 <rect x="38" y="228" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="228" width="227.9" height="17" rx="4" fill="#8ed0a7"/>
-<text x="358" y="242" font-size="15">373.63 s</text>
+<rect x="38" y="228" width="198.5" height="17" rx="4" fill="#8ed0a7"/>
+<text x="358" y="242" font-size="15">260.30 s</text>
 <text x="523" y="150" font-size="18">ピーク物理メモリ</text>
 <rect x="523" y="166" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="166" width="237.1" height="17" rx="4" fill="#63b3ff"/>
+<rect x="523" y="166" width="79.0" height="17" rx="4" fill="#63b3ff"/>
 <text x="843" y="180" font-size="15">2.33 GiB</text>
 <rect x="523" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="197" width="237.1" height="17" rx="4" fill="#f5bd70"/>
-<text x="843" y="211" font-size="15">2.33 GiB</text>
+<rect x="523" y="197" width="274.4" height="17" rx="4" fill="#f5bd70"/>
+<text x="843" y="211" font-size="15">8.10 GiB</text>
 <rect x="523" y="228" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="228" width="173.8" height="17" rx="4" fill="#8ed0a7"/>
+<rect x="523" y="228" width="58.0" height="17" rx="4" fill="#8ed0a7"/>
 <text x="843" y="242" font-size="15">1.71 GiB</text>
 <text x="38" y="325" font-size="18">最大RSS</text>
 <rect x="38" y="341" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="341" width="242.9" height="17" rx="4" fill="#63b3ff"/>
+<rect x="38" y="341" width="162.0" height="17" rx="4" fill="#63b3ff"/>
 <text x="358" y="355" font-size="15">4.78 GiB</text>
 <rect x="38" y="372" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="372" width="243.7" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="386" font-size="15">4.79 GiB</text>
+<rect x="38" y="372" width="264.4" height="17" rx="4" fill="#f5bd70"/>
+<text x="358" y="386" font-size="15">7.80 GiB</text>
 <rect x="38" y="403" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="403" width="243.0" height="17" rx="4" fill="#8ed0a7"/>
-<text x="358" y="417" font-size="15">4.78 GiB</text>
+<rect x="38" y="403" width="167.7" height="17" rx="4" fill="#8ed0a7"/>
+<text x="358" y="417" font-size="15">4.95 GiB</text>
 <text x="523" y="325" font-size="18">DiT重み容量</text>
 <rect x="523" y="341" width="305" height="17" rx="4" fill="#283342"/>
 <rect x="523" y="341" width="287.4" height="17" rx="4" fill="#63b3ff"/>
@@ -50,5 +50,5 @@
 <rect x="523" y="403" width="82.8" height="17" rx="4" fill="#8ed0a7"/>
 <text x="843" y="417" font-size="15">10.86 GiB</text>
 <text x="38" y="535" font-size="16">Q4の両方式は基準PNG・latentと完全一致。BF16との輝度SSIM 0.703。</text>
-<text x="38" y="564" font-size="15" fill="#aeb9ca">Qualityは過去測定。Q4は新Metal版実測。負荷変動あり。</text>
+<text x="38" y="564" font-size="15" fill="#aeb9ca">Q4は同一セッション連続計測（各1回）。Qualityは過去測定。</text>
 </g></svg>

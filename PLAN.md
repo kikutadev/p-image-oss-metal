@@ -77,3 +77,13 @@ P_IMAGE_MODEL_DIR=../p-image-oss-mlx target/release/p-image-oss-metal presets
 ```
 
 作業終了時は本書の未完了項目・最新検証のリンク・次の具体的な一手を更新してコミットする。測定記録の詳細は docs/benchmarks.md / JSON に残し、PLAN に重複転記しない。
+
+- Milestone 35: production-equivalent fused CPU + 8 resident
+  full render 241.651s, Compact same-session
+  260.296s, exact Q4 PNG and latent, 7.16% shorter,
+  footprint 8.097/1.711 GiB.
+  Speed now uses measured fused8, explicit Custom control.
+  No universal ranking; one run per route, no separated fusion
+  or cache ablation at full generation. Next: compare fused
+  0/4/8/16 resident blocks under matched load; improve DiT
+  matrix throughput rather than adding more presets.

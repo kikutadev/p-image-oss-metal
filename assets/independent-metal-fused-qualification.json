@@ -1,7 +1,7 @@
 {
   "machine": "Apple M1 Max 32 GiB",
   "renderer_revision": "cc1c676",
-  "scope": "Full 4MP 8-step Q4 render, seed42, same prompt and reference overlap, production kernel build. Fused CPU preparation plus 8 resident blocks. Exact reference PNG and latent. No other named generator observed at launch, not guaranteed isolated. Compact repeat to be recorded separately.",
+  "scope": "Sequential full 4MP 8-step runs, identical prompt/seed/model/decoder and production renderer cc1c676. Speed uses fused CPU half + 8 resident blocks; Compact GPU prefetch. No competing named generator seen at sampled boundaries. One sample per route, not guaranteed isolated, but stable step timing and swap. Both PNGs and latents match Q4 reference exactly.",
   "runs": {
     "speed": {
       "condition_seconds": 2.164286792,
@@ -66,6 +66,74 @@
       "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
       "png_exact": true,
       "latent_exact": true
+    },
+    "compact": {
+      "condition_seconds": 2.122312625,
+      "decode_seconds": 23.224208083,
+      "denoise_seconds": 234.707994125,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 5312102400,
+      "peak_footprint_bytes": 1837306440,
+      "prepare_seconds": 0.090783375,
+      "q4_cpu_mode": null,
+      "q4_prefetch": true,
+      "request_seconds": 260.296374584,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        29.066437542,
+        30.012276875,
+        30.245772207999998,
+        28.889180041,
+        28.893911,
+        28.968496000000002,
+        29.058063833,
+        29.464331625
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 260.31,
+      "settings": {
+        "model": "q4",
+        "profile": "balanced",
+        "attention_staging": "auto",
+        "checked_attention": false,
+        "resident_blocks": 0,
+        "vae_precision": "half8",
+        "vae_overlap": 64,
+        "vae_batch": 4,
+        "reuse_step": null,
+        "reuse_max_rel_l2": null
+      },
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+      "png_exact": true,
+      "latent_exact": true
     }
-  }
+  },
+  "context": {
+    "speed": "Sun Dec  6 23:07:07 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 88%\nvm.swapusage: total = 3072.00M  used = 1434.75M  free = 1637.25M  (encrypted)\nexit=0\nSun Dec  6 23:11:09 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 88%\nvm.swapusage: total = 3072.00M  used = 1426.75M  free = 1645.25M  (encrypted)\n",
+    "compact": "Sun Dec  6 23:11:36 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 88%\nvm.swapusage: total = 3072.00M  used = 1426.75M  free = 1645.25M  (encrypted)\nexit=0\nSun Dec  6 23:15:56 JST 2026\nThe system has 34359738368 (2097152 pages with a page size of 16384).\nSystem-wide memory free percentage: 88%\nvm.swapusage: total = 3072.00M  used = 1426.75M  free = 1645.25M  (encrypted)\n"
+  },
+  "speed_time_reduction_percent": 7.162963095739572
 }

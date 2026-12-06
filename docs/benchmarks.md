@@ -53,3 +53,29 @@ Load varied; timing ranges overlap. Fusion remains tuning-only
 yet qualified. Existing MLX quantized.h reference inspected,
 no new runtime dependency. New native diagnostic builds its own
 4MP input, without MLX fixtures.
+
+## Fused CPU and resident Speed qualification
+
+[Raw metrics](../assets/independent-metal-fused-qualification.json).
+Full 1664×2432, seed42, eight steps, all 400 DiT layers; same
+production renderer cc1c676, Q4 checkpoint, prompt, half8 VAE,
+64px overlap and batch4. Sequential pair, one run per route.
+
+| Route | Request (s) | DiT (s) | VAE (s) | Footprint (GiB) | RSS (GiB) |
+|---|---:|---:|---:|---:|---:|
+| Speed, fused CPU / 8 resident | 241.651 | 214.869 | 24.354 | 8.097 | 7.801 |
+| Compact, GPU prefetch | 260.296 | 234.708 | 23.224 | 1.711 | 4.947 |
+
+Speed is 7.16% shorter, with 6.386 GiB
+more peak physical footprint. Both PNG and latent byte-identical
+to Q4 reference. No retries. Swap 1434.75→1426.75 MiB and
+unchanged over Compact. Memory-pressure indicator 88% at all
+start/end boundaries. No named competing generator at sampled
+boundaries; not guaranteed isolated or generalizable. No
+separate full fusion-only/cache-only measurement; do not
+attribute the entire gain to either alone.
+Speed is now the fastest observed full-generation preset.
+Custom --q4-preparation direct|fused (fused requires Q4 fast
+profile; active at >=2048 tokens) and --resident-blocks 0..16.
+Speed preset generation only, because single-step refine
+does not benefit from resident reuse.
