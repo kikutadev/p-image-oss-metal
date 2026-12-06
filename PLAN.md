@@ -139,3 +139,13 @@ remains a release gate; avoid running it during unrelated GPU pressure.
   download. [Evidence](assets/independent-metal-vae-tile-layout.json).
   8MP end-to-end BF16/Q4 and actual GUI latent refine still
   outstanding; avoid concurrent heavy generation.
+
+## Milestone 39: high-resolution refinement and tiled throughput
+Qualify tiled Q4 refinement through the actual GUI, using a retained
+4MP reference image and its real latent, upscale to 2304x3360 with
+one full denoising step. Compare with row-major Q4 on the same input,
+including exact latent/PNG and per-process memory; distinguish
+contended observations from matched speed measurements. Enable
+Speed for refinement only after validation. Full 8MP generation
+remains separate. Investigate high-resolution tiled GEMM throughput
+without changing precision or reducing evaluated layers.
