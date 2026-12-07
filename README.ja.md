@@ -26,11 +26,14 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 | BF16 | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
 | Q4 Fast (SIMD fragments) | 1664 × 2432 | 190.81秒 | 2.40 GiB | 2.06 GiB | 10.86 GiB |
 | Q4 Low Memory (GPU先読み) | 1664 × 2432 | 300.74秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
+| Q4 Fast (8MP) | 3456 × 2304 | 478.22秒 | 3.18 GiB | 2.16 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
 同一4MP入力の実測。Q4 Fast・Q4 Low MemoryはVAE読み込み改善後、BF16は改善前の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
 
 **MLX版との比較（同一4MP・Q4）:** 最新MLX 237.70秒、別セッションのMetal 191.24秒（観測速度1.24倍）。H3並行時のMetalは352.52秒。MLX基準との輝度SSIMは0.975。同一負荷での比較ではありません。[詳細](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+
+**8MP・Q4:** MLX 516.82秒、Metal 478.27秒（経過時間7.5%短縮）。既知の競合生成は検出されず。SSIM 0.859、構図の一部に差があります。[詳細](docs/benchmarks.md#8mp-metal-vs-mlx)
 
 ## 実際の設定比較画面
 

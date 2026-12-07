@@ -26,11 +26,14 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | BF16 | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
 | Q4 Fast (SIMD fragments) | 1664 × 2432 | 190.81 s | 2.40 GiB | 2.06 GiB | 10.86 GiB |
 | Q4 Low Memory (GPU prefetch) | 1664 × 2432 | 300.74 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
+| Q4 Fast (8MP) | 3456 × 2304 | 478.22 s | 3.18 GiB | 2.16 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
 4MP rows use the same input; Q4 Fast and Q4 Low Memory use direct decoder reads; BF16 was measured before that change. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
 
 **Metal vs our Rust/MLX engine (same 4MP Q4):** MLX 237.70 s; Metal 191.24 s in a separate quiet-start session (1.24× observed throughput). Metal with H3 overlap: 352.52 s. MLX-reference SSIM 0.975. Not a matched-load comparison. [Details](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+
+**8MP Q4:** MLX 516.82 s, Metal 478.27 s (7.5% shorter elapsed time). No other known renderer sampled; SSIM 0.859, with composition differences. [Details](docs/benchmarks.md#8mp-metal-vs-mlx)
 
 ## Actual performance comparison
 

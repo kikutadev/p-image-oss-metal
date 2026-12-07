@@ -158,8 +158,8 @@
   },
   "limitations": [
     "Current 4MP MLX and Metal rerenders passed; GPU contention prevents a matched-load speed claim.",
-    "Latest 8MP full-render pair and latest BF16 full retest remain open.",
-    "Fresh full publisher weight download not performed; existing weights and pinned revision metadata verified."
+    "Fresh full publisher weight download not performed; existing weights and pinned revision metadata verified.",
+    "8MP Q4 pair completed; cross-backend fidelity is lower than on the 4MP portrait (different prompt/seed as well as size). Latest full BF16 rerun remains open."
   ],
   "q4_fast_4mp_retest_success": {
     "condition_seconds": 2.18542875,
@@ -889,7 +889,7 @@
     "steps": 8,
     "seed": 173,
     "prompt_source": "independent-metal-highres-benchmark.json#artwork_case",
-    "scope": "MLX Fast vs Metal Q4 Fast, same G64 checkpoint, same prompt, sequential. MLX completed with no other known renderer sampled. Metal not yet qualified.",
+    "scope": "Sequential MLX Fast then Metal Q4 Fast, same G64 Q4 checkpoint, prompt, seed and eight steps. No other known renderer sampled at 10-second intervals. One run per backend; not proof of completely isolated GPU load.",
     "mlx_binary_sha256": "702cfc7389ba50e10cfd0dd4aaa0dd640c99f0b6c9f0cc27a46dd64810ce9f65",
     "metal_binary_sha256": "5ca79a4c6d45d7fde5b76990abf69e3b29f58df296acb22fa5f000b3b4248496",
     "mlx": {
@@ -932,7 +932,214 @@
       "latent_sha256": "ac47680b149a406e672a7ee2cb0d22db8ac6536c151cbb8c758b861a7da3a1cd"
     },
     "mlx_visual_review": "Full composition coherently renders a woman in embroidered indigo clothing, brass armillary sphere, ornate observatory architecture, clouds and mountain sunrise. Photorealistic/painterly rather than strictly anime. Preview inspected; one composition, not aesthetic proof.",
-    "metal": null,
-    "quality": null
+    "metal": {
+      "condition_seconds": 2.30959825,
+      "decode_seconds": 47.424252792,
+      "denoise_seconds": 428.244974875,
+      "evaluated_layers": 400,
+      "height": 2304,
+      "max_rss_bytes": 2324578304,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 691519488,
+          "peak_footprint_bytes": 1060062576
+        },
+        "decode": {
+          "max_rss_bytes": 2324578304,
+          "peak_footprint_bytes": 3409283304
+        },
+        "denoise": {
+          "max_rss_bytes": 2324578304,
+          "peak_footprint_bytes": 3381728968
+        }
+      },
+      "peak_footprint_bytes": 3409283304,
+      "prepare_seconds": 0.130152083,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 478.224130208,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 173,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        49.704318458,
+        50.574131084,
+        55.300196084,
+        54.463681208,
+        55.164488541,
+        54.598535958,
+        54.210288542,
+        54.086831875
+      ],
+      "tokens": 215,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 216,
+      "width": 3456,
+      "wall_seconds": 478.27,
+      "png_sha256": "2680140316ecfd4a5b52b8b0335983babdf635af346b06f82d236f6381fc2612",
+      "latent_sha256": "010eba969d1235b3f7ec9a331698020862951b978b39dc95982415b9ddcb9c00"
+    },
+    "quality": {
+      "exact_pixels_percent": 1.3604434919945987,
+      "height": 2304,
+      "luma_ssim": 0.8585899441876249,
+      "max_channel_error": 226,
+      "p95_channel_error": 44,
+      "p99_channel_error": 95,
+      "pixels": 7962624,
+      "psnr_db": 21.951361482857358,
+      "region_xywh": null,
+      "rgb_mae": 9.864731023341049,
+      "rgb_rmse": 20.36911247505389,
+      "width": 3456,
+      "within_2_rgb_levels_percent": 26.051864310056583
+    },
+    "latent_quality": {
+      "cosine_similarity": 0.9689350302624168,
+      "elements": 746496,
+      "layout": "MLX NCTHW vs Metal 2x2 patch-major, compared in NCTHW order",
+      "max_abs": 3.1736342906951904,
+      "mean_abs": 0.14125319609827583,
+      "relative_l2": 0.24925480937070796
+    },
+    "observed_wall_ratio": 1.0806030066698729,
+    "load_summary": {
+      "samples": 100,
+      "free_memory_percent_min": 73,
+      "free_memory_percent_max": 87,
+      "other_known_renderers_sampled": false
+    },
+    "regions": {
+      "armillary": {
+        "exact_pixels_percent": 0.14067460317460317,
+        "height": 900,
+        "luma_ssim": 0.7398215843964083,
+        "max_channel_error": 214,
+        "p95_channel_error": 47,
+        "p99_channel_error": 88,
+        "pixels": 504000,
+        "psnr_db": 21.3947936841598,
+        "region_xywh": [
+          1040,
+          990,
+          560,
+          900
+        ],
+        "rgb_mae": 12.981882275132275,
+        "rgb_rmse": 21.717033247402444,
+        "width": 560,
+        "within_2_rgb_levels_percent": 7.43531746031746
+      },
+      "face": {
+        "exact_pixels_percent": 3.4571005917159763,
+        "height": 260,
+        "luma_ssim": 0.8579537810520627,
+        "max_channel_error": 207,
+        "p95_channel_error": 45,
+        "p99_channel_error": 98,
+        "pixels": 67600,
+        "psnr_db": 21.816243384931326,
+        "region_xywh": [
+          900,
+          630,
+          260,
+          260
+        ],
+        "rgb_mae": 8.796444773175542,
+        "rgb_rmse": 20.688452719739182,
+        "width": 260,
+        "within_2_rgb_levels_percent": 44.20414201183432
+      },
+      "foreground": {
+        "exact_pixels_percent": 0.42358620689655174,
+        "height": 500,
+        "luma_ssim": 0.7570673398562874,
+        "max_channel_error": 222,
+        "p95_channel_error": 62,
+        "p99_channel_error": 95,
+        "pixels": 725000,
+        "psnr_db": 19.600840259596502,
+        "region_xywh": [
+          650,
+          1750,
+          1450,
+          500
+        ],
+        "rgb_mae": 16.70169379310345,
+        "rgb_rmse": 26.699195011327095,
+        "width": 1450,
+        "within_2_rgb_levels_percent": 9.042344827586208
+      },
+      "mountains": {
+        "exact_pixels_percent": 1.768205128205128,
+        "height": 650,
+        "luma_ssim": 0.9396478793481831,
+        "max_channel_error": 197,
+        "p95_channel_error": 24,
+        "p99_channel_error": 66,
+        "pixels": 585000,
+        "psnr_db": 25.791406126301602,
+        "region_xywh": [
+          2500,
+          1050,
+          900,
+          650
+        ],
+        "rgb_mae": 5.724621652421653,
+        "rgb_rmse": 13.09091111596721,
+        "width": 900,
+        "within_2_rgb_levels_percent": 33.40923076923077
+      }
+    },
+    "metal_visual_review": "Both images retain the same woman, embroidered indigo garment, brass armillary sphere, sunrise and cloud sea; Metal adds a central column and changes fine architectural/ornament detail. Both coherent at preview size; not identical composition or proof of aesthetic equivalence.",
+    "same_latent_decoder": {
+      "scope": "Decode exact MLX final latent with Metal after NCTHW to 2x2 patch-major permutation, validated 746496 elements identical. Same dimensions and model VAE, Metal batch4 overlap64 half8. Compare against existing MLX PNG. Decoder-only process, no known competing renderer sampled.",
+      "metal": {
+        "decode_seconds": 43.486398083,
+        "height": 2304,
+        "layers": 36,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 216,
+        "width": 3456,
+        "wall_seconds": 43.57,
+        "peak_footprint_bytes": 856507352,
+        "max_rss_bytes": 296976384,
+        "png_sha256": "f219063df500a366747865fd822b1e5c0689ff0b2050a23e454ab0d4421d137f"
+      },
+      "quality": {
+        "exact_pixels_percent": 92.68317830905993,
+        "height": 2304,
+        "luma_ssim": 0.9999242597753029,
+        "max_channel_error": 3,
+        "p95_channel_error": 0,
+        "p99_channel_error": 1,
+        "pixels": 7962624,
+        "psnr_db": 63.908755290006454,
+        "region_xywh": null,
+        "rgb_mae": 0.026421315385480967,
+        "rgb_rmse": 0.16259321401405388,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 99.99993720662937
+      },
+      "conclusion": "Near-identical same-latent decode, so full-render structural differences already exist upstream. Does not establish which conditioning, noise or DiT operation causes divergence."
+    }
   }
 }

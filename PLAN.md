@@ -69,10 +69,15 @@ subsequent 3a83540 rerun completed in 190.807 s, 2.395 GiB footprint,
 with H3 overlapping steps 4–8. Earlier quiet-start Metal 191.24 s;
 1.24x observed throughput across sessions, not matched load. Both backends
 exact to their own earlier references, cross-backend SSIM 0.974609.
-8MP MLX Q4 reference completed: 3456x2304, seed 173, 516.82 s wall,
-2.996 GiB footprint and 1.120 GiB RSS, no other known renderer sampled.
-The sequential Metal Q4 run is started but has not yet been qualified.
-Current full 8MP Metal and BF16 retests remain open. main is the only branch.
+8MP Q4 pair completed: 3456x2304, seed 173, MLX 516.82 s vs Metal
+478.27 s wall, footprints 2.996/3.175 GiB, RSS 1.120/2.165 GiB.
+No other known renderer sampled. SSIM 0.858590, latent cosine 0.968935;
+visual differences include an additional central column in Metal.
+This is usable high-resolution generation, not pixel parity. Same-latent decoder test: SSIM 0.999924, PSNR 63.91 dB, 92.68%
+exact RGB pixels; all but five pixels within two RGB levels. Focus further
+fidelity investigation on conditioning/noise/DiT rather than VAE.
+Do not claim the different 4MP/8MP prompts isolate a resolution effect.
+Latest full BF16 retest remains open. main is the only branch.
 [QA evidence](assets/independent-metal-v01-qa.json).
 
 Post-release research (not release gates):

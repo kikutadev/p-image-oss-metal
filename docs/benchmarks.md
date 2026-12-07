@@ -680,3 +680,34 @@ Run on an otherwise quiet Mac and inspect the sampled load log before
 comparing timings. Change dimensions and seed for an 8MP workload or use
 `q4-low-memory` to measure the low-memory route. Only the existing Rust/MLX
 engine is used as a comparison target.
+
+### 8MP Metal vs MLX
+
+Full 3456×2304 generation, seed 173, the observatory prompt in
+`independent-metal-highres-benchmark.json`, same G64 Q4 checkpoint and
+eight steps. M1 Max 32 GiB, sequential MLX then Metal; no competing
+known renderer sampled at ten-second intervals. One run each.
+
+| Backend | Wall | DiT | VAE | Peak footprint | RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| MLX Fast | 516.82 s | 470.70 s | 44.03 s | 2.996 GiB | 1.120 GiB |
+| Metal Q4 Fast | 478.27 s | 428.24 s | 47.42 s | 3.175 GiB | 2.165 GiB |
+
+Metal takes 7.46% less wall time, but has higher footprint and RSS.
+Full-resolution SSIM 0.858590, PSNR 21.95 dB; latent cosine 0.968935,
+relative L2 0.249255 (746,496 elements in aligned layouts). Both images
+are coherent; Metal adds a central column and changes instrument and
+floor ornament detail. The different 4MP prompt and seed preclude
+attributing lower similarity solely to resolution.
+[Raw evidence](../assets/independent-metal-v01-qa.json).
+
+**Same-latent VAE isolation:** MLX's normalized latent is permuted into
+Metal's 2×2 patch-major layout (746,496 identical float32 values,
+relative L2 zero) and decoded independently. Metal half8/batch4/overlap64
+completed in 43.49 s (0.798 GiB footprint,
+0.277 GiB RSS). Against the original MLX PNG, SSIM
+0.999924, PSNR 63.91 dB, 92.68% identical RGB pixels,
+99.999937% within two levels per RGB channel.
+This isolates the composition difference to upstream latent generation,
+not the VAE. The precise source (conditioning, noise, or DiT arithmetic)
+requires further stage-wise comparison.

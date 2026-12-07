@@ -177,6 +177,49 @@
       ]
     },
     {
+      "id": "compare-mlx-8mp",
+      "title": "Metal vs MLX · 8MP",
+      "operation": "compare",
+      "diagnostic": true,
+      "width": 3456,
+      "height": 2304,
+      "steps": 8,
+      "scope": "Same Q4 checkpoint, prompt, seed and 8 steps; sequential elapsed time. No other known renderer sampled; one run each.",
+      "reference": "SSIM vs MLX PNG, not artistic quality. The Metal image adds a column and differs in fine details.",
+      "rows": [
+        {
+          "id": "mlx-fast",
+          "label": "Rust/MLX Fast",
+          "settings": {},
+          "seconds": 516.82,
+          "footprint_bytes": 3216527128,
+          "rss_bytes": 1202126848,
+          "ssim": 1.0,
+          "source": "independent-metal-v01-qa.json",
+          "note": "Full 8-step render.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "metal-fast",
+          "label": "Metal Q4 Fast",
+          "settings": {},
+          "seconds": 478.27,
+          "footprint_bytes": 3409283304,
+          "rss_bytes": 2324578304,
+          "ssim": 0.8585899441876249,
+          "source": "independent-metal-v01-qa.json",
+          "note": "Full 400-layer render; 7.5% shorter elapsed time, differing composition details.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        }
+      ]
+    },
+    {
       "id": "release-acceptance",
       "title": "4MP · standalone GUI validation",
       "width": 1664,
