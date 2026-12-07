@@ -453,3 +453,13 @@ blocking, not runtime dependency or imported code.
   Keep research-only until full-image qualification. Next: quiet-load
   full 4MP/8MP PNG/latent and memory comparison for fusion, then consider
   promotion without adding a preset. Wide-N remains a speed candidate.
+
+## Milestone 51: end-to-end fragment qualification
+Run the existing fused FC1 and wide-N projection candidates through the
+production text, noise, all eight timesteps and VAE, using an opt-in
+checkpoint test (no new public switch). Compare exact PNG and latent
+against the existing 4MP reference. Record per-step and external peak
+memory, use the same preset settings, avoid overlapping known renderers.
+Consider the two routes separately, not a combined speed attribution.
+Reference research: existing ggml/MLX clones, SwiGLU epilogue and MMA
+blocking. Retain production defaults until measured qualification.
