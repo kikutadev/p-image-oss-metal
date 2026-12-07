@@ -229,3 +229,9 @@ without matched output and timing evidence. No new dependencies.
   Keep Speed/Quality/Compact unchanged. Next prioritize a different
   matrix computation schedule (not additional minor tile sweeps),
   and use separate bounded 50-layer runs for promotion evidence.
+
+## Milestone 44: projection operand lookahead
+Replace the synchronous packed GEMM staging loop with register
+lookahead of the next reduction tile, overlapping global loads with
+MMA while preserving the original accumulation order. Compare exact
+real FC1/QKV outputs and measured time; test full layers if faster.
