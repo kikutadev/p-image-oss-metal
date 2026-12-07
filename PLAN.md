@@ -271,3 +271,10 @@ research history belongs in docs/benchmarks.md and raw evidence.
   profile new bottleneck, then reduce fragment fetch/Attention cost.
   README should show only useful qualified product metrics, not
   experimental history or failed variants.
+
+## Milestone 46: fragment register reuse
+Now that Q4 Speed uses barrier-free lane-major operands, measure
+wider per-SIMD output tiles against the qualified 32x32 ownership.
+Use the same physical layout and K accumulation order, fewer
+redundant operand loads, no additional checkpoint or device buffers.
+Keep README unchanged unless a qualified product metric changes.
