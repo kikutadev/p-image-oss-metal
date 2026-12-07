@@ -433,12 +433,17 @@ impl Runtime {
             encode(cb);
             cb.commit();
             cb.wait_until_completed();
-            ensure!(
-                cb.status() == MTLCommandBufferStatus::Completed,
-                "Metal command failed: {:?}, {}",
-                cb.status(),
-                Self::command_error(cb)
-            );
+            if cb.status() != MTLCommandBufferStatus::Completed {
+                let error = Self::command_error(cb);
+                if error.contains("GPU Hang") || error.contains("CallbackErrorHang") {
+                    anyhow::bail!(
+                        "Metal GPU command was aborted. Let other heavy GPU jobs finish, then retry. If it persists, use a smaller image or Q4 Low Memory. Metal command failed: {:?}, {}",
+                        cb.status(),
+                        error
+                    );
+                }
+                anyhow::bail!("Metal command failed: {:?}, {}", cb.status(), error);
+            }
             Ok(t.elapsed().as_secs_f64() * 1000.0)
         })
     }

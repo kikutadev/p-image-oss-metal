@@ -32,11 +32,11 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)
 
-Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results. Screenshot from an earlier measurement.
+Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results.
 
 ## Install
 
-Apple silicon Mac, stable Rust (2024 edition), a working macOS developer toolchain and the Hugging Face CLI (`hf`) for downloading the models. Allow sufficient disk space for the original 37.69 GiB DiT plus text and VAE components.
+Apple silicon Mac, stable Rust (2024 edition), a working macOS developer toolchain and the Hugging Face CLI (`hf`) for downloading the models. Allow about 52 GiB for the original model components and another 11 GiB for Q4 conversion, plus temporary download/build space.
 
 From this source checkout:
 
@@ -68,7 +68,7 @@ p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
 ```
 
-BF16 preserves the original model weights; Q4 Fast uses barrier-free SIMD fragment GEMM with no resident cache (generation and saved-latent refinement), and Q4 Low Memory uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Custom exposes the individual performance controls. BF16 Reuse is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
+BF16 preserves the original model weights; Q4 Fast uses barrier-free SIMD fragment GEMM with no resident cache (generation and saved-latent refinement), and Q4 Low Memory uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Custom exposes the individual performance controls. BF16 Reuse is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported. Avoid simultaneous heavy GPU workloads; Metal may abort long commands under contention.
 
 ## License
 

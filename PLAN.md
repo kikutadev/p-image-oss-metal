@@ -48,6 +48,16 @@ Release gates, in order:
    concise GitHub release notes. Change repository visibility and publish
    only after explicit final approval; private push until then.
 
+Current acceptance (2026-12-07): fresh source archive install and both
+model checks passed; no MLX/Python/Node linkage. Real browser generation,
+2× refinement, preset/custom selection, cancellation, gallery and both
+model verification actions passed; screenshot refreshed. Pinned HF
+revisions resolve and small files downloaded. Full new weight download
+not performed. Latest 4MP Q4 Fast attempt failed with GPU Hang while
+H3/Anima were active; do not claim final 4MP/8MP qualification. Existing
+full-render evidence remains valid for its recorded builds.
+[QA evidence](assets/independent-metal-v01-qa.json).
+
 Post-release research (not release gates):
 - v0.1.x: measured Attention K/V reuse, exact SIMD projection throughput,
   CPU/GPU scheduling, decoder throughput and memory; prioritize real

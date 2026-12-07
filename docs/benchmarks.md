@@ -626,3 +626,16 @@ add `P_IMAGE_TEST_GLOBAL_LANE=1` for global staging, or
 `P_IMAGE_TEST_DIRECT_LANE=1 P_IMAGE_TEST_TILED_4MP=1` for direct loads.
 The current Speed profile uses `P_IMAGE_TEST_FRAGMENT_REUSE_STACK=1`
 instead of the lane flag. Keep existing presets and README unchanged.
+
+## v0.1.0 release candidate QA
+
+[Actual browser and onboarding checks](../assets/independent-metal-v01-qa.json):
+Q4 Low Memory 256×256, eight steps, 53.624 s, 0.937 GiB footprint /
+0.635 GiB RSS; GUI 2× refinement to 512×512, one step, 26.457 s,
+0.968 GiB footprint / 0.635 GiB RSS. Generation, saved latent, gallery,
+preset/custom settings, both model verification actions and cancellation
+were exercised in the real browser. These are functional smoke tests, not
+4MP/8MP performance comparisons. Both pinned publisher revisions resolved;
+license/config file downloads succeeded; full fresh weight download was
+not run. The 4MP Q4 Fast retry aborted with a Metal GPU hang while H3 and
+Anima were active; no image or performance claim for this retry.

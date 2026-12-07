@@ -32,11 +32,11 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 ![Metal版の実測比較GUI](assets/native-gui-benchmarks.png)
 
-解像度別の実測を速度・物理メモリ・RSS・基準画像とのSSIM・DiT重み容量で比較し、その設定を適用できます。数値は計測済みの条件のみ。スクリーンショットは以前の計測時のものです。
+解像度別の実測を速度・物理メモリ・RSS・基準画像とのSSIM・DiT重み容量で比較し、その設定を適用できます。数値は計測済みの条件のみ。
 
 ## インストール
 
-Apple Silicon Mac、Rust安定版（2024 edition対応）、macOS開発ツール、モデル取得用のHugging Face CLI（`hf`）が必要です。37.69GiBのBF16 DiTとテキスト・VAEの保存容量を確保してください。
+Apple Silicon Mac、Rust安定版（2024 edition対応）、macOS開発ツール、モデル取得用のHugging Face CLI（`hf`）が必要です。モデル一式に約52GiB、Q4変換には追加で約11GiBと、ダウンロード・ビルド用の作業容量を確保してください。
 
 ソースのチェックアウト先で実行します。
 
@@ -68,7 +68,7 @@ p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
 ```
 
-BF16は元の重み精度を維持し、Q4 FastはQ4 SIMD fragment行列演算・常駐なし（新規生成・生成済み画像の拡大・描き込み対応）、Q4 Low Memoryは物理メモリを抑えたGPU先読みQ4です。Q4 FastとQ4 Low Memoryは同一のQ4出力を確認済み。Customでは各性能オプションを個別に設定できます。BF16 Reuse（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
+BF16は元の重み精度を維持し、Q4 FastはQ4 SIMD fragment行列演算・常駐なし（新規生成・生成済み画像の拡大・描き込み対応）、Q4 Low Memoryは物理メモリを抑えたGPU先読みQ4です。Q4 FastとQ4 Low Memoryは同一のQ4出力を確認済み。Customでは各性能オプションを個別に設定できます。BF16 Reuse（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。重いGPU処理を同時に実行するとMetalが生成を中断することがあります。
 
 ## ライセンス
 
