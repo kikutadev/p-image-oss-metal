@@ -888,3 +888,31 @@ writes (full layer and split MLP) test replay even when tentative output
 has been fully modified. They do not reproduce actual driver abort.
 Timing is a sequential single sample, not a matched-load speed claim;
 injected test also retains reference image. See [raw evidence](../assets/independent-metal-vae-recovery.json).
+
+### Wide-N register pipeline
+
+Actual Q4 8MP first-layer matrices, 7995 rows. Extend production
+32x64 SIMD ownership with paired BF16 stores, sequential operand
+pointers and explicit next-K8 register prefetch. MLX Steel `mma.h`
+was reviewed; this is an independent scheduling experiment. All
+196,800 words of the synthetic tail fixture match production.
+Unsplit sweep interrupted by Metal code1 during QKV; all completed
+comparisons matched. A test-only 2048-row slice size (64-row aligned,
+last slice 1851 rows) allows full matrices to be measured in smaller
+submissions, retaining existing packed operands and scales.
+
+| Projection | Wide-N | Pair | Walk + pair | Prefetch + walk + pair |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| attn.qkv_proj | 356.095 | 360.977 | 368.783 | 386.104 |
+| attn.out_proj | 100.190 | 80.424 | 86.925 | 87.730 |
+| mlp.fc1 | 351.812 | 358.049 | 333.484 | 354.539 |
+| mlp.fc2 | 364.913 | 355.778 | 356.775 | 398.976 |
+| Sum of medians | 1173.010 | 1155.228 | 1145.967 | 1227.349 |
+
+GPU milliseconds summed over four row slices, six samples per route.
+All 96 measured full projection outputs are exact. Anima and another
+P-Image process overlap at different times, so timings are not a
+controlled speed ranking. Prefetch has no evidence of benefit; pair
+and walk have possible targeted gains but are not promoted. No full
+image timing or route-specific memory claim.
+[Raw measurements](../assets/independent-metal-wide-pipeline.json).

@@ -1145,10 +1145,15 @@ mod tests {
                     std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").unwrap_or_default();
                 let fragment_gate = matches!(fragment_gate_mode.as_str(), "1" | "split-m");
                 let split_m = fragment_gate_mode == "split-m";
-                let targets = std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("1");
+                let wide_pipeline = std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref()
+                    == Ok("wide-pipeline");
+                let targets = wide_pipeline
+                    || std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("1");
                 if fragment_gate || targets {
                     gpu.q4_direct = 5;
-                    gpu.set_fragment_reuse_for_test(pipelines[32].clone(), 128);
+                    if !wide_pipeline {
+                        gpu.set_fragment_reuse_for_test(pipelines[32].clone(), 128);
+                    }
                 }
                 let mods = modulation(&cp, 0, &emb[0])?;
                 let mut b = gpu.core_block(
@@ -1232,13 +1237,22 @@ mod tests {
                     );
                 }
                 if targets {
-                    let specs = [
-                        ("gemm_fragment_packed", 128),
-                        ("gemm_fragment_packed_wide_n", 64),
-                        ("gemm_fragment_packed_stripe1", 128),
-                        ("gemm_fragment_packed_stripe8", 128),
-                        ("gemm_fragment_packed_stripe16", 128),
-                    ];
+                    let specs: &[(&str, u64)] = if wide_pipeline {
+                        &[
+                            ("gemm_fragment_packed_wide_n", 64),
+                            ("gemm_fragment_packed_wide_n_pair", 64),
+                            ("gemm_fragment_packed_wide_n_walk", 64),
+                            ("gemm_fragment_packed_wide_n_prefetch", 64),
+                        ]
+                    } else {
+                        &[
+                            ("gemm_fragment_packed", 128),
+                            ("gemm_fragment_packed_wide_n", 64),
+                            ("gemm_fragment_packed_stripe1", 128),
+                            ("gemm_fragment_packed_stripe8", 128),
+                            ("gemm_fragment_packed_stripe16", 128),
+                        ]
+                    };
                     let candidates = specs
                         .iter()
                         .map(|(name, _)| {

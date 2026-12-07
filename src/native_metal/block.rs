@@ -1792,13 +1792,21 @@ impl Runtime {
             .as_ref()
             .context("packed weights required")?;
         let direct_fragment = self.q4_direct == 5;
+        let slice = match std::env::var("P_IMAGE_TEST_PROJECTION_SLICE") {
+            Ok(v) => v.parse::<u32>()?,
+            Err(std::env::VarError::NotPresent) => m,
+            Err(e) => return Err(e.into()),
+        };
+        ensure!(
+            slice == m || (direct_fragment && slice > 0 && slice.is_multiple_of(64)),
+            "projection slices require direct fragments and aligned rows"
+        );
         let operands = [(0usize, &b.h1), (1, &b.attn), (2, &b.h2), (3, &b.hidden)];
         for (index, input) in operands {
             if !direct_fragment && index % 2 != 0 {
                 continue;
             }
             let (name, n, k) = PROJECTIONS[index];
-            let shape = Shape { m, n, k };
             self.dispatch(
                 if direct_fragment {
                     &self.core.half_fragment_pack
@@ -1846,33 +1854,47 @@ impl Runtime {
                 objc::rc::autoreleasepool(|| {
                     use objc::{msg_send, sel, sel_impl};
                     let t = Instant::now();
-                    let cb = self.queue.new_command_buffer();
                     let (a, w) = if packed {
                         let (a, w) = fragments.as_ref().expect("fragment operands");
                         (a, w)
                     } else {
                         (&workspace.a, &b.weights[index])
                     };
-                    Self::encode(
-                        cb,
-                        pipeline,
-                        &[a, w, output, &workspace.sa, &scales[index]],
-                        shape,
-                        groups(n / 64, m.div_ceil(64)),
-                        threads,
-                    );
-                    cb.commit();
-                    cb.wait_until_completed();
-                    ensure!(
-                        cb.status() == MTLCommandBufferStatus::Completed,
-                        "projection {name}: {}",
-                        Self::command_error(cb)
-                    );
-                    #[allow(unexpected_cfgs)]
-                    let a: f64 = unsafe { msg_send![cb, GPUStartTime] };
-                    #[allow(unexpected_cfgs)]
-                    let z: f64 = unsafe { msg_send![cb, GPUEndTime] };
-                    Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
+                    let mut gpu_ms = 0.0;
+                    for first in (0..m).step_by(slice as usize) {
+                        let count = slice.min(m - first);
+                        let cb = self.queue.new_command_buffer();
+                        Self::encode_offsets(
+                            cb,
+                            pipeline,
+                            (
+                                &[a, w, output, &workspace.sa, &scales[index]],
+                                &[
+                                    u64::from(first) * u64::from(k) * 2,
+                                    0,
+                                    u64::from(first) * u64::from(n) * 2,
+                                    u64::from(first / 64) * 4,
+                                    0,
+                                ],
+                            ),
+                            Shape { m: count, n, k },
+                            groups(n / 64, count.div_ceil(64)),
+                            threads,
+                        );
+                        cb.commit();
+                        cb.wait_until_completed();
+                        ensure!(
+                            cb.status() == MTLCommandBufferStatus::Completed,
+                            "projection {name}, row {first}: {}",
+                            Self::command_error(cb)
+                        );
+                        #[allow(unexpected_cfgs)]
+                        let start: f64 = unsafe { msg_send![cb, GPUStartTime] };
+                        #[allow(unexpected_cfgs)]
+                        let end: f64 = unsafe { msg_send![cb, GPUEndTime] };
+                        gpu_ms += (end - start) * 1000.0;
+                    }
+                    Ok((gpu_ms, t.elapsed().as_secs_f64() * 1000.0))
                 })
             };
             let baseline = if direct_fragment {
@@ -1910,7 +1932,7 @@ impl Runtime {
                     );
                     println!(
                         "{}",
-                        serde_json::json!({"projection":name,"route":route,"rows":m,"n":n,"k":k,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*n as usize})
+                        serde_json::json!({"projection":name,"route":route,"rows":m,"slice_rows":slice,"n":n,"k":k,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*n as usize})
                     );
                 }
             }
@@ -4339,6 +4361,9 @@ mod tests {
                 ("gemm_fragment_packed_stripe1", 128),
                 ("gemm_fragment_packed_stripe8", 128),
                 ("gemm_fragment_packed_stripe16", 128),
+                ("gemm_fragment_packed_wide_n_pair", 64),
+                ("gemm_fragment_packed_wide_n_walk", 64),
+                ("gemm_fragment_packed_wide_n_prefetch", 64),
             ]
             .into_iter()
             .map(|(name, threads)| {

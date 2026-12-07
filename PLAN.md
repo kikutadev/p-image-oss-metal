@@ -548,3 +548,13 @@ sequential fragment pointers and preloading the next K8 operands before
 current MMA. Compare all four real 8MP projections to current wide-N,
 then verify complete layers if faster. Preserve every BF16 word. Review
 existing MLX Steel fragment loader and MMA scheduling; independent code.
+
+- Milestone 55: paired stores, pointer walk and register prefetch
+  independently implemented on wide-N. Exact tail fixture; unsliced
+  8MP QKV sweep interrupted by interactivity with Anima. Add test-only
+  aligned projection slices, complete all 96 real 7995-row trials, all
+  output words exact. Load varied with multiple renderers. No proven
+  speed improvement, prefetch not selected, production unchanged.
+  [Evidence](assets/independent-metal-wide-pipeline.json). Next favor
+  architectural reduction in memory traffic and matched-load full 8MP
+  measurements over further minor store-order variants.

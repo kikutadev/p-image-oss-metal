@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0,bool FragmentPacked=false,bool FragmentWalk=false>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0,bool FragmentPacked=false,bool FragmentWalk=false,bool FragmentPrefetch=false>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -106,6 +106,11 @@ inline void gemm(device const X* x,device const W* w,
     if constexpr(FragmentPacked && FragmentWalk){
         frag_a=reinterpret_cast<device const uint4*>(x)+group.y*(s.k/8)*64+(sg/GN)*32+lane;
         frag_b=reinterpret_cast<device const uint4*>(w)+group.x*(s.k/8)*64+(sg%GN)*32+lane;
+    }
+    uint4 pref_a=uint4(0),pref_b=uint4(0),pref_b2=uint4(0);
+    if constexpr(FragmentPrefetch){
+        static_assert(FragmentPacked && FragmentWalk && GM==2 && GN==1);
+        pref_a=*frag_a;pref_b=*frag_b;pref_b2=frag_b[32];
     }
     for(uint kk=0;kk<s.k;kk+=BK) {
         // With alternating storage, the previous iteration's readers
@@ -209,10 +214,16 @@ inline void gemm(device const X* x,device const W* w,
                 uint tile=kk/8;
                 device const uint4* aa=FragmentWalk?frag_a:reinterpret_cast<device const uint4*>(x)+(group.y*(s.k/8)+tile)*64+(sg/GN)*32+lane;
                 device const uint4* bb=FragmentWalk?frag_b:reinterpret_cast<device const uint4*>(w)+(group.x*(s.k/8)+tile)*64+(sg%GN)*32+lane;
-                ap=*aa;bp=*bb;
-                if constexpr(GM==1)ap2=aa[32];
-                if constexpr(GN==1)bp2=bb[32];
-                if constexpr(FragmentWalk){frag_a+=64;frag_b+=64;}
+                if constexpr(FragmentPrefetch){
+                    ap=pref_a;bp=pref_b;bp2=pref_b2;
+                    frag_a+=64;frag_b+=64;
+                    if(kk+8<s.k){pref_a=*frag_a;pref_b=*frag_b;pref_b2=frag_b[32];}
+                }else{
+                    ap=*aa;bp=*bb;
+                    if constexpr(GM==1)ap2=aa[32];
+                    if constexpr(GN==1)bp2=bb[32];
+                    if constexpr(FragmentWalk){frag_a+=64;frag_b+=64;}
+                }
             }
 
             #pragma clang loop unroll(full)
@@ -494,6 +505,14 @@ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffe
 FRAGMENT_REUSE(gemm_fragment_packed_wide_m,1,2,0,false)
 FRAGMENT_REUSE(gemm_fragment_packed_walk,2,2,0,true)
 FRAGMENT_REUSE(gemm_fragment_packed_pair,2,2,4,true)
+FRAGMENT_REUSE(gemm_fragment_packed_wide_n_pair,2,1,4,false)
+FRAGMENT_REUSE(gemm_fragment_packed_wide_n_walk,2,1,4,true)
+// Independent wide-N register pipeline, no change to reduction order.
+kernel void gemm_fragment_packed_wide_n_prefetch(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){
+    threadgroup half a[1],b[1];
+    gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,2,1,true,true,4,0,true,true,true>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb);
+}
+
 // Keep the physical fragment packing and K8 accumulation; change only
 // output workgroup traversal to test cache reuse in the production layout.
 #define FRAGMENT_STRIPE(NAME,STRIPE) \
