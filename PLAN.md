@@ -20,8 +20,8 @@ parameters accessible; do not imply artistic quality rankings.
 1000-star target (2026-12-07): make the first public source release
 competitive and easy to understand. Prioritize a same-workload comparison
 with the existing Rust/MLX implementation, record current 4MP evidence,
-then qualify a Python/Diffusers MPS baseline and newer full high-resolution
-runs when resources permit. Do not substitute an unrelated model or claim
+and qualify full 8MP generation. User explicitly scoped comparisons to
+MLX only; no Python baseline, dependencies, or new model downloads. Do not substitute an unrelated model or claim
 an isolated speedup from historical timings. Make README lead with measured
 benefits and a short install-to-UI path, and set repository metadata. Keep
 source-only distribution and approved UI terminology; no extra branches or
@@ -67,8 +67,7 @@ not performed. The first 4MP Q4 Fast attempt failed with GPU Hang during H3/Anim
 subsequent 3a83540 rerun completed in 190.807 s, 2.395 GiB footprint,
 2.065 GiB RSS, exact PNG and latent. Prior MLX 330.74 s wall vs current
 191.24 s wall is a same-workload historical comparison, not matched load.
-The same Metal image was compared to MLX (SSIM 0.974609). Python MPS
-baseline still unmeasured (missing dependencies/transformer shards).
+The same Metal image was compared to MLX (SSIM 0.974609).
 Current full 8MP and BF16 retests remain open. main is the only branch.
 [QA evidence](assets/independent-metal-v01-qa.json).
 

@@ -667,11 +667,4 @@ The previous MLX command used `advanced generate DIFFUSERS_ROOT CHECKPOINT
 PROMPT 1664 2432 42 OUTPUT.png --latent-output OUTPUT.npy --prefetch-weights
 --defer-chunks --cache-mib 512 --schedule-decoder --pipeline-blocks 4
 --expand-q4`. Compare output PNGs with `native_image_compare`.
-The publisher's [Diffusers pipeline](https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/README.md)
-also documents MPS offload and disabling prompt upsampling for a fixed
-prompt. Python dependencies and original Diffusers transformer shards
-are not present in the current test layout. The pinned transformer index
-reports 66.28 GB across seven weight shards and 638 keys; the available
-Comfy checkpoint is 40.47 GB with a different tensor layout (532 keys,
-BF16 and FP32). Verify mapping/precision rather than treating the two
-files as interchangeable. No Python result is claimed.
+The release comparison is scoped to the existing Rust/MLX engine.
