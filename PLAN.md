@@ -441,3 +441,15 @@ projection time; do not promote a route without real exact output.
 Wide-N full timestep validation remains a separate gate; avoid long
 contended runs. Inspect the existing MLX Steel MMA clone for register
 blocking, not runtime dependency or imported code.
+
+- Milestone 50: independent fragment FC1/SwiGLU fusion exact at 2048
+  and 7995 rows; GPU median 127.989->122.251 ms / 331.207->342.670 ms
+  under H3. Actual 8MP two-layer peak footprint 3.041->2.723 GiB
+  (-325.94 MiB), RSS unchanged, separate processes. Quiet-boundary
+  ABBA 1.960174->1.964597 s, exact 42,981,120 words. Forced split
+  execution matches baseline hash. 4MP first timestep, all 50 layers,
+  baseline/wide-N/fused all 22,423,296 words exact; H3 overlap prevents
+  speed ranking. [Evidence](assets/independent-metal-fragment-gate.json).
+  Keep research-only until full-image qualification. Next: quiet-load
+  full 4MP/8MP PNG/latent and memory comparison for fusion, then consider
+  promotion without adding a preset. Wide-N remains a speed candidate.

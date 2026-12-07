@@ -736,3 +736,40 @@ trials and no known competing renderer sampled. Wall medians
 Combined process peak footprint 3.851 GiB, RSS 2.757 GiB; not
 route-specific. Full-timestep/render qualification remains open.
 [Raw paired measurements](../assets/independent-metal-query-reuse.json).
+
+### Fragment FC1/SwiGLU fusion and activation reuse
+
+The existing MLX Steel MMA reference clone (`69b7d54`, `mma.h`) was
+reviewed for register blocking. The independent fused fragment kernel
+reads one activation tile and two distinct packed FC1 weight tiles,
+accumulates gate/value separately in FP32 and retains both BF16 rounding
+boundaries before the SiLU table and BF16 multiply. No new runtime
+dependency. The fused output allows QKV and hidden to share one buffer
+without allocating the full gate/value intermediate.
+
+| Actual FC1 workload | Separate GPU median | Fused GPU median | Exact BF16 hidden words |
+| --- | ---: | ---: | ---: |
+| 2048-row subset | 127.989 ms | 122.251 ms | 29,360,128 |
+| 7995 rows (8MP) | 331.207 ms | 342.670 ms | 114,616,320 |
+
+Four samples each, symmetric order; H3 overlapped both sweeps. The
+458,465,280-byte intermediate at 7995 rows is never written by the
+fused kernel. This is not the same as the net allocation reduction:
+QKV still needs its buffer. Sharing QKV with hidden removes 327.920 MiB
+of allocated capacity. Independent two-layer processes measured
+3.041 -> 2.723 GiB peak physical footprint (325.94 MiB less),
+1.914 -> 1.914 GiB RSS, with H3 active. The forced split-row route
+retains the baseline output hash.
+
+A separate 8MP two-layer ABBA trial without other known renderers at
+boundary samples compares 1.960174 -> 1.964597 s wall medians. Every
+one of 42,981,120 BF16 output words matched. Combined process memory
+is not route-specific. This is a memory-saving candidate rather than
+a verified speed improvement; no production preset change.
+[Raw evidence](../assets/independent-metal-fragment-gate.json).
+
+The 4MP first timestep (all 50 layers) also matches all 22,423,296
+BF16 words across baseline, wider-N and fused routes. Observed wall
+seconds: fragment_gate_baseline: 27.454, fragment_wide_n: 59.174, fragment_gate_fused: 26.413.
+H3 started during the baseline, so these timings do not rank speed.
+Full PNG generation remains unqualified.

@@ -1016,6 +1016,11 @@ mod tests {
                 })
                 .collect::<Result<Vec<_>>>()?;
             if std::env::var("P_IMAGE_TEST_PAIR_PROJECTIONS").as_deref() == Ok("1") {
+                let fragment_gate =
+                    std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").as_deref() == Ok("1");
+                if fragment_gate {
+                    gpu.q4_direct = 5;
+                }
                 let mods = modulation(&cp, 0, &emb[0])?;
                 let mut b = gpu.core_block(
                     &cp,
@@ -1072,15 +1077,22 @@ mod tests {
                     .ok()
                     .and_then(|s| s.parse::<u32>().ok())
                     .unwrap_or(1024);
-                if std::env::var("P_IMAGE_TEST_GATE_TILED").as_deref() == Ok("1") {
+                if fragment_gate || std::env::var("P_IMAGE_TEST_GATE_TILED").as_deref() == Ok("1") {
                     let f = lib
-                        .get_function("gemm_gate_tiled_half", None)
+                        .get_function(
+                            if fragment_gate {
+                                "gemm_fragment_gate"
+                            } else {
+                                "gemm_gate_tiled_half"
+                            },
+                            None,
+                        )
                         .map_err(anyhow::Error::msg)?;
                     let pipeline = gpu
                         .device
                         .new_compute_pipeline_state_with_function(&f)
                         .map_err(anyhow::Error::msg)?;
-                    return gpu.benchmark_fused_tiled_gate(&b, &pipeline, m);
+                    return gpu.benchmark_fused_tiled_gate(&b, &pipeline, m, fragment_gate);
                 }
                 let packers = if fragments {
                     Some(["fragment_pack_a", "fragment_pack_b"].map(|name| {
@@ -1247,8 +1259,28 @@ mod tests {
             } else {
                 Vec::new()
             };
-            let fragment_reuse_stack =
-                std::env::var("P_IMAGE_TEST_FRAGMENT_REUSE_STACK").as_deref() == Ok("1");
+            let gate_stack = std::env::var("P_IMAGE_TEST_FRAGMENT_GATE_STACK").ok();
+            ensure!(
+                gate_stack.as_deref().is_none_or(|s| matches!(
+                    s,
+                    "baseline" | "fused" | "fused-split" | "pair" | "qualification"
+                )),
+                "unknown fragment gate route"
+            );
+            let gate_pipeline = if gate_stack.is_some() {
+                let f = lib
+                    .get_function("gemm_fragment_gate", None)
+                    .map_err(anyhow::Error::msg)?;
+                Some(
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)?,
+                )
+            } else {
+                None
+            };
+            let fragment_reuse_stack = gate_stack.is_some()
+                || std::env::var("P_IMAGE_TEST_FRAGMENT_REUSE_STACK").as_deref() == Ok("1");
             let fragment_phase = std::env::var("P_IMAGE_TEST_FRAGMENT_PHASE").as_deref() == Ok("1");
             let fragment_stack = lane_attention
                 || fragment_reuse_stack
@@ -1287,7 +1319,14 @@ mod tests {
                 layers
             };
 
-            let order: &[usize] = if query_reuse {
+            let order: &[usize] = if let Some(route) = gate_stack.as_deref() {
+                match route {
+                    "baseline" => &[32],
+                    "fused" | "fused-split" => &[34],
+                    "qualification" => &[32, 33, 34],
+                    _ => &[32, 34, 34, 32],
+                }
+            } else if query_reuse {
                 &[0, 8, 9, 9, 8, 0]
             } else if lane_attention && direct_lane {
                 &[0, 3, 6, 7, 7, 6, 3, 0]
@@ -1385,7 +1424,13 @@ mod tests {
                 } else {
                     4
                 };
-                let route = if lane_attention {
+                let route = if gate_stack.is_some() {
+                    match trial {
+                        32 => "fragment_gate_baseline",
+                        33 => "fragment_wide_n",
+                        _ => "fragment_gate_fused",
+                    }
+                } else if lane_attention {
                     [
                         "float_stage",
                         "lane8",
@@ -1439,6 +1484,18 @@ mod tests {
                         } else {
                             None
                         });
+                        gpu.set_phase_profile_for_test(fragment_phase);
+                    } else if gate_stack.is_some() {
+                        gpu.set_fragment_reuse_for_test(
+                            pipelines[if trial == 33 { 34 } else { 32 }].clone(),
+                            if trial == 33 { 64 } else { 128 },
+                        );
+                        gpu.set_fragment_gate_for_test(if trial == 34 {
+                            gate_pipeline.clone()
+                        } else {
+                            None
+                        });
+                        gpu.split_projections = gate_stack.as_deref() == Some("fused-split");
                         gpu.set_phase_profile_for_test(fragment_phase);
                     } else if fragment_reuse_stack {
                         gpu.set_fragment_reuse_for_test(
@@ -1516,7 +1573,7 @@ mod tests {
                 }
                 println!(
                     "{}",
-                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some() || lookahead_single.is_some(){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
+                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some() || lookahead_single.is_some() || gate_stack.as_deref().is_some_and(|x| !matches!(x,"pair"|"qualification")){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
                 );
             }
             Ok(())

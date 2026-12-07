@@ -136,6 +136,8 @@ pub(super) struct Pipelines {
     fragment_pipelines: Option<[ComputePipelineState; 3]>,
     #[cfg(test)]
     fragment_threads: u64,
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    fragment_gate: Option<ComputePipelineState>,
 
     #[cfg(feature = "native-gemm-tuning")]
     pack_weight: ComputePipelineState,
@@ -235,6 +237,8 @@ impl Pipelines {
             fragment_pipelines: None,
             #[cfg(test)]
             fragment_threads: 128,
+            #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+            fragment_gate: None,
 
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,
@@ -854,6 +858,9 @@ impl Runtime {
         let gate_compact = compact && self.fusion & 4 != 0;
         #[cfg(not(feature = "native-gemm-tuning"))]
         let gate_compact = false;
+        #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+        let gate_compact =
+            gate_compact || (compact && self.q4_direct == 5 && self.core.fragment_gate.is_some());
         self.core_block_prefix(cp, "blocks.0", input, compact, gate_compact)
     }
     fn core_block_prefix(
@@ -1713,6 +1720,10 @@ impl Runtime {
         self.core.fragment_threads = threads;
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_fragment_gate_for_test(&mut self, pipeline: Option<ComputePipelineState>) {
+        self.core.fragment_gate = pipeline;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn set_fragment_pipelines_for_test(
         &mut self,
         value: Option<[ComputePipelineState; 3]>,
@@ -1885,6 +1896,7 @@ impl Runtime {
         b: &CoreBlock,
         pipeline: &ComputePipelineState,
         m: u32,
+        fragment: bool,
     ) -> Result<()> {
         ensure!(
             b.ready && !b.compact && m <= b.tokens,
@@ -1896,7 +1908,11 @@ impl Runtime {
             .as_ref()
             .context("packed weights required")?[2];
         self.dispatch(
-            &self.core.half_tile_pack,
+            if fragment {
+                &self.core.half_fragment_pack
+            } else {
+                &self.core.half_tile_pack
+            },
             &[&b.h2, &h.a, &h.sa],
             Shape { m, n: 0, k: H },
             groups(m.div_ceil(64), 1),
@@ -1916,13 +1932,17 @@ impl Runtime {
                         pipeline,
                         &[&h.a, &b.weights[2], out, &self.silu_table, &h.sa, scales],
                         Shape { m, n: F, k: H },
-                        groups(F / 32, m.div_ceil(64)),
+                        groups(F / if fragment { 64 } else { 32 }, m.div_ceil(64)),
                         128,
                     );
                 } else {
                     Self::encode(
                         cb,
-                        &self.core.half_tile_gemm,
+                        if fragment {
+                            &self.core.half_fragment_gemm
+                        } else {
+                            &self.core.half_tile_gemm
+                        },
                         &[&h.a, &b.weights[2], &gate, &h.sa, scales],
                         Shape { m, n: 2 * F, k: H },
                         groups(2 * F / 64, m.div_ceil(64)),
@@ -1960,7 +1980,7 @@ impl Runtime {
             );
             println!(
                 "{}",
-                serde_json::json!({"projection":"mlp.fc1+swiglu","route":if fused{"fused_tiled_gate"}else{"separate"},"rows":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*F as usize,"intermediate_bytes_avoided":if fused{m as u64*2*F as u64*2}else{0}})
+                serde_json::json!({"projection":"mlp.fc1+swiglu","route":if fused {if fragment {"fused_fragment_gate"} else {"fused_tiled_gate"}} else {if fragment {"separate_fragment"} else {"separate"}},"rows":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*F as usize,"intermediate_bytes_avoided":if fused{m as u64*2*F as u64*2}else{0}})
             );
         }
         Ok(())
@@ -3090,7 +3110,21 @@ impl Runtime {
             "CPU-packed weights require CPU half arithmetic"
         );
         #[cfg(not(feature = "native-gemm-tuning"))]
-        ensure!(!b.gate_compact, "compact gate requires fusion kernel");
+        ensure!(
+            !b.gate_compact || {
+                #[cfg(test)]
+                {
+                    self.core.fragment_gate.is_some()
+                        && self.q4_direct == 5
+                        && half.is_some_and(|(_, v)| v == 9)
+                }
+                #[cfg(not(test))]
+                {
+                    false
+                }
+            },
+            "compact gate requires fusion kernel"
+        );
         ensure!(tile < TILES.len(), "invalid tile");
         b.ready = false;
         #[cfg(feature = "native-gemm-tuning")]
@@ -3593,7 +3627,55 @@ impl Runtime {
                 && (half.is_none() || half.is_some_and(|(_, v)| v == 9));
             #[cfg(not(feature = "native-gemm-tuning"))]
             let fuse_gate = false;
+            #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+            let fuse_gate = fuse_gate || self.core.fragment_gate.is_some();
             if mask & 8 != 0 {
+                #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+                if let Some(pipeline) = &self.core.fragment_gate {
+                    let (workspace, _) = half.expect("fragment gate requires half workspace");
+                    let (first, count) = row_slice.unwrap_or((0, m));
+                    let scales = &b.weight_scales.as_ref().expect("fragment scales")[2];
+                    Self::encode_offsets(
+                        cb,
+                        &self.core.half_fragment_pack,
+                        (
+                            &[&b.h2, &workspace.a, &workspace.sa],
+                            &[u64::from(first) * u64::from(H) * 2, 0, 0],
+                        ),
+                        Shape {
+                            m: count,
+                            n: 0,
+                            k: H,
+                        },
+                        groups(count.div_ceil(64), 1),
+                        256,
+                    );
+                    Self::encode_offsets(
+                        cb,
+                        pipeline,
+                        (
+                            &[
+                                &workspace.a,
+                                &b.weights[2],
+                                &b.hidden,
+                                &self.silu_table,
+                                &workspace.sa,
+                                scales,
+                            ],
+                            &[0, 0, u64::from(first) * u64::from(F) * 2, 0, 0, 0],
+                        ),
+                        Shape {
+                            m: count,
+                            n: F,
+                            k: H,
+                        },
+                        groups(F / 64, count.div_ceil(64)),
+                        128,
+                    );
+                } else if !fuse_gate {
+                    gemm(&b.h2, &b.weights[2], &b.gate_value, 2 * F, H);
+                }
+                #[cfg(not(all(test, not(feature = "native-gemm-tuning"))))]
                 if fuse_gate {
                     #[cfg(feature = "native-gemm-tuning")]
                     if let Some((h, _)) = half {

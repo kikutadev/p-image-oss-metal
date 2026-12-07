@@ -1,0 +1,510 @@
+{
+  "date": "2026-12-08",
+  "machine": "Apple M1 Max, 32 GiB",
+  "baseline_commit": "1b5b829",
+  "reference": {
+    "repo": "https://github.com/ml-explore/mlx",
+    "revision": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+    "reviewed": "mlx/backend/metal/kernels/steel/gemm/mma.h",
+    "implementation": "Independent fused epilogue; no MLX runtime or imported code."
+  },
+  "projection": {
+    "scope": "Real 8MP conditioned activation and Q4 layer 0 FC1 weights, mode5 fragment layout. 2048-row subset and all 7995 rows. Four trials each with symmetric order. H3 active at boundaries. Exact hidden BF16; process memory includes retained reference and scratch, not per route.",
+    "runs": {
+      "2048": {
+        "trials": [
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 127.25462485104799,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 2048,
+            "wall_ms": 132.772
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 128.65312490612268,
+            "intermediate_bytes_avoided": 117440512,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 2048,
+            "wall_ms": 133.529875
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 119.51770866289735,
+            "intermediate_bytes_avoided": 117440512,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 2048,
+            "wall_ms": 124.705166
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 128.72308306396008,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 2048,
+            "wall_ms": 134.47025000000002
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 127.02891696244478,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 2048,
+            "wall_ms": 129.33625
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 124.9851668253541,
+            "intermediate_bytes_avoided": 117440512,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 2048,
+            "wall_ms": 130.480167
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 116.6192083619535,
+            "intermediate_bytes_avoided": 117440512,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 2048,
+            "wall_ms": 121.867416
+          },
+          {
+            "exact_words": 29360128,
+            "gpu_ms": 129.29224967956543,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 2048,
+            "wall_ms": 134.638416
+          }
+        ],
+        "peak_footprint_bytes": 3302426856,
+        "peak_rss_bytes": 1307115520,
+        "context": [
+          "Mon Dec  7 23:57:29 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 68%",
+          "42573       00:11 native/target/release/h3-metal-native",
+          "Mon Dec  7 23:57:38 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 67%",
+          "42573       00:20 native/target/release/h3-metal-native"
+        ],
+        "medians": {
+          "separate_fragment": {
+            "gpu_ms": 127.98885395750403,
+            "wall_ms": 133.621125
+          },
+          "fused_fragment_gate": {
+            "gpu_ms": 122.25143774412572,
+            "wall_ms": 127.5926665
+          }
+        }
+      },
+      "7995": {
+        "trials": [
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 474.43300019949675,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 494.091834
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 573.4259998425841,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 573.977375
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 344.56237498670816,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 344.929375
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 333.0116253346205,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 333.441333
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 329.40233359113336,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 329.791584
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 340.77720856294036,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 341.152833
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 339.8584998212755,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 340.241459
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 328.35404155775905,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 328.747917
+          }
+        ],
+        "peak_footprint_bytes": 3993668080,
+        "peak_rss_bytes": 1658077184,
+        "context": [
+          "Mon Dec  7 23:57:38 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 68%",
+          "42573       00:20 native/target/release/h3-metal-native",
+          "Mon Dec  7 23:57:45 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 64%",
+          "42573       00:27 native/target/release/h3-metal-native"
+        ],
+        "medians": {
+          "separate_fragment": {
+            "gpu_ms": 331.2069794628769,
+            "wall_ms": 331.6164585
+          },
+          "fused_fragment_gate": {
+            "gpu_ms": 342.66979177482426,
+            "wall_ms": 343.041104
+          }
+        }
+      }
+    }
+  },
+  "stack": {
+    "scope": "Real 8MP 7995 tokens, two complete DiT layers. Separate processes for memory, H3 active. Split route exercises aligned row slices. Pair ABBA with no competing named renderer at boundary samples; all words compared, not merely hash.",
+    "runs": {
+      "baseline": {
+        "trials": [
+          {
+            "exact_words": null,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_baseline",
+            "seconds": 4.023140208,
+            "tokens": 7995,
+            "width": 3456
+          }
+        ],
+        "peak_footprint_bytes": 3265399544,
+        "peak_rss_bytes": 2054848512,
+        "context": [
+          "Mon Dec  7 23:59:08 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 68%",
+          "42846       01:10 native/target/release/h3-metal-native",
+          "Mon Dec  7 23:59:18 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 66%",
+          "42846       01:20 native/target/release/h3-metal-native"
+        ]
+      },
+      "fused": {
+        "trials": [
+          {
+            "exact_words": null,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_fused",
+            "seconds": 2.957047708,
+            "tokens": 7995,
+            "width": 3456
+          }
+        ],
+        "peak_footprint_bytes": 2923629328,
+        "peak_rss_bytes": 2055012352,
+        "context": [
+          "Mon Dec  7 23:59:18 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 66%",
+          "42846       01:20 native/target/release/h3-metal-native",
+          "Mon Dec  7 23:59:23 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 62%",
+          "42846       01:25 native/target/release/h3-metal-native"
+        ]
+      },
+      "fused-split": {
+        "trials": [
+          {
+            "exact_words": null,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_fused",
+            "seconds": 4.707880125,
+            "tokens": 7995,
+            "width": 3456
+          }
+        ],
+        "peak_footprint_bytes": 2925972240,
+        "peak_rss_bytes": 2057355264,
+        "context": [
+          "Mon Dec  7 23:59:23 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 66%",
+          "42846       01:25 native/target/release/h3-metal-native",
+          "Mon Dec  7 23:59:30 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 64%",
+          "42846       01:32 native/target/release/h3-metal-native"
+        ]
+      },
+      "pair": {
+        "trials": [
+          {
+            "exact_words": 42981120,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_baseline",
+            "seconds": 1.978093333,
+            "tokens": 7995,
+            "width": 3456
+          },
+          {
+            "exact_words": 42981120,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_fused",
+            "seconds": 2.01784675,
+            "tokens": 7995,
+            "width": 3456
+          },
+          {
+            "exact_words": 42981120,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_fused",
+            "seconds": 1.911346375,
+            "tokens": 7995,
+            "width": 3456
+          },
+          {
+            "exact_words": 42981120,
+            "height": 2304,
+            "layers": 2,
+            "output_hash": "c41d4a6336f2b326",
+            "route": "fragment_gate_baseline",
+            "seconds": 1.942254708,
+            "tokens": 7995,
+            "width": 3456
+          }
+        ],
+        "peak_footprint_bytes": 3620031680,
+        "peak_rss_bytes": 2744762368,
+        "context": [
+          "Mon Dec  7 23:59:56 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 85%",
+          "Tue Dec  8 00:00:08 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 85%"
+        ],
+        "median_seconds": {
+          "fragment_gate_baseline": 1.9601740205,
+          "fragment_gate_fused": 1.9645965625
+        }
+      }
+    },
+    "theoretical_gate_hidden_allocation_delta_bytes": 343848960,
+    "observed_footprint_delta_bytes": 341770216,
+    "observed_footprint_reduction_percent": 10.466413417248887
+  },
+  "promoted": false,
+  "limitations": "Full first timestep qualified, not a full PNG generation. H3 contention prevents reliable full-timestep speed ranking; no route-specific memory for combined trials.",
+  "qualification": {
+    "scope": "4MP actual 4171 tokens, all 50 layers of first timestep, three routes in sequence. H3 began during baseline and overlapped later trials; no controlled speed comparison. Exact all BF16 output words.",
+    "trials": [
+      {
+        "exact_words": 22423296,
+        "height": 2432,
+        "layers": 50,
+        "output_hash": "9de63d947d398898",
+        "route": "fragment_gate_baseline",
+        "seconds": 27.454078833,
+        "tokens": 4171,
+        "width": 1664
+      },
+      {
+        "exact_words": 22423296,
+        "height": 2432,
+        "layers": 50,
+        "output_hash": "9de63d947d398898",
+        "route": "fragment_wide_n",
+        "seconds": 59.174110875,
+        "tokens": 4171,
+        "width": 1664
+      },
+      {
+        "exact_words": 22423296,
+        "height": 2432,
+        "layers": 50,
+        "output_hash": "9de63d947d398898",
+        "route": "fragment_gate_fused",
+        "seconds": 26.412970416,
+        "tokens": 4171,
+        "width": 1664
+      }
+    ],
+    "peak_footprint_bytes": 3262585024,
+    "peak_rss_bytes": 2844524544,
+    "sampled_load": [
+      "Tue Dec  8 00:01:19 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 33%",
+      "44416       00:00 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "Tue Dec  8 00:01:24 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 36%",
+      "44416       00:05 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "Tue Dec  8 00:01:29 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 28%",
+      "44416       00:10 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "Tue Dec  8 00:01:34 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 80%",
+      "44416       00:16 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "Tue Dec  8 00:01:40 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 81%",
+      "44416       00:21 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "Tue Dec  8 00:01:45 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 73%",
+      "44416       00:26 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:02 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:01:50 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 70%",
+      "44416       00:31 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:07 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:01:55 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 58%",
+      "44416       00:36 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:12 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:00 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 56%",
+      "44416       00:41 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:17 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:05 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 56%",
+      "44416       00:46 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:22 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:10 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 57%",
+      "44416       00:51 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:27 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:15 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 60%",
+      "44416       00:56 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:32 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:20 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 61%",
+      "44416       01:01 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:37 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:25 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 54%",
+      "44416       01:06 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:42 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:30 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 52%",
+      "44416       01:11 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:47 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:35 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 52%",
+      "44416       01:16 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:52 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:40 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 52%",
+      "44416       01:21 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       00:57 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:45 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 62%",
+      "44416       01:26 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       01:02 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:50 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 62%",
+      "44416       01:31 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       01:07 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:02:55 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 61%",
+      "44416       01:36 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       01:12 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:03:00 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 66%",
+      "44416       01:41 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       01:17 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:03:05 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 67%",
+      "44416       01:46 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "44564       01:22 outputs/fhd-production-tile8-build-v1/target/release/h3-metal-native",
+      "Tue Dec  8 00:03:10 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 81%",
+      "44416       01:51 target/release/deps/p_image_oss_metal-ca972b7302b2deca",
+      "Tue Dec  8 00:03:15 JST 2026",
+      "The system has 34359738368 (2097152 pages with a page size of 16384).",
+      "System-wide memory free percentage: 81%",
+      "44416       01:56 target/release/deps/p_image_oss_metal-ca972b7302b2deca"
+    ]
+  }
+}
