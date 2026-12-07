@@ -512,3 +512,35 @@ Reproduce projection sweeps with ignored `q4_tiled_staging_real`,
 `P_IMAGE_TEST_PAIR_ROWS=7995`. Stack comparison with
 `P_IMAGE_TEST_FRAGMENT_STACK=1 P_IMAGE_TEST_FRAGMENT_CPU=1`, and
 `P_IMAGE_TEST_FRAGMENT_LAYERS=50` for the two-run full-layer pair.
+
+## Wider SIMD ownership for the fragment layout
+
+[Raw evidence](../assets/independent-metal-fragment-reuse.json).
+The current lane-major Speed kernel uses four 32x32 SIMD tiles in
+one 64x64 output workgroup. Two new variants use two 64x32 or 32x64
+SIMD tiles, reusing the other operand across twice as many MMA
+fragments. No checkpoint or device buffer changes. Pointer-walk and
+paired output-store controls were also measured. All output words
+match the tiled reference exactly. Six GPU timings per projection:
+
+| Rows | Projection | Current fragments | 64x32 | 32x64 |
+|---:|---|---:|---:|---:|
+| 2048 | QKV | 48.808 ms | 47.569 ms | 47.388 ms |
+| 2048 | FC1 | 65.047 ms | 63.367 ms | 63.111 ms |
+| 7995 | QKV | 385.496 ms | 370.184 ms | 369.720 ms |
+| 7995 | FC1 | 360.994 ms | 381.110 ms | 367.461 ms |
+
+The 2048-row timings are stable; the 7995-row sweep competes with
+H3 and FC1 timing varies substantially. Real 4MP 8-layer comparison
+with identical CPU fragment preparation, 3.453→3.369 s (2.4%),
+22,423,296 output words exact. At 8MP, symmetric trial timings
+31.367/18.315 s current, 19.938/20.368 s wider (42,981,120 words exact),
+with H3 competing; do not claim a reliable improvement. Combined
+stack footprints 3.438/3.463 GiB at 4MP/8MP; not route-specific.
+Keep the qualified Speed kernel and README unchanged. Reproduce via
+ignored `q4_tiled_staging_real`: projection sweep uses
+`P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_FRAGMENT_PACK=1 P_IMAGE_TEST_FRAGMENT_REUSE=1`
+with `P_IMAGE_TEST_PAIR_ROWS=7995` (2048 and `P_IMAGE_TEST_TILED_4MP=1`
+for shorter test); stack uses `P_IMAGE_TEST_FRAGMENT_REUSE_STACK=1`
+with optional `P_IMAGE_TEST_TILED_4MP=1`. Existing Metal Benchmarks
+reference inspected for SIMD matrix throughput and register pressure.

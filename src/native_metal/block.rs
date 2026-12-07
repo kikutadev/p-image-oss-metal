@@ -130,6 +130,8 @@ pub(super) struct Pipelines {
     half_tile_targeted: Option<ComputePipelineState>,
     #[cfg(test)]
     fragment_pipelines: Option<[ComputePipelineState; 3]>,
+    #[cfg(test)]
+    fragment_threads: u64,
 
     #[cfg(feature = "native-gemm-tuning")]
     pack_weight: ComputePipelineState,
@@ -223,6 +225,8 @@ impl Pipelines {
             half_tile_targeted: None,
             #[cfg(test)]
             fragment_pipelines: None,
+            #[cfg(test)]
+            fragment_threads: 128,
 
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,
@@ -1692,6 +1696,15 @@ impl Runtime {
         std::mem::replace(&mut self.core.half_tile_gemm, candidate)
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_fragment_reuse_for_test(
+        &mut self,
+        pipeline: ComputePipelineState,
+        threads: u64,
+    ) {
+        self.core.half_fragment_gemm = pipeline;
+        self.core.fragment_threads = threads;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn set_fragment_pipelines_for_test(
         &mut self,
         value: Option<[ComputePipelineState; 3]>,
@@ -2935,6 +2948,10 @@ impl Runtime {
                 groups(s.m.div_ceil(64), 1),
                 256,
             );
+            #[cfg(test)]
+            let threads = self.core.fragment_threads;
+            #[cfg(not(test))]
+            let threads = 128;
             Self::encode_offsets(
                 cb,
                 &self.core.half_fragment_gemm,
@@ -2944,7 +2961,7 @@ impl Runtime {
                 ),
                 s,
                 groups(s.n.div_ceil(64), s.m.div_ceil(64)),
-                128,
+                threads,
             );
             return;
         }

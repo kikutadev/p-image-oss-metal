@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0,bool FragmentPacked=false>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0,bool FragmentPacked=false,bool FragmentWalk=false>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -97,6 +97,15 @@ inline void gemm(device const X* x,device const W* w,
         valid_operand=tid<64 ? r0+row<s.m : c0+row<s.n;
         cursor=tid<64 ? reinterpret_cast<device const uint4*>(x)+group.y*(s.k/8)*64+row : reinterpret_cast<device const uint4*>(w)+group.x*(s.k/8)*64+row;
         if(valid_operand) next_operand=*cursor;
+    }
+    // One physical tile is shared by two interleaved row/column owners.
+    // With a wider SIMD tile, read both owners into registers instead
+    // of having two separate SIMD groups repeat the other operand load.
+    device const uint4* frag_a=nullptr;
+    device const uint4* frag_b=nullptr;
+    if constexpr(FragmentPacked && FragmentWalk){
+        frag_a=reinterpret_cast<device const uint4*>(x)+group.y*(s.k/8)*64+(sg/GN)*32+lane;
+        frag_b=reinterpret_cast<device const uint4*>(w)+group.x*(s.k/8)*64+(sg%GN)*32+lane;
     }
     for(uint kk=0;kk<s.k;kk+=BK) {
         // With alternating storage, the previous iteration's readers
@@ -194,18 +203,22 @@ inline void gemm(device const X* x,device const W* w,
         #pragma clang loop unroll(full)
         for(uint k=0;k<BK;k+=8) {
             simdgroup_matrix<M,8,8> a[TM],b[TN];
-            uint4 ap=uint4(0),bp=uint4(0);
+            uint4 ap=uint4(0),bp=uint4(0),ap2=uint4(0),bp2=uint4(0);
             if constexpr(FragmentPacked){
-                static_assert(BM==64 && BN==64 && BK==8 && GM==2 && GN==2 && Direct==3 && TM==4 && TN==4);
+                static_assert(BM==64 && BN==64 && BK==8 && (GM==1 || GM==2) && (GN==1 || GN==2) && Direct==3 && !Contiguous);
                 uint tile=kk/8;
-                ap=reinterpret_cast<device const uint4*>(x)[(group.y*(s.k/8)+tile)*64+(sg/2)*32+lane];
-                bp=reinterpret_cast<device const uint4*>(w)[(group.x*(s.k/8)+tile)*64+(sg%2)*32+lane];
+                device const uint4* aa=FragmentWalk?frag_a:reinterpret_cast<device const uint4*>(x)+(group.y*(s.k/8)+tile)*64+(sg/GN)*32+lane;
+                device const uint4* bb=FragmentWalk?frag_b:reinterpret_cast<device const uint4*>(w)+(group.x*(s.k/8)+tile)*64+(sg%GN)*32+lane;
+                ap=*aa;bp=*bb;
+                if constexpr(GM==1)ap2=aa[32];
+                if constexpr(GN==1)bp2=bb[32];
+                if constexpr(FragmentWalk){frag_a+=64;frag_b+=64;}
             }
 
             #pragma clang loop unroll(full)
             for(uint i=0;i<TM;i++) {
                 if constexpr(FragmentPacked){
-                    half2 z=as_type<half2>(ap[i]);a[i].thread_elements()[0]=z.x;a[i].thread_elements()[1]=z.y;
+                    half2 z=as_type<half2>(GM==1?((i&1)?ap2[i/2]:ap[i/2]):ap[i]);a[i].thread_elements()[0]=z.x;a[i].thread_elements()[1]=z.y;
                 }else if constexpr(Direct&1){
                     uint row=r0+rm+i*stride_m;
                     uint ai=Packed8?((row/64)*(s.k/8)+(kk+k)/8)*512+(row%64)*8+fn:row*s.k+kk+k+fn;
@@ -226,7 +239,7 @@ inline void gemm(device const X* x,device const W* w,
             #pragma clang loop unroll(full)
             for(uint j=0;j<TN;j++) {
                 if constexpr(FragmentPacked){
-                    half2 z=as_type<half2>(bp[j]);b[j].thread_elements()[0]=z.x;b[j].thread_elements()[1]=z.y;
+                    half2 z=as_type<half2>(GN==1?((j&1)?bp2[j/2]:bp[j/2]):bp[j]);b[j].thread_elements()[0]=z.x;b[j].thread_elements()[1]=z.y;
                 }else if constexpr(Direct&2){
                     uint row=c0+cn+j*stride_n;
                     uint wi=Packed8?((row/64)*(s.k/8)+(kk+k)/8)*512+(row%64)*8+fm:row*s.k+kk+k+fm;
@@ -399,6 +412,18 @@ kernel void gemm_fragment_packed(device const half* x [[buffer(0)]],device const
     threadgroup half a[1],b[1];
     gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,2,2,true,true,0,0,true>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb);
 }
+
+#ifdef NATIVE_GEMM_TUNING
+#define FRAGMENT_REUSE(NAME,GM,GN,PAIR,WALK) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup half a[1],b[1]; \
+ gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,GM,GN,true,true,PAIR,0,true,WALK>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb); \
+}
+FRAGMENT_REUSE(gemm_fragment_packed_wide_m,1,2,0,false)
+FRAGMENT_REUSE(gemm_fragment_packed_wide_n,2,1,0,false)
+FRAGMENT_REUSE(gemm_fragment_packed_walk,2,2,0,true)
+FRAGMENT_REUSE(gemm_fragment_packed_pair,2,2,4,true)
+#endif
 
 #ifdef NATIVE_GEMM_TUNING
 // Physical layout remains the qualified 8-element tile; consume more

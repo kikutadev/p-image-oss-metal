@@ -1001,6 +1001,10 @@ mod tests {
                 "gemm_lookahead_fragments",
                 "gemm_lookahead_pad0",
                 "gemm_fragment_packed",
+                "gemm_fragment_packed_wide_m",
+                "gemm_fragment_packed_wide_n",
+                "gemm_fragment_packed_walk",
+                "gemm_fragment_packed_pair",
             ];
             let pipelines = names
                 .iter()
@@ -1031,7 +1035,10 @@ mod tests {
                 let groups = std::env::var("P_IMAGE_TEST_TILED_GROUPS").as_deref() == Ok("1");
                 let lookahead = std::env::var("P_IMAGE_TEST_LOOKAHEAD").as_deref() == Ok("1");
                 let fragments = std::env::var("P_IMAGE_TEST_FRAGMENT_PACK").as_deref() == Ok("1");
-                let indices: &[usize] = if fragments {
+                let reuse = std::env::var("P_IMAGE_TEST_FRAGMENT_REUSE").as_deref() == Ok("1");
+                let indices: &[usize] = if fragments && reuse {
+                    &[32, 33, 34, 35, 36]
+                } else if fragments {
                     &[0, 30, 32]
                 } else if lookahead && focused {
                     &[0, 1, 30]
@@ -1054,6 +1061,7 @@ mod tests {
                             &pipelines[i],
                             match i {
                                 23 | 24 => 256,
+                                33 | 34 => 64,
                                 27 => 512,
                                 _ => 128,
                             },
@@ -1198,7 +1206,11 @@ mod tests {
                 2
             };
             let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
-            let fragment_stack = std::env::var("P_IMAGE_TEST_FRAGMENT_STACK").as_deref() == Ok("1");
+            let fragment_reuse_stack =
+                std::env::var("P_IMAGE_TEST_FRAGMENT_REUSE_STACK").as_deref() == Ok("1");
+            let fragment_phase = std::env::var("P_IMAGE_TEST_FRAGMENT_PHASE").as_deref() == Ok("1");
+            let fragment_stack = fragment_reuse_stack
+                || std::env::var("P_IMAGE_TEST_FRAGMENT_STACK").as_deref() == Ok("1");
             let fragment_cpu = std::env::var("P_IMAGE_TEST_FRAGMENT_CPU").as_deref() == Ok("1");
             let fragment_pipelines = if fragment_stack {
                 let [a, b] = ["half_pack64_fragments", "fragment_pack_b"].map(|name| {
@@ -1233,7 +1245,9 @@ mod tests {
                 layers
             };
 
-            let order: &[usize] = if fragment_stack && layers == 50 {
+            let order: &[usize] = if fragment_reuse_stack {
+                &[32, 34, 34, 32]
+            } else if fragment_stack && layers == 50 {
                 &[0, 32]
             } else if fragment_stack {
                 &[0, 32, 32, 0]
@@ -1278,7 +1292,7 @@ mod tests {
             } else if rect {
                 &[0, 5, 6, 7, 8, 8, 7, 6, 5, 0]
             } else if focused {
-                &[33, 0, 2, 2, 0, 33]
+                &[37, 0, 2, 2, 0, 37]
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };
@@ -1311,13 +1325,14 @@ mod tests {
                     }
                 }
                 let index = if attn || profile || checked { 0 } else { index };
-                gpu.q4_direct = if fragment_stack && fragment_cpu && index == 32 {
-                    5
-                } else if index == names.len() {
-                    3
-                } else {
-                    4
-                };
+                gpu.q4_direct =
+                    if fragment_reuse_stack || (fragment_stack && fragment_cpu && index == 32) {
+                        5
+                    } else if index == names.len() {
+                        3
+                    } else {
+                        4
+                    };
                 let route = if checked {
                     match trial {
                         1 => "checked_qk",
@@ -1342,7 +1357,13 @@ mod tests {
                     }
                 };
                 if index != names.len() {
-                    if fragment_stack {
+                    if fragment_reuse_stack {
+                        gpu.set_fragment_reuse_for_test(
+                            pipelines[index].clone(),
+                            if index == 34 { 64 } else { 128 },
+                        );
+                        gpu.set_phase_profile_for_test(fragment_phase);
+                    } else if fragment_stack {
                         gpu.replace_tiled_gemm_for_test(pipelines[0].clone());
                         gpu.set_fragment_pipelines_for_test(if index == 32 && !fragment_cpu {
                             fragment_pipelines.clone()

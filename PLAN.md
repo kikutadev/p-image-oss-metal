@@ -278,3 +278,12 @@ wider per-SIMD output tiles against the qualified 32x32 ownership.
 Use the same physical layout and K accumulation order, fewer
 redundant operand loads, no additional checkpoint or device buffers.
 Keep README unchanged unless a qualified product metric changes.
+
+- Milestone 46: wider per-SIMD output ownership, identical layout and
+  arithmetic. At 2048 rows QKV 48.808→47.388 ms, FC1 65.047→63.111 ms;
+  real 4MP eight layers 3.453→3.369 s, exact. 8MP trials conflicted
+  with H3, insufficient for promotion. No preset or README change.
+  [Evidence](assets/independent-metal-fragment-reuse.json).
+  Next: profile current Speed when GPU is free, qualify full 8MP and
+  refine, then target the largest remaining measured phase rather
+  than tuning small variants under competing load.
