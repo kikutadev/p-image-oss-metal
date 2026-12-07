@@ -34,7 +34,7 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 同一4MP入力の実測。Q4 Fast・Q4 Low MemoryはVAE読み込み改善後、BF16は改善前の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
 
-**MLX版との比較（同一4MP・Q4）:** 最新MLX 237.70秒、別セッションのMetal 191.24秒（観測速度1.24倍）。H3並行時のMetalは352.52秒。MLX基準との輝度SSIMは0.975。同一負荷での比較ではありません。[詳細](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+**MLX版との比較（同一4MP・Q4）:** 最新MLX 237.70秒、別セッションのMetal 191.24秒（観測速度1.24倍）。他のGPU処理並行時のMetalは352.52秒。MLX基準との輝度SSIMは0.975。同一負荷での比較ではありません。[詳細](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
 **8MP・Q4:** MLX 516.82秒、Metal 478.27秒（経過時間7.5%短縮）。既知の競合生成は検出されず。SSIM 0.859、構図の一部に差があります。[詳細](docs/benchmarks.md#8mp-metal-vs-mlx)
 
@@ -79,6 +79,10 @@ p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --s
 ```
 
 BF16は元の重み精度を維持し、Q4 FastはQ4 SIMD fragment行列演算・常駐なし（新規生成・生成済み画像の拡大・描き込み対応）、Q4 Low Memoryは物理メモリを抑えたGPU先読みQ4です。Q4 FastとQ4 Low Memoryは同一のQ4出力を確認済み。Customでは各性能オプションを個別に設定できます。BF16 Reuse（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。重いGPU処理を同時に実行するとMetalが生成を中断することがあります。
+
+## 開発
+
+[開発ガイド](docs/DEVELOPMENT.md) にソース構成、回帰テスト、ベンチマークの再現手順をまとめています。
 
 ## ライセンス
 

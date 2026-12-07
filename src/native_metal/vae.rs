@@ -110,13 +110,9 @@ enum LayerPhase {
 }
 
 fn retry_layer(mut run: impl FnMut(LayerPhase) -> Result<()>) -> Result<()> {
-    let transient = |e: &anyhow::Error| {
-        e.chain()
-            .any(|c| c.to_string().contains("Impacting Interactivity"))
-    };
     match run(LayerPhase::Full) {
         Ok(()) => return Ok(()),
-        Err(e) if transient(&e) => {
+        Err(e) if is_interactivity_error(&e) => {
             eprintln!("VAE interactivity error; retrying layer in two submissions: {e:#}")
         }
         Err(e) => return Err(e),
@@ -126,12 +122,12 @@ fn retry_layer(mut run: impl FnMut(LayerPhase) -> Result<()>) -> Result<()> {
     for attempt in 0..=3 {
         match run(LayerPhase::Attention).and_then(|()| run(LayerPhase::Mlp)) {
             Ok(()) => return Ok(()),
-            Err(e) if attempt < 3 && transient(&e) => {
+            Err(e) if attempt < 3 && is_interactivity_error(&e) => {
                 eprintln!(
                     "VAE interactivity error; restarting layer (retry {}/3): {e:#}",
                     attempt + 1
                 );
-                std::thread::sleep(std::time::Duration::from_millis([250, 1000, 2500][attempt]));
+                std::thread::sleep(std::time::Duration::from_millis(RETRY_BACKOFF_MS[attempt]));
             }
             Err(e) => return Err(e.context("VAE split layer execution exhausted")),
         }

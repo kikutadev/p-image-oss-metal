@@ -18,6 +18,15 @@ pub use denoise::{
 };
 pub use vae::DecodedImage;
 
+// A transient interactivity abort is recoverable only when the caller can
+// replay from intact inputs. Other Metal errors must propagate.
+fn is_interactivity_error(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .any(|cause| cause.to_string().contains("Impacting Interactivity"))
+}
+const RETRY_BACKOFF_MS: [u64; 3] = [250, 1000, 2500];
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Shape {

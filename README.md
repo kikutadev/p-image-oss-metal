@@ -31,7 +31,7 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 
 4MP rows use the same input; Q4 Fast and Q4 Low Memory use direct decoder reads; BF16 was measured before that change. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
 
-**Metal vs our Rust/MLX engine (same 4MP Q4):** MLX 237.70 s; Metal 191.24 s in a separate quiet-start session (1.24× observed throughput). Metal with H3 overlap: 352.52 s. MLX-reference SSIM 0.975. Not a matched-load comparison. [Details](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+**Metal vs our Rust/MLX engine (same 4MP Q4):** MLX 237.70 s; Metal 191.24 s in a separate quiet-start session (1.24× observed throughput). Metal with competing GPU workload: 352.52 s. MLX-reference SSIM 0.975. Not a matched-load comparison. [Details](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
 **8MP Q4:** MLX 516.82 s, Metal 478.27 s (7.5% shorter elapsed time). No other known renderer sampled; SSIM 0.859, with composition differences. [Details](docs/benchmarks.md#8mp-metal-vs-mlx)
 
@@ -79,6 +79,10 @@ p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --s
 ```
 
 BF16 preserves the original model weights; Q4 Fast uses barrier-free SIMD fragment GEMM with no resident cache (generation and saved-latent refinement), and Q4 Low Memory uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Custom exposes the individual performance controls. BF16 Reuse is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported. Avoid simultaneous heavy GPU workloads; Metal may abort long commands under contention.
+
+## Development
+
+See the [developer guide](docs/DEVELOPMENT.md) for source layout, regression tests and benchmark reproduction.
 
 ## License
 

@@ -1,0 +1,70 @@
+# Development guide
+
+The inference engine is native Rust and Metal. MLX is a numerical and
+performance reference only, never an inference dependency. The default
+build exposes the supported renderer; `native-gemm-tuning` enables
+additional research routes, not recommended user presets.
+
+## Source layout
+
+| Area | Responsibility |
+| --- | --- |
+| `src/native_metal/mod.rs` | Device, command queue, shader loading, shared buffer and submission primitives |
+| `src/native_metal/block.rs` | DiT model dimensions, pipeline catalog, block state and text refiner |
+| `src/native_metal/block/packing.rs` | CPU/NEON affine expansion, FP16 conversion and SIMD fragment packing |
+| `src/native_metal/block/weights.rs` | Block allocation, weight streaming, cache ownership, prefetch and layer advancement |
+| `src/native_metal/block/projection.rs` | Projection dispatch, packed activation workspace, aligned row slices |
+| `src/native_metal/block/execution.rs` | Ordered norm, QKV/RoPE, Attention, projections and residuals; safe replay |
+| `src/native_metal/block/research.rs` | Feature/test-gated profiling and candidate pipeline overrides |
+| `src/native_metal/denoise.rs` | Denoising schedule, noise mixing and layer orchestration |
+| `src/native_metal/{text,vae,noise}.rs` | Conditioning, decoder and reproducible random noise |
+| `src/native_metal/*.metal` | Metal kernels, compiled with fast math disabled |
+| `src/bin/native_options/`, `src/web_ui/` | CLI settings, local UI and jobs |
+| `assets/native-presets.json`, `assets/native-configurations.json` | Shared configuration catalog and measured results |
+
+Block and denoiser tests live beside their production modules. The
+shader layout and dispatch dimensions are coupled: fragment weights
+and activations must use the same 64-row scale groups, K8 order and
+lane mapping. Do not switch layouts between stages without explicit
+conversion. Compact blocks reuse activation buffers; the ordered phase
+list in `block/execution.rs` is also the split/retry and profiling order.
+The decoder preserves committed input and only swaps tentative output
+on successful layer completion. A failed GPU command may have written
+part of its destination; only replay work with intact inputs.
+
+## Build and tests
+
+```sh
+cargo fmt --all -- --check
+cargo test --release --locked -- --test-threads=1
+cargo test --release --locked --features native-gemm-tuning -- --test-threads=1
+cargo test --release --locked --example native_image_compare
+cargo build --release --locked
+```
+
+Default tests use small synthetic fixtures; ignored actual-weight tests
+require installed checkpoints. Run GPU tests sequentially. Set
+`P_IMAGE_MODEL_DIR` to a compatible model root. See the README for model
+setup and CLI usage; `setup --verify-only --model q4` verifies the files.
+
+To reproduce the actual projection comparison, set
+`P_IMAGE_TEST_COMPONENTS` to the Diffusers component directory,
+`P_IMAGE_TEST_CHECKPOINT` to the G64 Q4 checkpoint directory, and
+`P_IMAGE_TEST_PROMPT` to the fixed prompt from the benchmark evidence.
+Then run:
+
+```sh
+P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_FRAGMENT_TARGETS=1 P_IMAGE_TEST_PAIR_ROWS=7995 cargo test --release --locked --lib   q4_tiled_staging_real -- --ignored --nocapture --test-threads=1
+```
+
+Use `P_IMAGE_TEST_PROJECTION_SLICE=2048` only for the split diagnostic;
+it is not a full-render timing. Compare actual complete renders with
+`scripts/compare-mlx.sh` and `native_image_compare`. Report dimensions,
+seed, precision, steps, timings, memory, output equality and host load.
+Raw evidence and reproduction details are in [benchmarks.md](benchmarks.md).
+
+Review upstream implementations for architectural ideas, with attribution
+where applicable. MLX Steel separates load/MMA/epilogue responsibilities;
+ggml Metal centralizes fusion legality. This engine keeps a model-specific
+ordered execution path rather than importing a general graph runtime.
+See [source notices](../third-party/NOTICE.md).
