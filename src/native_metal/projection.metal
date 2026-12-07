@@ -363,6 +363,11 @@ GEMM_TILE8_RECT(gemm_tile8_rect128_64_g8,128,64,4,2,4)
 GEMM_TILE8_RECT(gemm_tile8_rect64_128_g8,64,128,2,4,4)
 GEMM_TILE8_RECT(gemm_tile8_rect128_64_g4,128,64,2,2,4)
 GEMM_TILE8_RECT(gemm_tile8_rect64_128_g4,64,128,2,2,4)
+GEMM_TILE8_RECT(gemm_tile8_g8_m,64,64,4,2,4)
+GEMM_TILE8_RECT(gemm_tile8_g8_n,64,64,2,4,4)
+GEMM_TILE8_RECT(gemm_tile8_g4_m,64,64,4,1,4)
+GEMM_TILE8_RECT(gemm_tile8_g4_n,64,64,1,4,4)
+GEMM_TILE8_RECT(gemm_tile8_g16,64,64,4,4,4)
 
 #define GEMM_TILE8_ACCESS(NAME,DIRECT,CONTIG,NATIVE,STRIPE,PAD) \
 kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \

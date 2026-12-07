@@ -103,6 +103,8 @@ pub(super) struct Pipelines {
     attention_pack_half: ComputePipelineState,
 
     attention_checked: ComputePipelineState,
+    #[cfg(test)]
+    attention_checked_fallback: Option<ComputePipelineState>,
 
     attention_pack_checked: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
@@ -168,6 +170,8 @@ impl Pipelines {
             attention_pack_half: p("attention_pack_half")?,
 
             attention_checked: p("attention_checked_qk")?,
+            #[cfg(test)]
+            attention_checked_fallback: None,
 
             attention_pack_checked: p("attention_pack_checked")?,
             #[cfg(feature = "native-gemm-tuning")]
@@ -749,7 +753,10 @@ impl Runtime {
         ensure!(
             self.half_qk != 2
                 || (compact
-                    && cp.format == Format::PublisherBf16
+                    && (cp.format == Format::PublisherBf16
+                        || (cfg!(test)
+                            && cp.format == (Format::AffineQ4 { group: 64 })
+                            && self.q4_direct == 4))
                     && input.tokens >= 2048
                     && self.device_name() == "Apple M1 Max"
                     && self
@@ -1621,10 +1628,19 @@ impl Runtime {
         self.core.attention_test_groups = groups;
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn replace_checked_attention_for_test(
+        &mut self,
+        pipeline: ComputePipelineState,
+        fallback: Option<ComputePipelineState>,
+    ) {
+        self.core.attention_checked = pipeline;
+        self.core.attention_checked_fallback = fallback;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn benchmark_paired_projections(
         &self,
         b: &CoreBlock,
-        candidates: &[(&str, &ComputePipelineState)],
+        candidates: &[(&str, &ComputePipelineState, u64)],
         m: u32,
     ) -> Result<()> {
         ensure!(
@@ -1648,7 +1664,10 @@ impl Runtime {
             )?;
             let reference = self.buffer((m * n * 2) as usize)?;
             let output = self.buffer((m * n * 2) as usize)?;
-            let run = |pipeline: &ComputePipelineState, output: &BufferRef| -> Result<(f64, f64)> {
+            let run = |pipeline: &ComputePipelineState,
+                       output: &BufferRef,
+                       threads: u64|
+             -> Result<(f64, f64)> {
                 objc::rc::autoreleasepool(|| {
                     use objc::{msg_send, sel, sel_impl};
                     let t = Instant::now();
@@ -1665,7 +1684,7 @@ impl Runtime {
                         ],
                         shape,
                         groups(n / 64, m.div_ceil(64)),
-                        128,
+                        threads,
                     );
                     cb.commit();
                     cb.wait_until_completed();
@@ -1681,7 +1700,7 @@ impl Runtime {
                     Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
                 })
             };
-            run(&self.core.half_tile_gemm, &reference)?;
+            run(&self.core.half_tile_gemm, &reference, 128)?;
             for round in 0..6 {
                 for step in 0..candidates.len() {
                     let i = if round % 2 == 0 {
@@ -1689,8 +1708,8 @@ impl Runtime {
                     } else {
                         candidates.len() - 1 - step
                     };
-                    let (route, pipeline) = candidates[i];
-                    let (gpu_ms, wall_ms) = run(pipeline, &output)?;
+                    let (route, pipeline, threads) = candidates[i];
+                    let (gpu_ms, wall_ms) = run(pipeline, &output, threads)?;
                     ensure!(
                         read_words(&reference) == read_words(&output),
                         "{name} {route} changed output"
@@ -3206,6 +3225,17 @@ impl Runtime {
                         groups(m.div_ceil(64), HEADS),
                         256,
                     );
+                    #[cfg(test)]
+                    if let Some(fallback) = &self.core.attention_checked_fallback {
+                        Self::encode(
+                            cb,
+                            fallback,
+                            &[&b.q, &b.k, &b.v, &b.attn, flags],
+                            shape(HEADS, D),
+                            groups(m.div_ceil(64), HEADS),
+                            256,
+                        );
+                    }
                 } else {
                     Self::encode(
                         cb,
@@ -3440,7 +3470,16 @@ impl Runtime {
                 })?;
                 phases.push(serde_json::json!({"phase":name,"wall_ms":wall_ms,"gpu_ms":gpu_ms}));
             }
-            println!("{}", serde_json::json!({"phase_profile":phases,"tokens":m}));
+            let accepted = b.qk_flags.as_ref().map(|flags| {
+                let flags = unsafe {
+                    std::slice::from_raw_parts(flags.contents().cast::<u32>(), HEADS as usize)
+                };
+                flags.iter().filter(|&&v| v == 1).count()
+            });
+            println!(
+                "{}",
+                serde_json::json!({"phase_profile":phases,"tokens":m,"checked_heads":accepted})
+            );
             b.ready = true;
             return Ok(start.elapsed().as_secs_f64() * 1000.0);
         }

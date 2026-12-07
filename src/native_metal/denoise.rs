@@ -991,6 +991,11 @@ mod tests {
                 "gemm_pair_store",
                 "gemm_pair_all",
                 "gemm_pair_all_pad0",
+                "gemm_tile8_g8_m",
+                "gemm_tile8_g8_n",
+                "gemm_tile8_g4_m",
+                "gemm_tile8_g4_n",
+                "gemm_tile8_g16",
             ];
             let pipelines = names
                 .iter()
@@ -1018,14 +1023,29 @@ mod tests {
                 gpu.split_projections = true;
                 gpu.run_core_block(&mut b)?;
                 let focused = std::env::var("P_IMAGE_TEST_PAIR_FOCUS").as_deref() == Ok("1");
-                let indices: &[usize] = if focused {
+                let groups = std::env::var("P_IMAGE_TEST_TILED_GROUPS").as_deref() == Ok("1");
+                let indices: &[usize] = if groups && focused {
+                    &[0, 25, 26]
+                } else if groups {
+                    &[0, 23, 24, 25, 26, 27]
+                } else if focused {
                     &[0, 18, 20, 22]
                 } else {
                     &[0, 18, 19, 20, 21, 22]
                 };
                 let trials = indices
                     .iter()
-                    .map(|&i| (names[i], &pipelines[i]))
+                    .map(|&i| {
+                        (
+                            names[i],
+                            &pipelines[i],
+                            match i {
+                                23 | 24 => 256,
+                                27 => 512,
+                                _ => 128,
+                            },
+                        )
+                    })
                     .collect::<Vec<_>>();
                 let m = std::env::var("P_IMAGE_TEST_PAIR_ROWS")
                     .ok()
@@ -1087,12 +1107,81 @@ mod tests {
             } else {
                 Vec::new()
             };
+            let checked_variant =
+                std::env::var("P_IMAGE_TEST_Q4_CHECKED_VARIANT").as_deref() == Ok("1");
+            let checked_profile =
+                std::env::var("P_IMAGE_TEST_Q4_CHECKED_PROFILE").as_deref() == Ok("1");
+            let checked_split =
+                std::env::var("P_IMAGE_TEST_Q4_CHECKED_SPLIT").as_deref() == Ok("1");
+            let checked_pipelines = if checked_variant || checked_split {
+                let lib = gpu
+                    .device
+                    .new_library_with_source(
+                        concat!(
+                            "#define NATIVE_GEMM_TUNING 1\n",
+                            include_str!("projection.metal"),
+                            "\n",
+                            include_str!("block.metal")
+                        ),
+                        &opts,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                [
+                    "attention_checked_qk",
+                    "attention_checked_qk_float_v",
+                    "attention_checked_half_split",
+                    "attention_checked_half_float_v_split",
+                    "attention_checked_fallback_split",
+                ]
+                .iter()
+                .map(|name| {
+                    let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)
+                })
+                .collect::<Result<Vec<_>>>()?
+            } else {
+                Vec::new()
+            };
             let attn_focus = std::env::var("P_IMAGE_TEST_ATTENTION_FOCUS").as_deref() == Ok("1");
             let attn_tile = std::env::var("P_IMAGE_TEST_ATTENTION_TILE").as_deref() == Ok("1");
-            let layers = if attn_focus { 8 } else { 2 };
+            let checked = std::env::var("P_IMAGE_TEST_Q4_CHECKED").as_deref() == Ok("1");
+            let attention_full = std::env::var("P_IMAGE_TEST_ATTENTION_FULL").as_deref() == Ok("1");
+            let single_attention = std::env::var("P_IMAGE_TEST_ATTENTION_ROUTE").ok();
+            ensure!(
+                single_attention.is_none() || (attn && attention_full),
+                "single attention route requires full 50-layer mode"
+            );
+            let layers = if attention_full {
+                50
+            } else if checked {
+                std::env::var("P_IMAGE_TEST_CHECKED_LAYERS")
+                    .ok()
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .unwrap_or(8)
+            } else if attn_focus {
+                8
+            } else {
+                2
+            };
             let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
-            let order: &[usize] = if pair {
+            let order: &[usize] = if let Some(route) = single_attention.as_deref() {
+                match route {
+                    "standard" => &[0],
+                    "float_stage" => &[4],
+                    _ => anyhow::bail!("unknown single attention route"),
+                }
+            } else if checked && checked_split {
+                &[0, 1, 3, 4, 4, 3, 1, 0]
+            } else if checked && checked_variant {
+                &[0, 1, 2, 2, 1, 0]
+            } else if checked {
+                &[0, 1, 1, 0]
+            } else if pair {
                 &[0, 18, 19, 20, 21, 22, 22, 21, 20, 19, 18, 0]
+            } else if attn && attention_full {
+                &[0, 4, 4, 0]
             } else if attn && attn_tile {
                 &[4, 6, 7, 8, 8, 7, 6, 4]
             } else if attn && attn_focus {
@@ -1110,7 +1199,7 @@ mod tests {
             } else if rect {
                 &[0, 5, 6, 7, 8, 8, 7, 6, 5, 0]
             } else if focused {
-                &[23, 0, 2, 2, 0, 23]
+                &[28, 0, 2, 2, 0, 28]
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };
@@ -1128,9 +1217,31 @@ mod tests {
                         if index == 2 { 4 } else { 8 },
                     );
                 }
-                let index = if attn || profile { 0 } else { index };
+                if checked {
+                    gpu.half_qk = if trial != 0 { 2 } else { 0 };
+                    gpu.set_phase_profile_for_test(checked_profile);
+                    if (checked_variant || checked_split) && trial != 0 {
+                        gpu.replace_checked_attention_for_test(
+                            checked_pipelines[trial - 1].clone(),
+                            if trial >= 3 {
+                                Some(checked_pipelines[4].clone())
+                            } else {
+                                None
+                            },
+                        );
+                    }
+                }
+                let index = if attn || profile || checked { 0 } else { index };
                 gpu.q4_direct = if index == names.len() { 3 } else { 4 };
-                let route = if attn {
+                let route = if checked {
+                    match trial {
+                        1 => "checked_qk",
+                        2 => "checked_qk_float_v",
+                        3 => "checked_half_split",
+                        4 => "checked_half_float_v_split",
+                        _ => "float_stage",
+                    }
+                } else if attn {
                     attn_names[trial]
                 } else if profile {
                     if trial == 1 { "profile" } else { "normal" }
@@ -1179,6 +1290,14 @@ mod tests {
                         read_words(&b.output).to_vec(),
                     ))
                 })?;
+                // Single-route runs can be compared across process lifetimes.
+                // Hash the full output in fixed little-endian word order.
+                let output_hash = output
+                    .iter()
+                    .flat_map(|x| x.to_le_bytes())
+                    .fold(0xcbf29ce484222325u64, |h, b| {
+                        (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+                    });
                 if let Some(ref a) = expected {
                     assert_eq!(a, &output, "{route}");
                 } else {
@@ -1186,7 +1305,7 @@ mod tests {
                 }
                 println!(
                     "{}",
-                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":tokens as usize*H})
+                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some(){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
                 );
             }
             Ok(())

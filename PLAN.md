@@ -217,3 +217,15 @@ current FP32 shared staging as baseline. Measure all 50 layers where
 possible, compare output words, and retain full-precision fallback.
 Evaluate the cost of checking/packing and do not promote a route
 without matched output and timing evidence. No new dependencies.
+
+- Milestone 43: checked Q/K on real tiled Q4, all 56 heads accepted
+  in profiled layers, all measured outputs exact. No reproducible
+  improvement over current shared FP32 attention. Split and mixed
+  staging slower. Same 64x64 tile with five SIMD distributions tested
+  on FC1/QKV, including all 7995 rows; no reproducible material win.
+  Full 50-layer comparison invalidated by duplicate tool execution;
+  both own processes stopped, single-route hash comparison added.
+  [Evidence](assets/independent-metal-q4-checked-groups.json).
+  Keep Speed/Quality/Compact unchanged. Next prioritize a different
+  matrix computation schedule (not additional minor tile sweeps),
+  and use separate bounded 50-layer runs for promotion evidence.

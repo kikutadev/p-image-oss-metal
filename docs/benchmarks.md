@@ -347,3 +347,52 @@ P_IMAGE_TEST_PAIR_PROJECTIONS=1, P_IMAGE_TEST_PAIR_ROWS=2048 and
 P_IMAGE_TEST_PAIR_FOCUS=1 (paired variants) or P_IMAGE_TEST_GATE_TILED=1
 (fused gate). Input prompt/checkpoint env as above. Existing llama.cpp
 Metal source reviewed (8e821c7); no external code imported.
+
+## Q4 checked Q/K and projection SIMD distribution
+
+[Raw measurements](../assets/independent-metal-q4-checked-groups.json).
+Actual 3456x2304 / 7995-token tiled Q4 input. The existing scaled
+FP16 Q/K round-trip check was tested against current shared FP32
+Attention. Eight-layer symmetric comparison: FP32 8.807/11.288 s,
+checked 9.999/9.236 s; exact 42,981,120 output words. In the two-layer
+phase profile all 56 heads passed every measured check. Median
+Attention GPU phase (including check/pack) 355.814 ms baseline,
+343.590 ms checked, 555.207 ms checked with shared FP32 V.
+Separate accepted/rejected dispatches were slower (603.895 ms
+half, 626.972 ms half + float V, versus 447.024 ms baseline in
+that sweep). Exact outputs, but no reproducible whole-stack win.
+Keep all new paths diagnostic-only; rejection path not separately
+qualified on actual Q4 heads that fail the check.
+
+For FC1/QKV, retain the physical packed tile and K accumulation order,
+change SIMD group distribution within each 64x64 output tile. Six
+samples per route, actual normalized first-block activations:
+
+| Rows | Projection | 2x2 baseline | 4x1 | 1x4 |
+|---:|---|---:|---:|---:|
+| 2048 | QKV | 60.157 ms | 59.538 ms | 58.745 ms |
+| 2048 | FC1 | 98.754 ms | 100.527 ms | 98.541 ms |
+| 7995 | QKV | 394.960 ms | 424.109 ms | 401.425 ms |
+| 7995 | FC1 | 979.969 ms | 985.776 ms | 935.430 ms |
+
+8/16 SIMD group variants also exact but slower at 2048 rows. On
+7995 rows, exact 171,924,480 QKV and 229,232,640 FC1 words. Timing
+variation is large, especially at 7995 rows; no reproducible gain.
+Combined process footprint 2.107/3.720 GiB, RSS 1.251/1.755 GiB
+for projection sweeps. Attention sweeps footprint 3.272-3.651 GiB.
+Not per-route memory measurements. Existing Metal Flash Attention
+clone (8671cdd) reviewed for staging/caching; no imported code.
+
+The 50-layer Attention comparison was invalidated: the tool call
+was replayed after a connection failure, two processes shared the
+log and GPU. Both own processes stopped; no speed claim. For a
+bounded rerun, use ignored `q4_tiled_staging_real`,
+`P_IMAGE_TEST_ATTENTION_STAGE=1 P_IMAGE_TEST_ATTENTION_FULL=1` and
+`P_IMAGE_TEST_ATTENTION_ROUTE=standard` or `float_stage` in separate
+processes with separate logs. Single-route output has a fixed FNV-1a
+hash, not a claim of direct word equality. For direct word comparison
+omit the route selector. For checked trials use
+`P_IMAGE_TEST_Q4_CHECKED=1` with optional `P_IMAGE_TEST_Q4_CHECKED_PROFILE=1`,
+`P_IMAGE_TEST_Q4_CHECKED_VARIANT=1` or `P_IMAGE_TEST_Q4_CHECKED_SPLIT=1`.
+For group tests use `P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_TILED_GROUPS=1`,
+`P_IMAGE_TEST_PAIR_ROWS=7995 P_IMAGE_TEST_PAIR_FOCUS=1` for full 8MP rows.
