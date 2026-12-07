@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-08",
+  "machine": "M1 Max, 32 GiB",
+  "reference": {
+    "repository": "https://github.com/ggml-org/llama.cpp",
+    "revision": "8e821c7292c94a291e9b8e8ae4b4bf0debcb0e5b",
+    "file": "ggml/src/ggml-metal/ggml-metal-context.m",
+    "reviewed": "Command buffer chunking; independent transaction implementation, no copied source or runtime dependency.",
+    "metal_documentation": "https://developer.apple.com/documentation/metal/mtlcommandbufferstatus/error"
+  },
+  "scope": "Same 4MP latent, VAE half8, batch4, overlap64, 117 tiles, 36 layers. Sequential separate processes: transactional then previous source rebuilt from 95a788e archive (same runtime as 3e5c3a9). Binary hashes verified distinct; both produce byte-identical PNG. Single sample per route, variable system load.",
+  "baseline_binary_sha256": "9ea843028c8dbf8786bfe53f720dbd54a9da86a2c547ac078c163e702f16aeb0",
+  "transactional_binary_sha256": "7103dd21812eaa2982b0db653b1b9d919e7b27d04b70dd5abddce89a67911b5f",
+  "runs": {
+    "vae-normal": {
+      "result": {
+        "decode_seconds": 38.535686749999996,
+        "height": 2432,
+        "layers": 36,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 117,
+        "width": 1664,
+        "wall_seconds": 39.09,
+        "peak_footprint_bytes": 672089000,
+        "max_rss_bytes": 309559296,
+        "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+      },
+      "load": {
+        "samples": 8,
+        "free_memory_percent_min": 78,
+        "free_memory_percent_max": 87,
+        "other_known_renderers_sampled": false
+      }
+    },
+    "vae-baseline": {
+      "result": {
+        "decode_seconds": 38.181036,
+        "height": 2432,
+        "layers": 36,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 117,
+        "width": 1664,
+        "wall_seconds": 38.91,
+        "peak_footprint_bytes": 658359208,
+        "max_rss_bytes": 299433984,
+        "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+      },
+      "load": {
+        "samples": 8,
+        "free_memory_percent_min": 68,
+        "free_memory_percent_max": 87,
+        "other_known_renderers_sampled": false
+      }
+    }
+  },
+  "fault_injection": {
+    "scope": "Real 4MP VAE. After GPU writes at layer14 final partial batch, inject software error after full command then after split MLP; restart from committed input. Exact RGB image. Not actual driver interruption. Test process includes reference RGB and runtime.",
+    "result": {
+      "batch": 4,
+      "decode_seconds": 34.52802825,
+      "exact_rgb_pixels": 4046848,
+      "injected_failures": 2,
+      "partial_final_batch": true,
+      "precision": "half8",
+      "tiles": 117,
+      "wall_seconds": 35.05,
+      "peak_footprint_bytes": 713704384,
+      "max_rss_bytes": 329367552
+    },
+    "load": {
+      "samples": 7,
+      "free_memory_percent_min": 58,
+      "free_memory_percent_max": 85,
+      "other_known_renderers_sampled": false
+    }
+  },
+  "design": {
+    "extra_buffer_bytes": 8552448,
+    "final_batch_padding_bytes": 6414336,
+    "commit": "First residual writes separate tentative FP32 buffer, second modifies tentative only. Swap committed/alternate after successful layer. Retry interactivity only; split attention/MLP, up to 4 split attempts, restart from input. Fatal errors propagate. Embedding/head commands unchanged.",
+    "observed_footprint_delta_bytes": 13729792
+  },
+  "limitations": "One normal run per version, not controlled speed comparison. Actual driver-error recovery not reproduced; software fault injection after real GPU writes passed. New combined full render with transactional VAE not measured; full denoise unchanged."
+}

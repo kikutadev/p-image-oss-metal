@@ -45,6 +45,13 @@ kernel void vae_residual(device float* x [[buffer(0)]],device const ushort* y [[
     uint i [[thread_position_in_grid]]) {
     if(i<s.m*s.n)x[i]=x[i]+bf(y[i])*bf(scale[i%s.n]);
 }
+// Preserve the committed layer input until the command completes. The
+// second residual may update the tentative output in place.
+kernel void vae_residual_to(device const float* x [[buffer(0)]],device const ushort* y [[buffer(1)]],
+    device const ushort* scale [[buffer(2)]],device float* out [[buffer(3)]],
+    constant Shape& s [[buffer(4)]],uint i [[thread_position_in_grid]]) {
+    if(i<s.m*s.n)out[i]=x[i]+bf(y[i])*bf(scale[i%s.n]);
+}
 kernel void vae_layer_norm(device const float* x [[buffer(0)]],
     device const ushort* w [[buffer(1)]],device const ushort* bias [[buffer(2)]],
     device float* out [[buffer(3)]],constant Shape& s [[buffer(4)]],

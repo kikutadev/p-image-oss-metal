@@ -858,3 +858,33 @@ and BF16 rounding. Old kernel remains research-only. No new preset,
 weight conversion or runtime dependency. Prior full-render timings
 remain historical; new CLI full-render timing is not yet measured.
 [Evidence](../assets/independent-metal-fragment-scheduling.json).
+
+### Transactional VAE residual recovery
+
+The promoted wide-N CLI completed fixed 4MP Q4 in 288.60 s
+(request), 289.13 s wall, DiT 256.61 s,
+VAE 29.22 s. PNG and latent byte-identical. System free
+memory fluctuated 27–88%; no named competing renderer sampled.
+Do not compare wall speed directly to the earlier quiet-start render.
+
+The decoder now writes the first residual to one reusable tentative
+FP32 buffer, runs the second residual on that buffer and swaps only
+after success. On interactivity error it splits attention and MLP
+submissions and restarts the complete layer from the committed input.
+Fatal GPU errors are not retried. No normal-path extra command buffer;
+additional capacity is about 8.16 MiB for batch4, plus at most 6.12 MiB
+for its partial final batch. Embedding and pixel-head commands unchanged.
+Reviewed ggml Metal command buffer chunking, no external dependency.
+
+| Same-latent 4MP VAE | Decoder time | Peak footprint | RSS |
+| --- | ---: | ---: | ---: |
+| Previous (rebuilt) | 38.18 s | 0.613 GiB | 0.279 GiB |
+| Transactional | 38.54 s | 0.626 GiB | 0.288 GiB |
+| Transactional, injected twice | 34.53 s | 0.665 GiB | 0.307 GiB |
+
+Both normal runs produce byte-identical PNG; injected test matches all
+4,046,848 RGB pixels. Injected software errors after completed GPU
+writes (full layer and split MLP) test replay even when tentative output
+has been fully modified. They do not reproduce actual driver abort.
+Timing is a sequential single sample, not a matched-load speed claim;
+injected test also retains reference image. See [raw evidence](../assets/independent-metal-vae-recovery.json).

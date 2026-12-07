@@ -22,6 +22,7 @@ pub(super) struct Pipelines {
     rope: ComputePipelineState,
     attention: ComputePipelineState,
     residual: ComputePipelineState,
+    residual_to: ComputePipelineState,
     layer_norm: ComputePipelineState,
     registers: ComputePipelineState,
 }
@@ -46,6 +47,7 @@ impl Pipelines {
             rope: p("vae_qkv_rope")?,
             attention: p("vae_attention")?,
             residual: p("vae_residual")?,
+            residual_to: p("vae_residual_to")?,
             layer_norm: p("vae_layer_norm")?,
             registers: p("vae_registers")?,
         })
@@ -100,6 +102,43 @@ struct Scratch {
     up: Buffer,
     gate: Buffer,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LayerPhase {
+    Full,
+    Attention,
+    Mlp,
+}
+
+fn retry_layer(mut run: impl FnMut(LayerPhase) -> Result<()>) -> Result<()> {
+    let transient = |e: &anyhow::Error| {
+        e.chain()
+            .any(|c| c.to_string().contains("Impacting Interactivity"))
+    };
+    match run(LayerPhase::Full) {
+        Ok(()) => return Ok(()),
+        Err(e) if transient(&e) => {
+            eprintln!("VAE interactivity error; retrying layer in two submissions: {e:#}")
+        }
+        Err(e) => return Err(e),
+    }
+    // Every attempt rewrites the tentative output from the committed
+    // input. Never replay only the MLP after its in-place residual ran.
+    for attempt in 0..=3 {
+        match run(LayerPhase::Attention).and_then(|()| run(LayerPhase::Mlp)) {
+            Ok(()) => return Ok(()),
+            Err(e) if attempt < 3 && transient(&e) => {
+                eprintln!(
+                    "VAE interactivity error; restarting layer (retry {}/3): {e:#}",
+                    attempt + 1
+                );
+                std::thread::sleep(std::time::Duration::from_millis([250, 1000, 2500][attempt]));
+            }
+            Err(e) => return Err(e.context("VAE split layer execution exhausted")),
+        }
+    }
+    unreachable!()
+}
+
 fn groups(x: usize, y: usize) -> MTLSize {
     MTLSize {
         width: x as u64,
@@ -352,7 +391,20 @@ impl Runtime {
         video: &[f32],
         h: usize,
         w: usize,
+        on_layer: impl FnMut(usize),
+    ) -> Result<DecodedImage> {
+        self.decode_image_impl(weights, config, video, h, w, on_layer, |_, _, _| Ok(()))
+    }
+
+    fn decode_image_impl(
+        &self,
+        weights: &Path,
+        config: &Path,
+        video: &[f32],
+        h: usize,
+        w: usize,
         mut on_layer: impl FnMut(usize),
+        mut after_submit: impl FnMut(usize, usize, LayerPhase) -> Result<()>,
     ) -> Result<DecodedImage> {
         ensure!(
             (2..=512).contains(&h)
@@ -444,6 +496,10 @@ impl Runtime {
         let cos = self.upload(fbytes(&cos))?;
         let sin = self.upload(fbytes(&sin))?;
         let mut batches = Vec::new();
+        let rows = batch.min(tile_list.len()) * tokens;
+        // Uniform capacity permits a single alternate buffer to circulate
+        // even through the partial final tile batch.
+        let activation_bytes = rows * DIM * 4;
         // Gather real latent tile pixels in the source patch order.
         for chunk in tile_list.chunks(batch) {
             let count = chunk.len();
@@ -463,7 +519,7 @@ impl Runtime {
             let z = self.upload(fbytes(&z))?;
             let p = self.buffer(rows * 24 * 4)?;
             let emb = self.buffer(rows * DIM * 4)?;
-            let x = self.buffer(count * tokens * DIM * 4)?;
+            let x = self.buffer(activation_bytes)?;
             self.submit(|cb| {
                 self.vae_linear(cb, &self.vae.short, &z, &pq, &p, rows);
                 self.vae_linear(cb, &self.vae.short, &p, &embed, &emb, rows);
@@ -481,7 +537,7 @@ impl Runtime {
         drop(pq);
         drop(embed);
         drop(reg);
-        let rows = batch.min(tile_list.len()) * tokens;
+        let mut tentative = self.buffer(activation_bytes)?;
         let alloc = |n| self.buffer(rows * n * 2);
         let s = Scratch {
             norm: alloc(DIM)?,
@@ -523,110 +579,118 @@ impl Runtime {
                 Some(layer) => layer,
                 None => load_layer(i)?,
             };
-            let compute = || -> Result<()> {
-                for (batch_index, b) in batches.iter().enumerate() {
+            let mut compute = || -> Result<()> {
+                for (batch_index, b) in batches.iter_mut().enumerate() {
                     let m = b.count * tokens;
                     let hs = shape(m, DIM, 0);
-                    self.submit(|cb| {
-                        let linear_layer =
-                            |index: usize, x: &BufferRef, d: &Dense, y: &BufferRef| {
-                                if let (Some(variant), Some(scratch), Some(scales)) =
-                                    (half, &half_scratch, &layer_scales)
-                                {
-                                    Self::encode(
-                                        cb,
-                                        if variant == 2 {
-                                            &self.vae.half_tile_pack
-                                        } else {
-                                            &self.vae.half_pack
-                                        },
-                                        &[x, &scratch.a, &scratch.scales],
-                                        shape(m, 0, d.k),
-                                        groups(m.div_ceil(64), 1),
-                                        256,
-                                    );
-                                    Self::encode(
-                                        cb,
-                                        &self.vae.half_dense[variant],
-                                        &[
-                                            &scratch.a,
-                                            &d.w,
-                                            &d.b,
-                                            y,
-                                            &scratch.scales,
-                                            &scales[index],
-                                        ],
-                                        shape(m, d.n, d.k),
-                                        groups(d.n.div_ceil(64), m.div_ceil(64)),
-                                        128,
-                                    );
-                                    return;
-                                }
-                                let _ = index;
-                                self.vae_linear(cb, dense, x, d, y, m);
-                            };
-                        Self::encode(
-                            cb,
-                            &self.vae.rms,
-                            &[&b.x, &layer.n1, &s.norm],
-                            hs,
-                            groups(m, 1),
-                            128,
-                        );
-                        linear_layer(0, &s.norm, &layer.qkv, &s.qkv);
-                        Self::encode(
-                            cb,
-                            &self.vae.rope,
-                            &[&s.qkv, &cos, &sin, &s.q, &s.k, &s.v],
-                            shape(tokens, HEADS as usize, 0),
-                            groups(tokens, b.count * HEADS as usize),
-                            32,
-                        );
-                        Self::encode(
-                            cb,
-                            &self.vae.attention,
-                            &[&s.q, &s.k, &s.v, &s.attn],
-                            shape(tokens, HEADS as usize, 0),
-                            groups(tokens.div_ceil(32), b.count * HEADS as usize),
-                            128,
-                        );
-                        linear_layer(1, &s.attn, &layer.out, &s.proj);
-                        Self::encode(
-                            cb,
-                            &self.vae.residual,
-                            &[&b.x, &s.proj, &layer.s1],
-                            hs,
-                            linear(m * DIM),
-                            128,
-                        );
-                        Self::encode(
-                            cb,
-                            &self.vae.rms,
-                            &[&b.x, &layer.n2, &s.norm],
-                            hs,
-                            groups(m, 1),
-                            128,
-                        );
-                        linear_layer(2, &s.norm, &layer.up, &s.up);
-                        Self::encode(
-                            cb,
-                            &self.swiglu,
-                            &[&s.up, &s.gate, &self.silu_table],
-                            shape(m, INNER, 0),
-                            linear(m * INNER),
-                            128,
-                        );
-                        linear_layer(3, &s.gate, &layer.down, &s.proj);
-                        Self::encode(
-                            cb,
-                            &self.vae.residual,
-                            &[&b.x, &s.proj, &layer.s2],
-                            hs,
-                            linear(m * DIM),
-                            128,
-                        );
+                    retry_layer(|phase| {
+                        self.submit(|cb| {
+                            let linear_layer =
+                                |index: usize, x: &BufferRef, d: &Dense, y: &BufferRef| {
+                                    if let (Some(variant), Some(scratch), Some(scales)) =
+                                        (half, &half_scratch, &layer_scales)
+                                    {
+                                        Self::encode(
+                                            cb,
+                                            if variant == 2 {
+                                                &self.vae.half_tile_pack
+                                            } else {
+                                                &self.vae.half_pack
+                                            },
+                                            &[x, &scratch.a, &scratch.scales],
+                                            shape(m, 0, d.k),
+                                            groups(m.div_ceil(64), 1),
+                                            256,
+                                        );
+                                        Self::encode(
+                                            cb,
+                                            &self.vae.half_dense[variant],
+                                            &[
+                                                &scratch.a,
+                                                &d.w,
+                                                &d.b,
+                                                y,
+                                                &scratch.scales,
+                                                &scales[index],
+                                            ],
+                                            shape(m, d.n, d.k),
+                                            groups(d.n.div_ceil(64), m.div_ceil(64)),
+                                            128,
+                                        );
+                                        return;
+                                    }
+                                    let _ = index;
+                                    self.vae_linear(cb, dense, x, d, y, m);
+                                };
+                            if phase != LayerPhase::Mlp {
+                                Self::encode(
+                                    cb,
+                                    &self.vae.rms,
+                                    &[&b.x, &layer.n1, &s.norm],
+                                    hs,
+                                    groups(m, 1),
+                                    128,
+                                );
+                                linear_layer(0, &s.norm, &layer.qkv, &s.qkv);
+                                Self::encode(
+                                    cb,
+                                    &self.vae.rope,
+                                    &[&s.qkv, &cos, &sin, &s.q, &s.k, &s.v],
+                                    shape(tokens, HEADS as usize, 0),
+                                    groups(tokens, b.count * HEADS as usize),
+                                    32,
+                                );
+                                Self::encode(
+                                    cb,
+                                    &self.vae.attention,
+                                    &[&s.q, &s.k, &s.v, &s.attn],
+                                    shape(tokens, HEADS as usize, 0),
+                                    groups(tokens.div_ceil(32), b.count * HEADS as usize),
+                                    128,
+                                );
+                                linear_layer(1, &s.attn, &layer.out, &s.proj);
+                                Self::encode(
+                                    cb,
+                                    &self.vae.residual_to,
+                                    &[&b.x, &s.proj, &layer.s1, &tentative],
+                                    hs,
+                                    linear(m * DIM),
+                                    128,
+                                );
+                            }
+                            if phase != LayerPhase::Attention {
+                                Self::encode(
+                                    cb,
+                                    &self.vae.rms,
+                                    &[&tentative, &layer.n2, &s.norm],
+                                    hs,
+                                    groups(m, 1),
+                                    128,
+                                );
+                                linear_layer(2, &s.norm, &layer.up, &s.up);
+                                Self::encode(
+                                    cb,
+                                    &self.swiglu,
+                                    &[&s.up, &s.gate, &self.silu_table],
+                                    shape(m, INNER, 0),
+                                    linear(m * INNER),
+                                    128,
+                                );
+                                linear_layer(3, &s.gate, &layer.down, &s.proj);
+                                Self::encode(
+                                    cb,
+                                    &self.vae.residual,
+                                    &[&tentative, &s.proj, &layer.s2],
+                                    hs,
+                                    linear(m * DIM),
+                                    128,
+                                );
+                            }
+                        })?;
+                        after_submit(i, batch_index, phase)
                     })
                     .with_context(|| format!("VAE layer {} batch {}", i + 1, batch_index + 1))?;
+                    std::mem::swap(&mut b.x, &mut tentative);
                 }
                 Ok(())
             };
@@ -647,6 +711,7 @@ impl Runtime {
             }
             on_layer(i + 1);
         }
+        drop(tentative);
         drop(s);
         drop(half_scratch);
         let head = self.vae_dense(&cp, "decoder.proj_out", 768, DIM)?;
@@ -797,6 +862,76 @@ impl<'a> Stitcher<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn vae_fatal_error_is_not_retried() {
+        let mut calls = 0;
+        let r = retry_layer(|_| {
+            calls += 1;
+            anyhow::bail!("GPU Hang")
+        });
+        assert!(r.is_err());
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    #[ignore = "requires installed VAE and reference latent/PNG"]
+    fn vae_transaction_real_recovery() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let root =
+                std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?).join("vae");
+            let raw = std::fs::read(std::env::var("P_IMAGE_TEST_VAE_LATENT")?)?;
+            ensure!(
+                raw.len() == 152 * 104 * 24 * 4,
+                "expected 4MP reference latent"
+            );
+            let video: Vec<f32> = raw
+                .chunks_exact(4)
+                .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+                .collect();
+            let reference = image::open(std::env::var("P_IMAGE_TEST_VAE_REFERENCE")?)?.to_rgb8();
+            let gpu = Runtime::new()?;
+            let mut phases = Vec::new();
+            let decoded = gpu.decode_image_impl(
+                &root.join("diffusion_pytorch_model.safetensors"),
+                &root.join("config.json"),
+                &video,
+                152,
+                104,
+                |_| {},
+                |layer, batch, phase| {
+                    // Last, partial batch: inject after completed GPU writes,
+                    // including after MLP's second residual. This is a software
+                    // fault injection, not a genuine driver interruption.
+                    if layer == 13 && batch == 29 {
+                        phases.push(phase);
+                        if phases.len() == 1 || phases.len() == 3 {
+                            anyhow::bail!(
+                                "injected Impacting Interactivity after completed GPU writes"
+                            );
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
+            assert_eq!(
+                phases,
+                [
+                    LayerPhase::Full,
+                    LayerPhase::Attention,
+                    LayerPhase::Mlp,
+                    LayerPhase::Attention,
+                    LayerPhase::Mlp
+                ]
+            );
+            assert_eq!(decoded.rgb, reference);
+            println!(
+                "{}",
+                serde_json::json!({"decode_seconds":decoded.seconds,"tiles":decoded.tiles,"batch":decoded.batch,"precision":decoded.precision,"exact_rgb_pixels":decoded.rgb.width() as u64 * decoded.rgb.height() as u64,"injected_failures":2,"partial_final_batch":true})
+            );
+            Ok(())
+        })
+    }
+
     #[test]
     fn float_bias_epilogue() -> Result<()> {
         objc::rc::autoreleasepool(|| {

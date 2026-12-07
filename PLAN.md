@@ -529,3 +529,15 @@ reapplying residuals. Use one reusable alternate FP32 buffer, swap only
 after completed command; retry bounded, split at attention/MLP boundary.
 Test forced failure after intermediate writes and exact recovery.
 Review existing ggml Metal command scheduling. No external dependency.
+
+- Milestone 54: promoted wide-N normal CLI full4MP 288.60 s,
+  all 400 layers and PNG exact; memory free 27–88%, no speed claim.
+  Transactional VAE added; first residual out-of-place, swap after
+  completion; bounded split retry from committed input. Full4MP
+  software fault injection twice after GPU writes, exact all pixels.
+  Same-latent ordinary CLI before/after 38.18/38.54 s,
+  footprints 0.613/0.626 GiB; exact PNG.
+  Actual driver interruption and latest combined full render not yet
+  verified. [Evidence](assets/independent-metal-vae-recovery.json).
+  Next: optimize the dominant DiT projections and Attention with
+  matched actual-weight timing, retest full 8MP on quiet load.

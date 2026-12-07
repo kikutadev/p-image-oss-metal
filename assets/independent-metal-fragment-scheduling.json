@@ -2066,5 +2066,78 @@
     "wide_n": "Adopt in normal fragment path based on exact 4MP full latent and recovered PNG, exact 8MP projections, consistent ~3% isolated GPU gain, prior exact real 8MP 8-layer paired trials and partial tile tests. Physical packing unchanged. No new public settings.",
     "stripes": "Reject: median timings essentially identical to baseline.",
     "limitations": "New release binary passed tests; fresh full prompt-to-PNG timing not measured due competing Anima jobs. Existing 4MP/8MP full-generation values remain historical. VAE automatic retry not implemented; manual recovery verified."
+  },
+  "production_wide_n_4mp": {
+    "scope": "Production CLI with promoted wide-N, before transactional VAE change. Fixed 1664x2432 seed42, Q4 Fast, 8 steps, 400 layers. Both PNG and latent byte-identical. No other named renderer sampled, but system memory and timings fluctuated substantially. No matched-load speed claim.",
+    "build": "3e5c3a9",
+    "result": {
+      "condition_seconds": 2.211244209,
+      "decode_seconds": 29.219107083,
+      "denoise_seconds": 256.606770542,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 2228977664,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 687046656,
+          "peak_footprint_bytes": 1025967472
+        },
+        "decode": {
+          "max_rss_bytes": 2228977664,
+          "peak_footprint_bytes": 2538985016
+        },
+        "denoise": {
+          "max_rss_bytes": 2228977664,
+          "peak_footprint_bytes": 2538985016
+        }
+      },
+      "peak_footprint_bytes": 2538985016,
+      "prepare_seconds": 0.139773,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 288.596116792,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        20.193764625,
+        20.132357042,
+        24.56964225,
+        58.316934042,
+        32.072474,
+        40.116406584,
+        31.115326,
+        29.94197425
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 289.13,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "load": {
+      "samples": 58,
+      "free_memory_percent_min": 27,
+      "free_memory_percent_max": 88,
+      "other_known_renderers_sampled": false
+    }
   }
 }
