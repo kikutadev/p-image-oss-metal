@@ -12,6 +12,10 @@ blockers before the first release. Current baseline: c896cbc, 44 passing
 standard tests. Source-only publication policy remains unchanged. Name presets by weight
 precision and execution tradeoff, not artistic quality; retain all custom
 controls. Historical Quality/Speed/Compact/Draft refer to the same routes.
+Approved UI wording: Image Size, Model Precision, Inference Mode,
+Upscale, Scale, Refinement Steps, VAE Precision, Tile Overlap,
+Tile Batch Size, Attention Optimization, Weight Cache. Keep technical
+parameters accessible; do not imply artistic quality rankings.
 
 Release gates, in order:
 1. **Current-build qualification.** From a fresh source checkout/build,

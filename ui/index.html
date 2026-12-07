@@ -67,25 +67,25 @@
             placeholder="Describe the image…"
           ></textarea>
           <div id="preset-panel" hidden>
-            <label>Inference preset<select id="preset"></select></label>
+            <label>Inference Mode<select id="preset"></select></label>
             <p class="subtle" id="preset-description"></p>
           </div>
           <div class="fields">
             <label class="custom-performance"
-              >Model weight precision<select id="model">
+              >Model Precision<select id="model">
                 <option value="q4">Q4</option>
                 <option value="bf16">BF16</option>
                 <option value="q4-g128">Q4 G128</option>
               </select></label
             >
             <label class="custom-performance"
-              >Compute profile<select id="profile">
+              >Compute Profile<select id="profile">
                 <option value="balanced">Balanced</option>
                 <option value="fast">Fast</option>
               </select></label
             >
             <label
-              >Output size<select id="size">
+              >Image Size<select id="size">
                 <option value="">Auto</option>
                 <option>1024x1024</option>
                 <option>1024x768</option>
@@ -109,7 +109,7 @@
                 placeholder="Random"
             /></label>
             <label id="scale-label" hidden
-              >Upscale factor<select id="scale">
+              >Scale<select id="scale">
                 <option value="2">2×</option>
                 <option value="1.5">1.5×</option>
                 <option value="1">1×</option>
@@ -147,21 +147,21 @@
             <div id="metal-settings" hidden>
               <p class="subtle">Fast uses CPU-prepared FP16 operands at 2048 or more tokens; smaller canvases use the regular kernels. Checked attention requires BF16 on M1 Max at high resolution. Residual reuse is approximate and may change details.</p>
               <div class="fields">
-                <label>Decoder tile overlap<select id="vae-overlap">
+                <label>Tile Overlap<select id="vae-overlap">
                   <option value="64">64 px (reference)</option><option value="48">48 px (changes detail)</option><option value="32">32 px (changes detail)</option>
                 </select></label>
-                <label>Decoder tile batch<input id="vae-batch" type="number" min="1" max="32" step="1" value="4" /></label>
+                <label>Tile Batch Size<input id="vae-batch" type="number" min="1" max="32" step="1" value="4" /></label>
               </div>
               <div class="fields">
-                <label>Image decoder precision (VAE)<select id="vae-precision">
+                <label>VAE Precision<select id="vae-precision">
                   <option value="auto">Follow profile</option><option value="bf16">BF16</option><option value="half8">Half8</option><option value="half32">Half32</option>
                 </select></label>
-                <label>Attention staging<select id="attention-staging">
+                <label>Attention Optimization<select id="attention-staging">
                   <option value="auto">Auto</option><option value="standard">Standard</option><option value="wide">Wide loads</option>
                 </select></label>
               </div><div class="fields">
                 <label>Q4 CPU preparation<select id="q4-preparation"><option value="direct">Two-pass</option><option value="fused">Fused</option><option value="tiled">Fused tiled</option><option value="fragment">SIMD fragments</option></select></label>
-                <label>Resident DiT blocks<input id="resident-blocks" type="number" min="0" max="16" step="1" value="0" /></label>
+                <label>Weight Cache (blocks)<input id="resident-blocks" type="number" min="0" max="16" step="1" value="0" /></label>
               </div>
               <p class="subtle" id="resident-cost">Streaming weights (no resident cache).</p>
               <label class="check"><input type="checkbox" id="checked-attention" />Checked FP16 attention</label>
@@ -176,7 +176,7 @@
             </div>
             <div class="fields">
               <label id="steps-label" hidden
-                >Detail refinement steps<input
+                >Refinement Steps<input
                   id="steps"
                   type="number"
                   min="1"

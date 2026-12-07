@@ -25,7 +25,7 @@ const state = {
 const operationLabels = {
   generate: ["Create", "Generate"],
   edit: ["Edit image", "Edit"],
-  refine: ["Refine image", "Refine"],
+  refine: ["Upscale / Refine", "Refine"],
 };
 const findImage = (id) => state.byId.get(id);
 const label = (entry) => entry.metadata?.prompt || entry.name;
@@ -397,7 +397,7 @@ function show(entry) {
   if(state.engine==="metal"){
     $("#edit").hidden=true;
     $("#refine").hidden=!(state.latentRefine && m.engine==="metal" && m.has_latent);
-    $("#refine").textContent="Refine generated image";
+    $("#refine").textContent="Upscale / Refine";
   }
   $("#detail-meta").textContent = [
     m.width && m.height ? m.width + " × " + m.height : null,
