@@ -68,8 +68,12 @@ continues after release; arbitrary speed targets do not block it.
 - Current refactor: separate CPU packing, weight/cache management,
   projection dispatch, block execution, research and regression tests.
   Named phases and common retry classification. No shader arithmetic
-  or public option changes. Latest combined reference render and clean
-  source install are the immediate acceptance checks.
+  or public option changes. Fresh source archive install with cached
+  dependencies and both 200-projection model checks passed. Latest
+  4MP Q4 Fast full render: 217.23 s request, 2.373 GiB footprint,
+  2.076 GiB RSS; byte-identical PNG and latent. Default 46 and tuning
+  49 tests, image comparator 3 tests passed. No matched-load speed claim.
+  See [QA evidence](assets/independent-metal-v01-qa.json).
 - Remaining: latest full BF16/Q4 Low Memory and 8MP Q4/BF16 checks,
   current GUI/refinement QA, release audit. No Python or new model copy.
 

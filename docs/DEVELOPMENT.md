@@ -54,7 +54,9 @@ To reproduce the actual projection comparison, set
 Then run:
 
 ```sh
-P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_FRAGMENT_TARGETS=1 P_IMAGE_TEST_PAIR_ROWS=7995 cargo test --release --locked --lib   q4_tiled_staging_real -- --ignored --nocapture --test-threads=1
+P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_FRAGMENT_TARGETS=1 \
+P_IMAGE_TEST_PAIR_ROWS=7995 cargo test --release --locked --lib \
+  q4_tiled_staging_real -- --ignored --nocapture --test-threads=1
 ```
 
 Use `P_IMAGE_TEST_PROJECTION_SLICE=2048` only for the split diagnostic;

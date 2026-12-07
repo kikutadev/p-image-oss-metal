@@ -1141,5 +1141,93 @@
       },
       "conclusion": "Near-identical same-latent decode, so full-render structural differences already exist upstream. Does not establish which conditioning, noise or DiT operation causes divergence."
     }
+  },
+  "public_source_refactor": {
+    "date": "2026-12-08",
+    "source_commit": "afa2c2e",
+    "scope": "Fixed 1664x2432 seed42 Q4 Fast, 8 steps, all 400 layers; production wide-N and transactional decoder, after source modularization. Shader source unchanged from 5c4fcc4. One run, variable load, not a matched-load speed comparison.",
+    "result": {
+      "condition_seconds": 2.108778958,
+      "decode_seconds": 26.590171417,
+      "denoise_seconds": 188.29304925,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 2229174272,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 688865280,
+          "peak_footprint_bytes": 1027179888
+        },
+        "decode": {
+          "max_rss_bytes": 2229174272,
+          "peak_footprint_bytes": 2548254760
+        },
+        "denoise": {
+          "max_rss_bytes": 2229174272,
+          "peak_footprint_bytes": 2537821752
+        }
+      },
+      "peak_footprint_bytes": 2548254760,
+      "prepare_seconds": 0.142893208,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 217.229169333,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        26.583638791,
+        23.579984334,
+        23.0114745,
+        22.989793042,
+        22.976201292,
+        22.992540583,
+        23.033820917,
+        22.973404958
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 217.42,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "png_and_latent_byte_identical": true,
+    "load": {
+      "samples": 44,
+      "free_memory_percent_min": 73,
+      "free_memory_percent_max": 81,
+      "other_known_renderers_sampled": false
+    },
+    "verification": {
+      "default_tests_passed": 46,
+      "tuning_tests_passed": 49,
+      "image_compare_tests_passed": 3,
+      "format_check": true,
+      "source_archive_install": true,
+      "cached_dependencies": true,
+      "q4_projections_verified": 200,
+      "bf16_projections_verified": 200,
+      "linked_libraries": "macOS system libraries and frameworks only",
+      "current_and_reachable_history_pattern_scan": "No matches for personal home paths or common credential patterns; not a comprehensive secret audit. No reachable blob over 10 MiB."
+    },
+    "limitations": "Latest full 8MP, BF16, Q4 Low Memory, GUI/refinement and clean network model download not repeated. Existing Clippy warnings and transitive block 0.1.6 future-incompatibility warning remain. Repository private."
   }
 }

@@ -916,3 +916,19 @@ controlled speed ranking. Prefetch has no evidence of benefit; pair
 and walk have possible targeted gains but are not promoted. No full
 image timing or route-specific memory claim.
 [Raw measurements](../assets/independent-metal-wide-pipeline.json).
+
+### Public-source refactor regression (2026-12-08)
+
+Build `afa2c2e`: block state, CPU packing, weight management, projection
+dispatch, execution, research and regression tests are separated; shaders
+unchanged. Production wide-N and transactional decoder. Fixed 4MP Q4
+Fast, 1664×2432, seed42, 8 steps, all 400 layers. Request
+217.23 s, external wall 217.42 s,
+DiT 188.29 s, VAE 26.59 s,
+peak footprint 2.373 GiB,
+RSS 2.076 GiB. Exact reference PNG and latent
+SHA-256. One run, memory free 73–81%, no other named renderer
+sampled; not a matched-load performance comparison. Both normal and
+tuning test suites, isolated source archive installation (cached
+dependencies), Q4/BF16 model verification passed.
+[QA evidence](../assets/independent-metal-v01-qa.json).
