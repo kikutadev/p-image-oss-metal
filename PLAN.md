@@ -287,3 +287,12 @@ Keep README unchanged unless a qualified product metric changes.
   Next: profile current Speed when GPU is free, qualify full 8MP and
   refine, then target the largest remaining measured phase rather
   than tuning small variants under competing load.
+
+## Milestone 47: decoder file-backed memory attribution
+The Q4 presets differ in footprint but have almost equal peak RSS.
+Test direct positional loading of VAE weights into existing Metal
+buffers, avoiding faulting the full decoder checkpoint into this
+process's mapping. Preserve QKV/gate ordering and exact decoder output.
+Compare real 4MP decoder timing and per-process memory, and retain
+only a measured useful route. Keep README concise; explain memory
+counters in existing benchmark methodology.
