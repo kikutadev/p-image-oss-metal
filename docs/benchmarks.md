@@ -578,3 +578,46 @@ after VAE unchanged. H3 competed during part of the DiT run,
 so the slower full time is not attributable to the direct loader.
 Speed and Quality full runs were not repeated after this change;
 keep their previous measured numbers with explicit provenance.
+
+## Attention lane-major staging on current Speed
+
+[Raw evidence](../assets/independent-metal-speed-attention-lanes.json).
+Profile the actual 7995-token Q4 fragment route with phase-separated
+command buffers. Current Speed median GPU time per phase (ms):
+Attention 347.062, FC1 316.658, QKV 238.028, FC2 156.456,
+out projection 78.633, other phases 19.312. Attention is the
+largest single phase (~30%); projections collectively remain dominant.
+
+Keep the original FP32 MMA, online softmax and 16-key reduction order.
+Compare three lane-major staging strategies: pack each threadgroup
+key tile; prepack once per block into dead QKV storage; read prepacked
+K/V directly into SIMD registers without shared barriers. The last two
+reuse QKV storage without a new device buffer. All outputs match
+word-for-word; additional synthetic coverage exercises partial key
+tiles and multiple batches/heads.
+
+| Workload | Current Attention | Local lane8 | Global lane8 | Direct lane8 / lane4 |
+|---|---:|---:|---:|---:|
+| 8MP, local sweep | 1224.155 ms | 1367.378 ms | — | — |
+| 8MP, global sweep | 1494.362 ms | — | 1282.069 ms | — |
+| 4MP, direct sweep | 187.351 ms | — | 231.981 ms | 1804.261 / 1070.236 ms |
+
+Timing includes packing where applicable; four phase observations per
+route. H3 and/or Anima compete during the comparison sweeps, so the
+8MP global improvement is not controlled. At 4MP the shared-global
+route regresses, and direct loads substantially regress, consistent
+with redundant K/V reads across query groups. Two-layer 4MP medians:
+2.267 s current, 2.400 s global lane8, 5.443 s direct lane8,
+4.005 s direct lane4. 22,423,296 BF16 words exact; 42,981,120
+at 8MP. Process-wide footprint/RSS: 3.464/2.412 GiB profile,
+3.142/2.153 local, 3.141/2.134 global, 2.572/2.156 direct4.
+These are not independent per-route memory measurements. No full
+image render or production change. Existing Metal Flash Attention
+reference inspected, no source imported.
+
+Reproduce with ignored `q4_tiled_staging_real` using
+`P_IMAGE_TEST_LANE_ATTENTION=1 P_IMAGE_TEST_FRAGMENT_PHASE=1 P_IMAGE_TEST_FRAGMENT_LAYERS=2`;
+add `P_IMAGE_TEST_GLOBAL_LANE=1` for global staging, or
+`P_IMAGE_TEST_DIRECT_LANE=1 P_IMAGE_TEST_TILED_4MP=1` for direct loads.
+The current Speed profile uses `P_IMAGE_TEST_FRAGMENT_REUSE_STACK=1`
+instead of the lane flag. Keep existing presets and README unchanged.

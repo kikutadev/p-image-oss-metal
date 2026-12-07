@@ -314,3 +314,16 @@ with phase-level GPU timestamps. Focus on the largest measured stage,
 not historical bottlenecks. Preserve reference arithmetic; compare
 matched whole blocks and record memory. Qualify presets only with
 credible evidence; no research history in README.
+
+- Milestone 48: actual 8MP Speed phase profiling finds Attention
+  347.062 ms (30%), FC1 316.658 ms and QKV 238.028 ms. Implement
+  local/global lane-major K/V staging and direct-register variants.
+  Exact real outputs and padded-key multi-batch tests. Global lane8
+  1494.362->1282.069 ms in contended 8MP sweep, but 4MP regression;
+  direct loads much slower. No credible production speed gain or
+  new preset. No extra global scratch (reuse dead QKV). Evidence:
+  [phase measurements](assets/independent-metal-speed-attention-lanes.json).
+  Next: avoid further broad sweeps under competing load; compare
+  global lane8 in matched 8MP blocks, investigate reducing K/V
+  traffic via reuse across more queries without changing FP32 order.
+  Qualify current Speed full 8MP and refine when GPU is available.

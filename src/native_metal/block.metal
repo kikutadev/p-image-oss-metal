@@ -230,7 +230,7 @@ kernel void attention_online(device const ushort* q [[buffer(0)]],
 // reproduce reference rounding; the qualified VAE path retains 32 keys.
 // SIMD fragment mapping and reduction order follow the MLX reference
 // (Copyright 2024 Apple Inc., MIT; see third-party/MLX-LICENSE).
-template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false,typename Stage=ushort,bool StageTile=false,bool NativeStage=false,typename VStage=Stage>
+template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false,typename Stage=ushort,bool StageTile=false,bool NativeStage=false,typename VStage=Stage,bool LaneStage=false,bool GlobalLane=false,bool DirectLane=false>
 inline void attention_shared(device const ushort* q,device const ushort* k,
     device const ushort* v,device ushort* out,constant Shape& s,
     uint2 group,uint lane,uint sg,uint tid,
@@ -261,8 +261,29 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
         uint bank=Ping?(chunk/LOAD)&1:0;
         threadgroup vec<Stage,4>* kvec=kstorage+bank*LOAD*(D+Pad)/4;
         threadgroup vec<VStage,4>* vvec=vstorage+bank*LOAD*(D+Pad)/4;
-        if constexpr(!Ping) threadgroup_barrier(mem_flags::mem_threadgroup);
-        if constexpr(is_same<Stage,float>::value){
+        if constexpr(!Ping && !DirectLane) threadgroup_barrier(mem_flags::mem_threadgroup);
+        if constexpr(DirectLane){
+            static_assert(GlobalLane && LaneStage && LoadTiles==1);
+        }else if constexpr(GlobalLane){
+            uint packed_base=group.y*((s.m+15)/16*16)*D+chunk*D;
+            for(uint i=tid;i<LOAD*D/4;i+=Groups*32){
+                kvec[i]=as_type<float4>(uint4(reinterpret_cast<device const ushort4*>(k+packed_base)[i])<<16);
+                vvec[i]=as_type<float4>(uint4(reinterpret_cast<device const ushort4*>(v+packed_base)[i])<<16);
+            }
+        }else if constexpr(LaneStage){
+            static_assert(is_same<Stage,float>::value && is_same<VStage,float>::value && Pad==0);
+            // Each pair is the exact native SIMD matrix lane fragment.
+            // Pack once per shared key tile, then issue contiguous float2 reads.
+            for(uint i=tid;i<LOAD*D/2;i+=Groups*32){
+                uint l=i%32, tile=i/32, kd=tile%(D/8), kj=tile/(D/8);
+                uint lm=(l/4&4)+(l/2%4),ln=(l/4&2)*2+(l%2)*2;
+                uint kr=chunk+kj*8+ln, vr=chunk+kj*8+lm;
+                ushort2 kv=ushort2(kr<s.m?k[base+kr*D+kd*8+lm]:0,kr+1<s.m?k[base+(kr+1)*D+kd*8+lm]:0);
+                ushort2 vv=vr<s.m?*reinterpret_cast<device const ushort2*>(v+base+vr*D+kd*8+ln):ushort2(0);
+                reinterpret_cast<threadgroup float2*>(kvec)[i]=as_type<float2>(uint2(kv)<<16);
+                reinterpret_cast<threadgroup float2*>(vvec)[i]=as_type<float2>(uint2(vv)<<16);
+            }
+        }else if constexpr(is_same<Stage,float>::value){
             for(uint i=tid;i<LOAD*D/4;i+=Groups*32){
                 uint key=i/(D/4),d=(i%(D/4))*4,ix=base+(chunk+key)*D+d;
                 ushort4 kv=chunk+key<s.m?*reinterpret_cast<device const ushort4*>(k+ix):ushort4(0);
@@ -298,7 +319,7 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
                 vvec[key*((D+Pad)/4)+d/4]=vv;
             }
         }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if constexpr(!DirectLane) threadgroup_barrier(mem_flags::mem_threadgroup);
         for(uint sub=0;sub<LoadTiles && chunk+sub*BK<s.m;sub++){
         uint start=chunk+sub*BK;
         threadgroup Stage* kt=reinterpret_cast<threadgroup Stage*>(kvec)+sub*BK*(D+Pad);
@@ -314,7 +335,14 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
             for(uint j=0;j<NC;j++){
                 simdgroup_matrix<QType,8,8> kk;
                 uint ix=(j*8+fn)*(D+Pad)+d*8+fm;
-                if constexpr(NativeStage){
+                if constexpr(DirectLane){
+                    uint off=(group.y*((s.m+15)/16*16)+start)*D/2+(j*(D/8)+d)*32+lane;
+                    float2 z=as_type<float2>(uint2(reinterpret_cast<device const ushort2*>(k)[off])<<16);
+                    kk.thread_elements()[0]=z.x;kk.thread_elements()[1]=z.y;
+                }else if constexpr(LaneStage){
+                    float2 z=reinterpret_cast<threadgroup float2*>(kt)[(j*(D/8)+d)*32+lane];
+                    kk.thread_elements()[0]=z.x;kk.thread_elements()[1]=z.y;
+                }else if constexpr(NativeStage){
                     uint off=StageTile?(j*(D/8)+d)*64:j*8*(D+Pad)+d*8;
                     simdgroup_load(kk,kt+off,StageTile?8:D+Pad,ulong2(0),true);
                 }else if constexpr(is_same<Stage,float>::value){
@@ -401,7 +429,14 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
             for(uint d=0;d<D/8;d++){
                 simdgroup_matrix<VType,8,8> vv;
                 uint ix=(j*8+fm)*(D+Pad)+d*8+fn;
-                if constexpr(NativeStage){
+                if constexpr(DirectLane){
+                    uint off=(group.y*((s.m+15)/16*16)+start)*D/2+(j*(D/8)+d)*32+lane;
+                    float2 z=as_type<float2>(uint2(reinterpret_cast<device const ushort2*>(v)[off])<<16);
+                    vv.thread_elements()[0]=z.x;vv.thread_elements()[1]=z.y;
+                }else if constexpr(LaneStage){
+                    float2 z=reinterpret_cast<threadgroup float2*>(vt)[(j*(D/8)+d)*32+lane];
+                    vv.thread_elements()[0]=z.x;vv.thread_elements()[1]=z.y;
+                }else if constexpr(NativeStage){
                     uint off=StageTile?(j*(D/8)+d)*64:j*8*(D+Pad)+d*8;
                     simdgroup_load(vv,vt+off,StageTile?8:D+Pad);
                 }else if constexpr(is_same<VStage,float>::value){
@@ -463,6 +498,31 @@ kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[b
 }
 #define ATTENTION_FLOAT_STAGE(NAME,GROUPS,PAD,PING,SKIP) ATTENTION_FLOAT_STAGE_IMPL(NAME,GROUPS,PAD,PING,SKIP,false,false)
 ATTENTION_FLOAT_STAGE(attention_float_stage8_skip,8,8,false,true)
+#ifdef NATIVE_GEMM_TUNING
+#define ATTENTION_LANE_STAGE(NAME,GROUPS,TILES,PING,GLOBAL,DIRECT) \
+ kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]],device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float dummy[1]; \
+ threadgroup float4 kvec[DIRECT?1:(PING?2:1)*TILES*16*128/4],vvec[DIRECT?1:(PING?2:1)*TILES*16*128/4]; \
+ attention_shared<128,16,true,true,0,GROUPS,PING,TILES,false,float,float,1,1,1,false,true,float,false,false,float,true,GLOBAL,DIRECT>(q,k,v,out,s,group,lane,sg,tid,dummy,dummy,dummy,kvec,vvec); \
+ }
+ATTENTION_LANE_STAGE(attention_lane8,8,1,false,false,false)
+ATTENTION_LANE_STAGE(attention_lane4,4,1,false,false,false)
+ATTENTION_LANE_STAGE(attention_global_lane8,8,1,false,true,false)
+ATTENTION_LANE_STAGE(attention_global_lane4,4,1,false,true,false)
+ATTENTION_LANE_STAGE(attention_direct_lane8,8,1,false,true,true)
+ATTENTION_LANE_STAGE(attention_direct_lane4,4,1,false,true,true)
+// K/V packed into dead QKV storage, with padded final key tile.
+kernel void attention_pack_lane(device const ushort* k [[buffer(0)]],device const ushort* v [[buffer(1)]],device ushort2* ko [[buffer(2)]],device ushort2* vo [[buffer(3)]],constant Shape& s [[buffer(4)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]]){
+    uint padded=(s.m+15)/16*16, i=group.x*256+tid;
+    if(i>=padded*64)return;
+    uint l=i%32,tile=i/32,kd=tile%16,kj=tile/16;
+    uint lm=(l/4&4)+(l/2%4),ln=(l/4&2)*2+(l%2)*2;
+    uint kr=kj*8+ln,vr=kj*8+lm,base=group.y*s.m*128;
+    uint dst=group.y*padded*64+i;
+    ko[dst]=ushort2(kr<s.m?k[base+kr*128+kd*8+lm]:0,kr+1<s.m?k[base+(kr+1)*128+kd*8+lm]:0);
+    vo[dst]=vr<s.m?*reinterpret_cast<device const ushort2*>(v+base+vr*128+kd*8+ln):ushort2(0);
+}
+#endif
 #ifdef NATIVE_GEMM_TUNING
 ATTENTION_FLOAT_STAGE(attention_float_stage8,8,8,false,false)
 ATTENTION_FLOAT_STAGE(attention_float_stage4,4,8,false,false)

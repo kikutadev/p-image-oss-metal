@@ -1206,10 +1206,48 @@ mod tests {
                 2
             };
             let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
+            let lane_attention = std::env::var("P_IMAGE_TEST_LANE_ATTENTION").as_deref() == Ok("1");
+            let direct_lane = std::env::var("P_IMAGE_TEST_DIRECT_LANE").as_deref() == Ok("1");
+            let global_lane = std::env::var("P_IMAGE_TEST_GLOBAL_LANE").as_deref() == Ok("1");
+            let lane_pipelines = if lane_attention {
+                let l = gpu
+                    .device
+                    .new_library_with_source(
+                        concat!(
+                            "#define NATIVE_GEMM_TUNING 1\n",
+                            include_str!("projection.metal"),
+                            "\n",
+                            include_str!("block.metal")
+                        ),
+                        &opts,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                [
+                    "attention_float_stage8_skip",
+                    "attention_lane8",
+                    "attention_lane4",
+                    "attention_global_lane8",
+                    "attention_global_lane4",
+                    "attention_pack_lane",
+                    "attention_direct_lane8",
+                    "attention_direct_lane4",
+                ]
+                .iter()
+                .map(|n| {
+                    let f = l.get_function(n, None).map_err(anyhow::Error::msg)?;
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)
+                })
+                .collect::<Result<Vec<_>>>()?
+            } else {
+                Vec::new()
+            };
             let fragment_reuse_stack =
                 std::env::var("P_IMAGE_TEST_FRAGMENT_REUSE_STACK").as_deref() == Ok("1");
             let fragment_phase = std::env::var("P_IMAGE_TEST_FRAGMENT_PHASE").as_deref() == Ok("1");
-            let fragment_stack = fragment_reuse_stack
+            let fragment_stack = lane_attention
+                || fragment_reuse_stack
                 || std::env::var("P_IMAGE_TEST_FRAGMENT_STACK").as_deref() == Ok("1");
             let fragment_cpu = std::env::var("P_IMAGE_TEST_FRAGMENT_CPU").as_deref() == Ok("1");
             let fragment_pipelines = if fragment_stack {
@@ -1245,7 +1283,13 @@ mod tests {
                 layers
             };
 
-            let order: &[usize] = if fragment_reuse_stack {
+            let order: &[usize] = if lane_attention && direct_lane {
+                &[0, 3, 6, 7, 7, 6, 3, 0]
+            } else if lane_attention && global_lane {
+                &[0, 3, 4, 4, 3, 0]
+            } else if lane_attention {
+                &[0, 1, 2, 2, 1, 0]
+            } else if fragment_reuse_stack {
                 &[32, 34, 34, 32]
             } else if fragment_stack && layers == 50 {
                 &[0, 32]
@@ -1325,15 +1369,28 @@ mod tests {
                     }
                 }
                 let index = if attn || profile || checked { 0 } else { index };
-                gpu.q4_direct =
-                    if fragment_reuse_stack || (fragment_stack && fragment_cpu && index == 32) {
-                        5
-                    } else if index == names.len() {
-                        3
-                    } else {
-                        4
-                    };
-                let route = if checked {
+                gpu.q4_direct = if lane_attention
+                    || fragment_reuse_stack
+                    || (fragment_stack && fragment_cpu && index == 32)
+                {
+                    5
+                } else if index == names.len() {
+                    3
+                } else {
+                    4
+                };
+                let route = if lane_attention {
+                    [
+                        "float_stage",
+                        "lane8",
+                        "lane4",
+                        "global_lane8",
+                        "global_lane4",
+                        "pack_unused",
+                        "direct_lane8",
+                        "direct_lane4",
+                    ][trial]
+                } else if checked {
                     match trial {
                         1 => "checked_qk",
                         2 => "checked_qk_float_v",
@@ -1357,7 +1414,22 @@ mod tests {
                     }
                 };
                 if index != names.len() {
-                    if fragment_reuse_stack {
+                    if lane_attention {
+                        gpu.replace_attention_for_test(
+                            lane_pipelines[trial].clone(),
+                            if trial == 2 || trial == 4 || trial == 7 {
+                                4
+                            } else {
+                                8
+                            },
+                        );
+                        gpu.set_attention_lane_pack_for_test(if trial >= 3 {
+                            Some(lane_pipelines[5].clone())
+                        } else {
+                            None
+                        });
+                        gpu.set_phase_profile_for_test(fragment_phase);
+                    } else if fragment_reuse_stack {
                         gpu.set_fragment_reuse_for_test(
                             pipelines[index].clone(),
                             if index == 34 { 64 } else { 128 },

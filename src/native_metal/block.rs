@@ -93,6 +93,8 @@ pub(super) struct Pipelines {
     #[cfg(test)]
     attention_test_override: bool,
     #[cfg(test)]
+    attention_lane_pack: Option<ComputePipelineState>,
+    #[cfg(test)]
     attention_test_groups: u32,
     #[cfg(test)]
     phase_profile: bool,
@@ -170,6 +172,8 @@ impl Pipelines {
             attention_float_stage: p("attention_float_stage8_skip")?,
             #[cfg(test)]
             attention_test_override: false,
+            #[cfg(test)]
+            attention_lane_pack: None,
             #[cfg(test)]
             attention_test_groups: 8,
             #[cfg(test)]
@@ -1722,6 +1726,10 @@ impl Runtime {
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn set_phase_profile_for_test(&mut self, value: bool) {
         self.core.phase_profile = value;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_attention_lane_pack_for_test(&mut self, pack: Option<ComputePipelineState>) {
+        self.core.attention_lane_pack = pack;
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn replace_attention_for_test(
@@ -3467,6 +3475,39 @@ impl Runtime {
                         );
                     }
                 } else {
+                    #[cfg(test)]
+                    if let Some(pack) = &self.core.attention_lane_pack {
+                        let bytes = u64::from(m.div_ceil(16) * 16) * u64::from(HEADS * D * 2);
+                        assert!(
+                            b.qkv.length() >= bytes * 2 && b.qkv.contents() != b.attn.contents()
+                        );
+                        Self::encode_offsets(
+                            cb,
+                            pack,
+                            (&[&b.k, &b.v, &b.qkv, &b.qkv], &[0, 0, 0, bytes]),
+                            shape(HEADS, D),
+                            groups((m.div_ceil(16) * 16 * 64).div_ceil(256), HEADS),
+                            256,
+                        );
+                        Self::encode_offsets(
+                            cb,
+                            attention,
+                            (&[&b.q, &b.qkv, &b.qkv, &b.attn], &[0, 0, bytes, 0]),
+                            shape(HEADS, D),
+                            groups(m.div_ceil(queries), HEADS),
+                            threads,
+                        );
+                    } else {
+                        Self::encode(
+                            cb,
+                            attention,
+                            &[&b.q, &b.k, &b.v, &b.attn],
+                            shape(HEADS, D),
+                            groups(m.div_ceil(queries), HEADS),
+                            threads,
+                        );
+                    }
+                    #[cfg(not(test))]
                     Self::encode(
                         cb,
                         attention,
@@ -4567,6 +4608,108 @@ mod tests {
                         read_words(&a),
                         read_words(&b),
                         "wide attention mismatch at {m} tokens"
+                    );
+                }
+            }
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn lane_attention_preserves_padded_keys_and_batches() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let opts = CompileOptions::new();
+            opts.set_language_version(MTLLanguageVersion::V3_1);
+            opts.set_fast_math_enabled(false);
+            let lib = gpu
+                .device
+                .new_library_with_source(
+                    concat!(
+                        "#define NATIVE_GEMM_TUNING 1\n",
+                        include_str!("projection.metal"),
+                        "\n",
+                        include_str!("block.metal")
+                    ),
+                    &opts,
+                )
+                .map_err(anyhow::Error::msg)?;
+            let p = |name: &str| -> Result<ComputePipelineState> {
+                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                gpu.device
+                    .new_compute_pipeline_state_with_function(&f)
+                    .map_err(anyhow::Error::msg)
+            };
+            let pack = p("attention_pack_lane")?;
+            let trials = [
+                (p("attention_lane8")?, 8, false),
+                (p("attention_lane4")?, 4, false),
+                (p("attention_global_lane8")?, 8, true),
+                (p("attention_global_lane4")?, 4, true),
+                (p("attention_direct_lane8")?, 8, true),
+                (p("attention_direct_lane4")?, 4, true),
+            ];
+            for m in [1u32, 15, 16, 17, 31, 33, 65, 129] {
+                let heads = 2;
+                let batches = 2;
+                let n = heads * batches;
+                let q = fixture((m * n) as usize, D as usize);
+                let k = q.iter().rev().copied().collect::<Vec<_>>();
+                let v = q
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &v)| bf16(from_bf16(v) * 0.5 + (i % 13) as f32 * 0.03125))
+                    .collect::<Vec<_>>();
+                let qb = gpu.upload(words_as_bytes(&q))?;
+                let kb = gpu.upload(words_as_bytes(&k))?;
+                let vb = gpu.upload(words_as_bytes(&v))?;
+                let a = gpu.buffer((m * n * D * 2) as usize)?;
+                let b = gpu.buffer((m * n * D * 2) as usize)?;
+                let bytes = u64::from(m.div_ceil(16) * 16 * n * D * 2);
+                let scratch = gpu.buffer((bytes * 2) as usize)?;
+                let shape = Shape { m, n: heads, k: D };
+                gpu.dispatch(
+                    &gpu.core.attention_float_stage,
+                    &[&qb, &kb, &vb, &a],
+                    shape,
+                    groups(m.div_ceil(64), n),
+                    256,
+                )?;
+                gpu.submit(|cb| {
+                    Runtime::encode_offsets(
+                        cb,
+                        &pack,
+                        (&[&kb, &vb, &scratch, &scratch], &[0, 0, 0, bytes]),
+                        shape,
+                        groups((m.div_ceil(16) * 16 * 64).div_ceil(256), n),
+                        256,
+                    )
+                })?;
+                for (p, g, global) in &trials {
+                    if *global {
+                        gpu.submit(|cb| {
+                            Runtime::encode_offsets(
+                                cb,
+                                p,
+                                (&[&qb, &scratch, &scratch, &b], &[0, 0, bytes, 0]),
+                                shape,
+                                groups(m.div_ceil(g * 8), n),
+                                u64::from(g * 32),
+                            )
+                        })?;
+                    } else {
+                        gpu.dispatch(
+                            p,
+                            &[&qb, &kb, &vb, &b],
+                            shape,
+                            groups(m.div_ceil(g * 8), n),
+                            u64::from(g * 32),
+                        )?;
+                    }
+                    assert_eq!(
+                        read_words(&a),
+                        read_words(&b),
+                        "lane attention mismatch {m}, {g}, {global}"
                     );
                 }
             }
