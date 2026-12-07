@@ -408,3 +408,14 @@ credible evidence; no research history in README.
   global lane8 in matched 8MP blocks, investigate reducing K/V
   traffic via reuse across more queries without changing FP32 order.
   Qualify current Speed full 8MP and refine when GPU is available.
+
+## Milestone 49: exact query-tile reuse
+User renewed independent technical-limit research after the 8MP MLX
+comparison. Keep release-qualified routes until a measured replacement
+is ready; no public visibility change. Reuse K/V across two 8-query
+SIMD fragments with unchanged K8 MMA and 16-key online-softmax order.
+Inspect the existing Metal FlashAttention clone for register/blocking
+tradeoffs; implement independently. Compare actual 8MP layer timings,
+peak memory and exact BF16 words, including padded query/key tails.
+If not faster, keep research-only. MLX remains the sole comparison
+backend; no new model downloads.
