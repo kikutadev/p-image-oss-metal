@@ -307,3 +307,10 @@ counters in existing benchmark methodology.
   [Evidence](assets/independent-metal-vae-direct-read.json).
   Next: re-profile Speed DiT and focus on its dominant phase,
   then qualify full 8MP and refine under matched load.
+
+## Milestone 48: profile current Speed and optimize its dominant phase
+Measure current fragment GEMM and FP32 attention on real 8MP inputs
+with phase-level GPU timestamps. Focus on the largest measured stage,
+not historical bottlenecks. Preserve reference arithmetic; compare
+matched whole blocks and record memory. Qualify presets only with
+credible evidence; no research history in README.
