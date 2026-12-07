@@ -499,3 +499,10 @@ No extra public presets or external inference dependencies.
   Next: qualify decoder-only recovery with saved latent on a quiet GPU,
   evaluate all four projection timings at 8MP, investigate VAE
   interactivity recovery without changing output. No preset promotion.
+
+## Milestone 53: projection scheduling and decoder recovery
+Decode the saved exact 4MP wide-N latent without repeating denoise;
+measure the actual four 8MP projections with fragment stripe and wide-N
+variants. Preserve exact BF16 outputs. Inspect decoder command boundaries
+for safe interactivity retries. Select only measured improvements,
+keep public presets until qualification.
