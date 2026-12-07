@@ -30,7 +30,7 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 
 4MP rows use the same input; Q4 Fast and Q4 Low Memory use direct decoder reads; BF16 was measured before that change. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
 
-**Metal vs our earlier Rust/MLX engine (same 4MP G64 Q4 workload):** 191.24 s vs 330.74 s elapsed, about 1.73× observed throughput; luminance SSIM 0.975 against the MLX reference. Separate sessions, not a controlled speed ratio.
+**Metal vs our Rust/MLX engine (same 4MP Q4):** MLX 237.70 s; Metal 191.24 s in a separate quiet-start session (1.24× observed throughput). Metal with H3 overlap: 352.52 s. MLX-reference SSIM 0.975. Not a matched-load comparison. [Details](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
 ## Actual performance comparison
 

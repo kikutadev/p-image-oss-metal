@@ -65,9 +65,10 @@ model verification actions passed; screenshot refreshed. Pinned HF
 revisions resolve and small files downloaded. Full new weight download
 not performed. The first 4MP Q4 Fast attempt failed with GPU Hang during H3/Anima;
 subsequent 3a83540 rerun completed in 190.807 s, 2.395 GiB footprint,
-2.065 GiB RSS, exact PNG and latent. Prior MLX 330.74 s wall vs current
-191.24 s wall is a same-workload historical comparison, not matched load.
-The same Metal image was compared to MLX (SSIM 0.974609).
+2.065 GiB RSS, exact PNG and latent. Latest sequential 4MP comparison: MLX 237.70 s wall, Metal 352.52 s
+with H3 overlapping steps 4–8. Earlier quiet-start Metal 191.24 s;
+1.24x observed throughput across sessions, not matched load. Both backends
+exact to their own earlier references, cross-backend SSIM 0.974609.
 Current full 8MP and BF16 retests remain open. main is the only branch.
 [QA evidence](assets/independent-metal-v01-qa.json).
 

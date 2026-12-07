@@ -256,7 +256,7 @@ async function openBenchmarks(){
   const research=document.createElement("optgroup");research.label="Research measurements";
   for(const group of state.benchmarkData.groups){
     const o=document.createElement("option");o.value=group.id;o.textContent=group.title;
-    (group.diagnostic?research:select).append(o);
+    (group.diagnostic && group.operation!=="compare"?research:select).append(o);
   }
   if(research.children.length)select.append(research);
   const [w,h]=nativeSize(),op=state.draft.operation;
@@ -335,8 +335,8 @@ function renderBenchmarks(){
     if(group.operation==="refine" && !button.disabled)button.title="Applies model and options; current size is retained.";
     if(group.operation==="decode")button.title="Applies decoder arithmetic, overlap and batch; current model, DiT profile and size are retained.";
     if(group.diagnostic){
-      button.disabled=true;button.textContent="Diagnostic only";
-      button.title="Measured research kernel; not a selectable renderer setting.";
+      button.disabled=true;button.textContent=group.operation==="compare"?"Comparison only":"Diagnostic only";
+      button.title=group.operation==="compare"?"Measured backend comparison; not a selectable renderer setting.":"Measured research kernel; not a selectable renderer setting.";
     }
     button.onclick=()=>applyBenchmark(group,row);td.append(button);tr.append(td);body.append(tr);
   }

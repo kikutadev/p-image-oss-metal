@@ -640,25 +640,29 @@ license/config file downloads succeeded; full fresh weight download was
 not run. The 4MP Q4 Fast retry aborted with a Metal GPU hang while H3 and
 Anima were active; no image or performance claim for this retry.
 
-### Current 4MP Metal vs historical Rust/MLX
+### Current 4MP Metal vs MLX
 
 Same 1664×2432 prompt, seed 42, G64 Q4 DiT weights, eight steps, complete
-prompt-to-PNG. Current `3a83540` Metal output and latent match the previous
-Metal reference SHA-256 exactly; that reference was compared against the
-saved MLX PNG (SSIM 0.974609, PSNR 30.90 dB, latent cosine 0.997459).
-[Current evidence](../assets/independent-metal-v01-qa.json) ·
-[Historical reference](../assets/independent-metal-benchmark.json).
+prompt-to-PNG. Sequential rerun on 2026-12-07 (MLX then Metal), plus the
+previous Metal quiet-start measurement. H3 started during Metal step 4;
+no known competing renderer was sampled during MLX. Each backend produced
+its previous PNG and latent byte-for-byte. Full-resolution SSIM
+0.974609, PSNR 30.90 dB, latent cosine 0.997459 after
+reordering the patch-major Metal latent into MLX layout.
+[Raw measurements and load samples](../assets/independent-metal-v01-qa.json).
 
 | Backend | Elapsed wall | Peak footprint | Peak RSS |
 | --- | ---: | ---: | ---: |
-| Rust/MLX Fast (historical) | 330.74 s | 2.386 GiB | 1.063 GiB |
-| Rust/Metal Q4 Fast (current) | 191.24 s | 2.395 GiB | 2.065 GiB |
+| Rust/MLX Fast (rerun) | 237.70 s | 2.358 GiB | 1.138 GiB |
+| Metal Q4 Fast (earlier quiet-start) | 191.24 s | 2.395 GiB | 2.065 GiB |
+| Metal Q4 Fast (H3 overlap) | 352.52 s | 2.355 GiB | 2.065 GiB |
 
-Metal is 1.73× the observed historical throughput; footprint is similar
-and RSS is higher than MLX. Separate sessions, not an isolated comparative
-benchmark. The earlier Metal Q4 Fast run had 4.966 GiB RSS; this run
-reduces RSS by 58.4% while preserving the Q4 output. No inference RAM
-requirement or artistic superiority is inferred from these numbers.
+The quiet-start sessions show 1.24× observed throughput, not a
+matched-load speed ratio. Metal's overlapped run took longer than MLX;
+steps 1–3 averaged 20.62 s, step 8 took 94.38 s. Footprint is similar and
+Metal RSS is higher. The old 330.74 s MLX result remains historical and
+is no longer used to advertise the performance ratio. Same-precision
+reference similarity is not an artistic quality score.
 
 Reproduce using the same local Q4 model directory and prompt. Build the
 Metal binary and comparator (`cargo build --release --locked --example

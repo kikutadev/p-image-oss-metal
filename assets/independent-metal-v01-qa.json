@@ -157,9 +157,9 @@
     "output_generated": false
   },
   "limitations": [
-    "GUI smoke resolution is not a high-resolution benchmark.",
-    "Current Q4 Fast 4MP rerender passed; remaining latest-build full 8MP/BF16 matrix and full fresh weight download are unqualified.",
-    "MLX timings are historical, not a controlled matched-load test."
+    "Current 4MP MLX and Metal rerenders passed; GPU contention prevents a matched-load speed claim.",
+    "Latest 8MP full-render pair and latest BF16 full retest remain open.",
+    "Fresh full publisher weight download not performed; existing weights and pinned revision metadata verified."
   ],
   "q4_fast_4mp_retest_success": {
     "condition_seconds": 2.18542875,
@@ -293,16 +293,593 @@
       "max_abs": 1.5916742086410522
     },
     "observed_wall_ratio": 1.7294499058774315,
-    "observed_request_ratio": 1.7331957288894908,
-    "python_mps": "Not measured. Publisher supports MPS/offload; local Python dependencies and original Diffusers transformer shards are absent. Do not substitute Q4 Metal vs BF16 Python for a precision-matched speed claim.",
-    "python_preflight": {
-      "publisher_revision": "e6030847022639fea1ca0a52cf7f945ba5ae8d07",
-      "transformer_bytes": 66280430080,
-      "transformer_weight_shards": 7,
-      "transformer_index_keys": 638,
-      "comfy_checkpoint_bytes": 40468411160,
-      "comfy_tensor_keys": 532,
-      "status": "Metadata and index downloaded and inspected; tensor layouts differ. Need mapping/precision validation before claiming BF16 parity. Full download not performed; about 83 GiB available, and other GPU workloads were running."
-    }
+    "observed_request_ratio": 1.7331957288894908
+  },
+  "sequential_mlx_retest": {
+    "date": "2026-12-07",
+    "metal_build": "2b79403 (binary; only plan and benchmark script changed before test)",
+    "metal_binary_sha256": "089a182d532f801faac3da98da86f7d30a799aeb38cba3a235ebf7726ea06e2b",
+    "mlx_binary_sha256": "702cfc7389ba50e10cfd0dd4aaa0dd640c99f0b6c9f0cc27a46dd64810ce9f65",
+    "mlx_source_tree": "e3ed17e (existing built binary; content hash identifies executable)",
+    "scope": "4MP G64 Q4, same prompt, seed, model directory and 8 steps; sequential MLX then Metal. Known H3 workload started during Metal step 4 and overlapped through step 8. No known competing renderer sampled during MLX. Not a controlled speed ratio. Earlier quiet-start Metal render retained as separate session.",
+    "mlx": {
+      "active_after_denoise_bytes": 1523712,
+      "cache_mib": 512,
+      "condition_peak_mlx_bytes": 778338892,
+      "condition_seconds": 1.852907375,
+      "decode_peak_mlx_bytes": 1073209408,
+      "decode_seconds": 24.199471542,
+      "defer_chunks": true,
+      "denoise_peak_mlx_bytes": 1839992900,
+      "denoise_seconds": 211.559298875,
+      "expand_q4": true,
+      "expanded_cache_mib": 0,
+      "height": 2432,
+      "peak_mlx_bytes": 1839992900,
+      "pipeline_blocks": 4,
+      "prefetch": true,
+      "preprocess_peak_mlx_bytes": 0,
+      "preprocess_seconds": 1.67e-07,
+      "query_chunk": 512,
+      "reference_count": 0,
+      "reference_peak_mlx_bytes": 0,
+      "reference_seconds": 2.042e-06,
+      "refine_steps": 0,
+      "request_seconds": 237.669019583,
+      "resident_mib": 0,
+      "row_chunk": 512,
+      "schedule_decoder": true,
+      "seconds": 237.6140785,
+      "seed": 42,
+      "steps": 8,
+      "tokens": 83,
+      "vae_parallel": null,
+      "width": 1664,
+      "wall_seconds": 237.7,
+      "peak_footprint_bytes": 2532134752,
+      "max_rss_bytes": 1221853184,
+      "png_sha256": "d91b3a7e4029ce6a5dad8e4b105a50c5edeb02580bb6405f8e39bbd168995285",
+      "latent_sha256": "b1f05960b969842d0f00880d94885dd3afdcf6336752fa755766dc3326c0bf2b"
+    },
+    "metal": {
+      "condition_seconds": 2.172581667,
+      "decode_seconds": 33.435235041,
+      "denoise_seconds": 316.639042375,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 2217656320,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 678182912,
+          "peak_footprint_bytes": 1018365368
+        },
+        "decode": {
+          "max_rss_bytes": 2217656320,
+          "peak_footprint_bytes": 2529007352
+        },
+        "denoise": {
+          "max_rss_bytes": 2217656320,
+          "peak_footprint_bytes": 2529007352
+        }
+      },
+      "peak_footprint_bytes": 2529007352,
+      "prepare_seconds": 0.125270541,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 352.466499584,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        20.656280041,
+        20.5923565,
+        20.618340375,
+        25.1869065,
+        38.069831625,
+        42.680900125,
+        54.321448167,
+        94.378340333
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 352.52,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "earlier_metal": {
+      "wall_seconds": 191.24,
+      "request_seconds": 190.807004,
+      "peak_footprint_bytes": 2571749440,
+      "max_rss_bytes": 2217263104,
+      "condition_seconds": 2.18542875,
+      "denoise_seconds": 165.036614875,
+      "decode_seconds": 23.04033125,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "quality": {
+      "exact_pixels_percent": 7.9675589495824894,
+      "height": 2432,
+      "luma_ssim": 0.974608997955076,
+      "max_channel_error": 226,
+      "p95_channel_error": 12,
+      "p99_channel_error": 30,
+      "pixels": 4046848,
+      "psnr_db": 30.901800386669773,
+      "region_xywh": null,
+      "rgb_mae": 3.0523921333343877,
+      "rgb_rmse": 7.268589813215536,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 60.409558253732285
+    },
+    "latent_quality": {
+      "elements": 379392,
+      "relative_l2": 0.07129521035586656,
+      "cosine_similarity": 0.9974586163778897,
+      "mean_abs": 0.0384989837199769,
+      "max_abs": 1.5916742086410522,
+      "layout": "MLX NCTHW vs Metal patch-major 2x2, reordered to NCTHW"
+    },
+    "both_backends_exact_to_own_previous_output": true,
+    "quiet_session_observed_ratio": 1.2429408073624764,
+    "sampled_load": [
+      {
+        "time_jst": "15:45:27",
+        "free_memory_percent": 87,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:45:37",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:45:47",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:45:57",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:46:07",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:46:17",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:46:27",
+        "free_memory_percent": 78,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:46:37",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:46:47",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:46:57",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:47:07",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:47:17",
+        "free_memory_percent": 78,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:47:27",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:47:37",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:47:47",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:47:57",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:48:07",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:48:17",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:48:28",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:48:38",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:48:48",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:48:58",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:49:08",
+        "free_memory_percent": 83,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:49:18",
+        "free_memory_percent": 84,
+        "known_render_processes": [
+          "p-image-oss-mlx"
+        ]
+      },
+      {
+        "time_jst": "15:49:28",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:49:38",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:49:48",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:49:58",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:50:08",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:50:18",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:50:28",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:50:38",
+        "free_memory_percent": 79,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:50:48",
+        "free_memory_percent": 62,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:50:58",
+        "free_memory_percent": 60,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:51:08",
+        "free_memory_percent": 60,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:51:18",
+        "free_memory_percent": 60,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:51:28",
+        "free_memory_percent": 68,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:51:38",
+        "free_memory_percent": 72,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:51:48",
+        "free_memory_percent": 72,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:51:59",
+        "free_memory_percent": 70,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:52:09",
+        "free_memory_percent": 50,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:52:19",
+        "free_memory_percent": 51,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:52:29",
+        "free_memory_percent": 50,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:52:39",
+        "free_memory_percent": 51,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:52:49",
+        "free_memory_percent": 63,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:52:59",
+        "free_memory_percent": 63,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:53:09",
+        "free_memory_percent": 56,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:53:19",
+        "free_memory_percent": 52,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:53:29",
+        "free_memory_percent": 54,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:53:39",
+        "free_memory_percent": 53,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:53:49",
+        "free_memory_percent": 53,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:53:59",
+        "free_memory_percent": 51,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:54:09",
+        "free_memory_percent": 51,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:54:19",
+        "free_memory_percent": 51,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:54:29",
+        "free_memory_percent": 53,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:54:39",
+        "free_memory_percent": 59,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:54:49",
+        "free_memory_percent": 68,
+        "known_render_processes": [
+          "p-image-oss-metal",
+          "h3-metal-native"
+        ]
+      },
+      {
+        "time_jst": "15:54:59",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      },
+      {
+        "time_jst": "15:55:09",
+        "free_memory_percent": 80,
+        "known_render_processes": [
+          "p-image-oss-metal"
+        ]
+      }
+    ]
   }
 }

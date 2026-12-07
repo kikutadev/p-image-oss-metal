@@ -56,7 +56,7 @@
           "rss_bytes": 2217263104,
           "ssim": 0.7025700242711873,
           "source": "independent-metal-v01-qa.json",
-          "note": "Latest full 400-layer render; same Q4 PNG and latent byte-for-byte. Prior 189.90 s before direct VAE reads. Separate-session measurement.",
+          "note": "Quiet-start full 400-layer render; same Q4 PNG and latent byte-for-byte. Prior 189.90 s before direct VAE reads. Separate-session measurement.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -117,6 +117,64 @@
       ],
       "operation": "generate",
       "steps": 8
+    },
+    {
+      "id": "compare-mlx-4mp",
+      "title": "Metal vs MLX · 4MP",
+      "operation": "compare",
+      "diagnostic": true,
+      "width": 1664,
+      "height": 2432,
+      "steps": 8,
+      "scope": "Same G64 Q4 weights, prompt, seed and 8 steps; external elapsed time. MLX and Metal ran sequentially, but H3 started during Metal step 4. Earlier Metal run is a separate quiet-start session. No matched-load speed claim.",
+      "reference": "SSIM vs MLX PNG, not artistic quality. Each backend reproduced its own reference exactly.",
+      "rows": [
+        {
+          "id": "mlx-fast",
+          "label": "Rust/MLX Fast",
+          "settings": {},
+          "seconds": 237.7,
+          "footprint_bytes": 2532134752,
+          "rss_bytes": 1221853184,
+          "ssim": 1.0,
+          "source": "independent-metal-v01-qa.json",
+          "note": "Current rerun; no known competing renderer sampled.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "metal-fast-quiet",
+          "label": "Metal Q4 Fast (earlier)",
+          "settings": {},
+          "seconds": 191.24,
+          "footprint_bytes": 2571749440,
+          "rss_bytes": 2217263104,
+          "ssim": 0.974608997955076,
+          "source": "independent-metal-v01-qa.json",
+          "note": "Earlier quiet-start session; same PNG and latent.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "metal-fast-overlap",
+          "label": "Metal Q4 Fast (H3 overlap)",
+          "settings": {},
+          "seconds": 352.52,
+          "footprint_bytes": 2529007352,
+          "rss_bytes": 2217656320,
+          "ssim": 0.974608997955076,
+          "source": "independent-metal-v01-qa.json",
+          "note": "Current sequential rerun, H3 overlapped steps 4–8; same PNG and latent.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        }
+      ]
     },
     {
       "id": "release-acceptance",
