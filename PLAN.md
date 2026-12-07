@@ -520,3 +520,12 @@ keep public presets until qualification.
   in-place residuals mean naive replay can corrupt output. Next measure
   new CLI full 4MP/8MP and investigate transactional VAE recovery and
   larger DiT speed improvements. See existing scheduling evidence.
+
+## Milestone 54: production wide-N and transactional decoder
+Measure the promoted wide-N CLI on fixed 4MP Q4, preserve PNG/latent
+identity, record stage time and memory. Make decoder layer submissions
+transactional so transient interactivity errors can be retried without
+reapplying residuals. Use one reusable alternate FP32 buffer, swap only
+after completed command; retry bounded, split at attention/MLP boundary.
+Test forced failure after intermediate writes and exact recovery.
+Review existing ggml Metal command scheduling. No external dependency.
