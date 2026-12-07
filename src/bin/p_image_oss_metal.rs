@@ -338,6 +338,7 @@ fn main() -> Result<()> {
             let text = gpu.refine_text(&cp, &cond)?;
             drop(cond);
             let condition_seconds = t.elapsed().as_secs_f64();
+            let after_condition = native_options::memory_metrics();
             let t = std::time::Instant::now();
             let (mut video, audio) = gpu.initial_noise(h / 16, w / 16, seed)?;
             if let Some((clean, _)) = initial {
@@ -357,6 +358,7 @@ fn main() -> Result<()> {
                 |i, s| eprintln!("denoise {i}/{steps}: {s:.3}s"),
             )?;
             let denoise_seconds = t.elapsed().as_secs_f64();
+            let after_denoise = native_options::memory_metrics();
             drop(cp);
             drop(text);
             drop(video);
@@ -387,6 +389,7 @@ fn main() -> Result<()> {
                 },
             )?;
             let decode_seconds = decoded.seconds;
+            let after_decode = native_options::memory_metrics();
             let file = std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -395,6 +398,8 @@ fn main() -> Result<()> {
             decoded.rgb.write_to(&mut writer, image::ImageFormat::Png)?;
             writer.flush()?;
             let mut metrics = serde_json::json!({"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decode_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"resident_blocks":result.resident_blocks,"q4_prefetch":result.q4_prefetch,"q4_cpu_mode":result.q4_cpu_mode,"prepare_seconds":result.prepare_seconds});
+            // These are cumulative lifetime peaks, not independent phase peaks.
+            metrics["memory_high_water_by_stage"] = serde_json::json!({"condition":after_condition,"denoise":after_denoise,"decode":after_decode});
             let memory = native_options::memory_metrics();
             metrics
                 .as_object_mut()

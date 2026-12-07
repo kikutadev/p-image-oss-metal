@@ -248,14 +248,14 @@
         <label>Workload<select id="benchmark-group"></select></label>
         <label>Sort by<select id="benchmark-sort">
           <option value="settings">Configuration</option><option value="seconds">Time (lower)</option>
-          <option value="footprint_bytes">Peak memory (lower)</option><option value="rss_bytes">RSS (lower)</option><option value="ssim">Reference similarity (higher)</option>
+          <option value="footprint_bytes">Peak footprint (lower)</option><option value="rss_bytes">Peak RSS (lower)</option><option value="ssim">Reference similarity (higher)</option>
         </select></label>
       </div>
       <p id="benchmark-scope" class="subtle"></p>
       <p id="benchmark-reference" class="subtle"></p>
       <div class="benchmark-table-scroll">
         <table class="benchmark-table">
-          <thead><tr><th scope="col">Configuration</th><th scope="col">Time ↓</th><th scope="col" id="benchmark-memory-heading">Peak footprint ↓</th><th scope="col">RSS ↓</th><th scope="col">SSIM ↑</th><th scope="col">Use</th></tr></thead>
+          <thead><tr><th scope="col">Configuration</th><th scope="col">Time ↓</th><th scope="col" id="benchmark-memory-heading" title="macOS memory charge, including compressed and GPU-owned memory">Peak footprint ↓</th><th scope="col" title="Resident set size; includes reclaimable file-backed and shared pages">Peak RSS ↓</th><th scope="col">SSIM ↑</th><th scope="col">Use</th></tr></thead>
           <tbody id="benchmark-rows"></tbody>
         </table>
       </div>

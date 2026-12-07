@@ -34,15 +34,15 @@
 <rect x="810" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="204" width="41.8" height="7" rx="3.5" fill="#f1bc74"/>
 <circle cx="39" cy="243" r="5" fill="#83cda5"/><text x="52" y="248" font-size="17" font-weight="600">Compact · Q4</text>
-<text x="222" y="248" font-size="17">260.30 s</text>
+<text x="222" y="248" font-size="17">300.74 s</text>
 <rect x="222" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="257" width="100.2" height="7" rx="3.5" fill="#83cda5"/>
+<rect x="222" y="257" width="115.8" height="7" rx="3.5" fill="#83cda5"/>
 <text x="418" y="248" font-size="17">1.71 GiB</text>
 <rect x="418" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="418" y="257" width="87.8" height="7" rx="3.5" fill="#83cda5"/>
-<text x="614" y="248" font-size="17">4.95 GiB</text>
+<text x="614" y="248" font-size="17">0.81 GiB</text>
 <rect x="614" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="614" y="257" width="127.1" height="7" rx="3.5" fill="#83cda5"/>
+<rect x="614" y="257" width="20.7" height="7" rx="3.5" fill="#83cda5"/>
 <text x="810" y="248" font-size="17">10.86 GiB</text>
 <rect x="810" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="257" width="41.8" height="7" rx="3.5" fill="#83cda5"/>

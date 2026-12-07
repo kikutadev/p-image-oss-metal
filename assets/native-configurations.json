@@ -6,7 +6,7 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "4MP full 8-step generation. Speed uses SIMD fragment GEMM. Quality and Compact historical. Draft approximate. Separate-session measurements, not a controlled speed ranking.",
+      "scope": "4MP full 8-step generation. Compact: direct VAE reads; Speed and Quality measured before decoder loading change. Separate sessions and different GPU load; no controlled full-render speed ranking. Draft approximate.",
       "reference": "SSIM vs original BF16 image; Speed and Compact both use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
@@ -77,12 +77,12 @@
             "reuse_step": null,
             "reuse_max_rel_l2": null
           },
-          "seconds": 260.296374584,
-          "footprint_bytes": 1837306440,
-          "rss_bytes": 5312102400,
+          "seconds": 300.739202666,
+          "footprint_bytes": 1833882232,
+          "rss_bytes": 867975168,
           "ssim": 0.7025700242711873,
-          "source": "independent-metal-fused-qualification.json",
-          "note": "Same-session full render; exact Q4 PNG/latent. GPU prefetch; no resident blocks.",
+          "source": "independent-metal-vae-direct-read.json",
+          "note": "Current direct VAE loading, exact Q4 PNG/latent; H3 concurrent during some DiT steps. Previous Compact 260.30 s / 4.95 GiB RSS.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -1579,6 +1579,42 @@
           "ssim": null,
           "source": "independent-metal-simd-fragments.json",
           "note": "All 50 layers; exact intermediate output."
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-vae-direct-read",
+      "title": "4MP · Decoder weight loading",
+      "width": 1664,
+      "height": 2432,
+      "operation": "decode",
+      "diagnostic": true,
+      "scope": "Actual 4MP decoder only, identical latent, 36 layers, batch 4, half8, overlap 64. One sample per route under concurrent H3. Not whole-generation memory or a controlled speed ranking.",
+      "reference": "Byte-identical PNG. Peak RSS includes resident clean mapped files, while physical footprint measures process memory charge.",
+      "rows": [
+        {
+          "id": "baseline",
+          "label": "Mapped weights (previous)",
+          "settings": {},
+          "seconds": 50.138721209,
+          "footprint_bytes": 644518064,
+          "rss_bytes": 5007015936,
+          "ssim": 1.0,
+          "samples": 1,
+          "source": "independent-metal-vae-direct-read.json",
+          "note": "Identical decoded PNG. Historical loading method."
+        },
+        {
+          "id": "direct",
+          "label": "Direct weight reads (current)",
+          "settings": {},
+          "seconds": 42.331387209,
+          "footprint_bytes": 642139048,
+          "rss_bytes": 294354944,
+          "ssim": 1.0,
+          "samples": 1,
+          "source": "independent-metal-vae-direct-read.json",
+          "note": "Identical decoded PNG; no extra weight buffer."
         }
       ]
     }

@@ -296,3 +296,14 @@ process's mapping. Preserve QKV/gate ordering and exact decoder output.
 Compare real 4MP decoder timing and per-process memory, and retain
 only a measured useful route. Keep README concise; explain memory
 counters in existing benchmark methodology.
+
+- Milestone 47: direct positional VAE weight loading, preserving
+  exact QKV and gate order. Decoder-only 4MP RSS 4.663->0.274 GiB,
+  footprint 0.600->0.598 GiB, exact PNG; 50.139->42.331 s under
+  variable H3 load. Full Compact 4MP RSS 4.947->0.808 GiB,
+  footprint 1.711->1.708 GiB, 300.739 s (contended), exact PNG and
+  latent. Stage high-water counters identify DiT as remaining
+  peak. All presets use the direct loader; no additional switch.
+  [Evidence](assets/independent-metal-vae-direct-read.json).
+  Next: re-profile Speed DiT and focus on its dominant phase,
+  then qualify full 8MP and refine under matched load.

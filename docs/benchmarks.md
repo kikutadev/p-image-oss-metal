@@ -10,7 +10,7 @@ Measurements from the independent engine before extraction into this repository.
 
 Use `p-image-oss-metal benchmarks --json` for the included measured configurations. To run a new end-to-end test, set the model directory and invoke `generate` with a fixed prompt, seed, dimensions, preset, output path, `--save-latent --json`. Record complete wall time, reported footprint and RSS, system memory pressure, output hashes and the current commit. Compare equal-sized output files using `cargo run --release --example native_image_compare -- ...` (see the example's usage).
 
-All memory values in the README are process measurements, not total machine consumption. Weight sizes refer only to the DiT.
+All memory values are per-process lifetime peaks, not total machine consumption or simultaneous samples. Physical footprint (`ri_lifetime_max_phys_footprint`) is the macOS memory charge, including compressed and GPU-owned memory; RSS (`ru_maxrss`) includes resident clean file mappings and shared pages. Neither is a minimum RAM requirement. See [Apple’s memory profiling explanation](https://developer.apple.com/videos/play/wwdc2022/10106/). Weight sizes refer only to the DiT.
 
 ## Independent Q4 conversion
 
@@ -544,3 +544,37 @@ with `P_IMAGE_TEST_PAIR_ROWS=7995` (2048 and `P_IMAGE_TEST_TILED_4MP=1`
 for shorter test); stack uses `P_IMAGE_TEST_FRAGMENT_REUSE_STACK=1`
 with optional `P_IMAGE_TEST_TILED_4MP=1`. Existing Metal Benchmarks
 reference inspected for SIMD matrix throughput and register pressure.
+
+## VAE direct positional weight reads
+
+[Raw evidence](../assets/independent-metal-vae-direct-read.json).
+The decoder previously copied the entire VAE checkpoint from mmap
+pages into per-layer Metal buffers. Read the same validated tensor
+ranges directly into those buffers instead: Q/K/V interleave by
+head and reverse gate/up halves without temporary weight buffers.
+The exact same latent, 1664×2432, half8, batch4, overlap64, all 36
+layers and 117 tiles, separate process per route:
+
+| Weight loading | Decode | Peak footprint | Peak RSS |
+|---|---:|---:|---:|
+| Previous mapped | 50.139 s | 0.600 GiB | 4.663 GiB |
+| Direct | 42.331 s | 0.598 GiB | 0.274 GiB |
+
+PNG byte equality verified; SHA-256 identical. One observation each,
+H3 concurrent at both starts, no controlled speed ranking. RSS drops
+94.1%, but footprint is essentially unchanged: clean file pages
+are no longer resident in the process, not 4.39 GiB of guaranteed
+system RAM savings. Keep direct loading; no extra user option.
+The CLI now reports cumulative lifetime memory peaks after condition,
+denoise and decode under `memory_high_water_by_stage`, in addition
+to the existing final counters. These are not independent phase peaks.
+
+Full Compact 4MP, seed42, all 400 DiT layers, direct VAE:
+300.739 s (DiT 272.422 s, decode 25.559 s), 1.708 GiB footprint,
+0.808 GiB RSS. Previous 4.947 GiB RSS: 83.7% lower. Both reference
+PNG and latent SHA-256 exact. Cumulative peaks after conditioning
+0.953 GiB footprint / 0.637 GiB RSS, after DiT 1.708 / 0.808,
+after VAE unchanged. H3 competed during part of the DiT run,
+so the slower full time is not attributable to the direct loader.
+Speed and Quality full runs were not repeated after this change;
+keep their previous measured numbers with explicit provenance.

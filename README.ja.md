@@ -23,10 +23,10 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
 | Speed (Q4 SIMD fragments) | 1664 × 2432 | 189.90秒 | 2.38 GiB | 4.97 GiB | 10.86 GiB |
-| Compact (Q4 GPU先読み) | 1664 × 2432 | 260.30秒 | 1.71 GiB | 4.95 GiB | 10.86 GiB |
+| Compact (Q4 GPU先読み) | 1664 × 2432 | 300.74秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-同一4MP入力の実測。Quality・Compactは過去の計測、Speedは現行実装の計測です。異なる実行環境・負荷の測定値を含みます。SpeedとCompactは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはプロセス単体のピーク、DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
+同一4MP入力の実測。Quality・SpeedはVAE読み込み改善前、Compactは改善後の計測です。異なる実行環境・負荷の測定値を含みます。SpeedとCompactは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
 
 ## 実際の設定比較画面
 

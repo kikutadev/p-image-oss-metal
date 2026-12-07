@@ -174,7 +174,7 @@ function appendMetrics(node,row,group,compact=false){
     const max=key==="ssim"?1:Math.max(0,...group.rows.map(r=>r[key]??0));
     const child=metricBar(row,key,max,unit,div,digits);
     if(compact){
-      const label=document.createElement("small");label.textContent=key==="seconds"?(group.operation==="decode"?"VAE time":"Time"):key==="footprint_bytes"?"Peak memory":key==="rss_bytes"?"RSS":key==="ssim"?"SSIM":"Cache capacity";
+      const label=document.createElement("small");label.textContent=key==="seconds"?(group.operation==="decode"?"VAE time":"Time"):key==="footprint_bytes"?"Peak footprint":key==="rss_bytes"?"Peak RSS":key==="ssim"?"SSIM":"Cache capacity";
       child.prepend(label);node.append(child);
     }else{
       const td=document.createElement("td");td.append(child);node.append(td);
@@ -299,7 +299,7 @@ function renderBenchmarks(){
   $("#benchmark-scope").textContent=group.scope;
   $("#benchmark-reference").textContent=group.reference;
   $("#benchmark-memory-heading").textContent=cacheOnly(group)?"Extra cache ↓":"Peak footprint ↓";
-  $("#benchmark-sort option[value=footprint_bytes]").textContent=cacheOnly(group)?"Extra cache (lower)":"Peak memory (lower)";
+  $("#benchmark-sort option[value=footprint_bytes]").textContent=cacheOnly(group)?"Extra cache (lower)":"Peak footprint (lower)";
   const sort=$("#benchmark-sort").value==="footprint_bytes" && cacheOnly(group)?"additional_bytes":$("#benchmark-sort").value;
   const rows=[...group.rows];
   if(sort!=="settings")rows.sort((a,b)=>{

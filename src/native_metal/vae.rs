@@ -207,68 +207,71 @@ fn tensor<'a>(cp: &'a Checkpoint, key: &str, shape: &[usize]) -> Result<&'a [u8]
     Ok(t.data())
 }
 impl Runtime {
+    // Read into exclusively owned Metal storage without faulting the
+    // decoder's mapped weight pages into this process's resident set.
+    fn vae_load(&self, cp: &Checkpoint, key: &str, shape: &[usize]) -> Result<Buffer> {
+        let len = tensor(cp, key, shape)?.len();
+        let dest = self.buffer(len)?;
+        let bytes = unsafe { std::slice::from_raw_parts_mut(dest.contents().cast::<u8>(), len) };
+        cp.read_into(key, bytes)?;
+        Ok(dest)
+    }
     fn vae_dense(&self, cp: &Checkpoint, key: &str, n: usize, k: usize) -> Result<Dense> {
         Ok(Dense {
-            w: self.upload(tensor(cp, &format!("{key}.weight"), &[n, k])?)?,
-            b: self.upload(tensor(cp, &format!("{key}.bias"), &[n])?)?,
+            w: self.vae_load(cp, &format!("{key}.weight"), &[n, k])?,
+            b: self.vae_load(cp, &format!("{key}.bias"), &[n])?,
             n,
             k,
         })
     }
     fn vae_layer(&self, cp: &Checkpoint, i: usize) -> Result<Layer> {
         let p = format!("decoder.transformer_blocks.{i}");
-        let bytes = |name: &str, s: &[usize]| tensor(cp, &format!("{p}.{name}"), s);
-        // Interleave Q/K/V by head, and reorder the gate/up halves.
-        let qw = bytes("attn.to_q.weight", &[DIM, DIM])?;
-        let kw = bytes("attn.to_k.weight", &[DIM, DIM])?;
-        let vw = bytes("attn.to_v.weight", &[DIM, DIM])?;
-        let qb = bytes("attn.to_q.bias", &[DIM])?;
-        let kb = bytes("attn.to_k.bias", &[DIM])?;
-        let vb = bytes("attn.to_v.bias", &[DIM])?;
+        let load = |name: &str, s: &[usize]| self.vae_load(cp, &format!("{p}.{name}"), s);
+        // Interleave Q/K/V by head directly into the final buffers.
         let qkv = Dense {
             w: self.buffer(6 * DIM * DIM)?,
             b: self.buffer(6 * DIM)?,
             n: 3 * DIM,
             k: DIM,
         };
-        // Fresh, exclusively owned buffers; copy directly into final head order.
-        for h in 0..HEADS as usize {
-            for (j, z) in [qw, kw, vw].into_iter().enumerate() {
+        for (j, name) in ["to_q", "to_k", "to_v"].into_iter().enumerate() {
+            let w = format!("{p}.attn.{name}.weight");
+            let b = format!("{p}.attn.{name}.bias");
+            tensor(cp, &w, &[DIM, DIM])?;
+            tensor(cp, &b, &[DIM])?;
+            // Validate each tensor before reading its head-sized ranges.
+            for h in 0..HEADS as usize {
                 let bytes = 64 * DIM * 2;
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        z.as_ptr().add(h * bytes),
+                let wd = unsafe {
+                    std::slice::from_raw_parts_mut(
                         qkv.w.contents().cast::<u8>().add((h * 3 + j) * bytes),
                         bytes,
-                    );
-                }
-            }
-            for (j, z) in [qb, kb, vb].into_iter().enumerate() {
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        z.as_ptr().add(h * 128),
+                    )
+                };
+                let bd = unsafe {
+                    std::slice::from_raw_parts_mut(
                         qkv.b.contents().cast::<u8>().add((h * 3 + j) * 128),
                         128,
-                    );
-                }
+                    )
+                };
+                cp.read_range_into(&w, h * bytes, wd)?;
+                cp.read_range_into(&b, h * 128, bd)?;
             }
         }
-        let reverse_halves = |a: &[u8]| -> Result<Buffer> {
-            let dest = self.buffer(a.len())?;
-            let (x, y) = a.split_at(a.len() / 2);
-            unsafe {
-                std::ptr::copy_nonoverlapping(y.as_ptr(), dest.contents().cast::<u8>(), y.len());
-                std::ptr::copy_nonoverlapping(
-                    x.as_ptr(),
-                    dest.contents().cast::<u8>().add(y.len()),
-                    x.len(),
-                );
-            }
+        let reverse_halves = |name: &str, shape: &[usize]| -> Result<Buffer> {
+            let key = format!("{p}.{name}");
+            let len = tensor(cp, &key, shape)?.len();
+            let dest = self.buffer(len)?;
+            let bytes =
+                unsafe { std::slice::from_raw_parts_mut(dest.contents().cast::<u8>(), len) };
+            let (x, y) = bytes.split_at_mut(len / 2);
+            cp.read_range_into(&key, len / 2, x)?;
+            cp.read_range_into(&key, 0, y)?;
             Ok(dest)
         };
         let up = Dense {
-            w: reverse_halves(bytes("ff.net.0.proj.weight", &[2 * INNER, DIM])?)?,
-            b: reverse_halves(bytes("ff.net.0.proj.bias", &[2 * INNER])?)?,
+            w: reverse_halves("ff.net.0.proj.weight", &[2 * INNER, DIM])?,
+            b: reverse_halves("ff.net.0.proj.bias", &[2 * INNER])?,
             n: 2 * INNER,
             k: DIM,
         };
@@ -277,10 +280,10 @@ impl Runtime {
             up,
             out: self.vae_dense(cp, &format!("{p}.attn.to_out.0"), DIM, DIM)?,
             down: self.vae_dense(cp, &format!("{p}.ff.net.2"), DIM, INNER)?,
-            n1: self.upload(bytes("norm1.weight", &[DIM])?)?,
-            n2: self.upload(bytes("norm2.weight", &[DIM])?)?,
-            s1: self.upload(bytes("scale1", &[DIM])?)?,
-            s2: self.upload(bytes("scale2", &[DIM])?)?,
+            n1: load("norm1.weight", &[DIM])?,
+            n2: load("norm2.weight", &[DIM])?,
+            s1: load("scale1", &[DIM])?,
+            s2: load("scale2", &[DIM])?,
         })
     }
 

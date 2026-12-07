@@ -1,0 +1,123 @@
+{
+  "machine": "Apple M1 Max 32 GiB",
+  "scope": "Actual 1664x2432 VAE decode, fixed native-video.f32 from the independent 4MP fixture, 36 layers, half8, overlap64, batch4, 117 tiles. Separate processes, one observation each, concurrent H3 present at both starts. Timing not a controlled improvement claim. PNG byte-identical.",
+  "implementation": "Positional reads into existing Metal buffers; QKV interleaved by head, gate/up reversed directly, no full mapped weight page reads. No arithmetic change.",
+  "decode": [
+    {
+      "decode_seconds": 50.138721209,
+      "height": 2432,
+      "layers": 36,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "route": "baseline",
+      "peak_footprint_bytes": 644518064,
+      "max_rss_bytes": 5007015936,
+      "png_sha256": "2fb727b2149ac77f09c5d1a988b7e9e6a8a0ff0a13b9ec469bfefbcef7bbd33b",
+      "context": [
+        "Mon Dec  7 10:50:55 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 71%",
+        "94226       02:24 outputs/fhd-production-recovery5-build-v1/target/release/h3-metal-native",
+        "Mon Dec  7 10:51:46 JST 2026"
+      ]
+    },
+    {
+      "decode_seconds": 42.331387209,
+      "height": 2432,
+      "layers": 36,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "route": "direct",
+      "peak_footprint_bytes": 642139048,
+      "max_rss_bytes": 294354944,
+      "png_sha256": "2fb727b2149ac77f09c5d1a988b7e9e6a8a0ff0a13b9ec469bfefbcef7bbd33b",
+      "context": [
+        "Mon Dec  7 10:51:50 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 71%",
+        "94226       03:19 outputs/fhd-production-recovery5-build-v1/target/release/h3-metal-native",
+        "Mon Dec  7 10:52:33 JST 2026"
+      ]
+    }
+  ],
+  "png_byte_equal": true,
+  "full_compact": {
+    "metrics": {
+      "condition_seconds": 2.19208125,
+      "decode_seconds": 25.558509,
+      "denoise_seconds": 272.422254708,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 867975168,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 683524096,
+          "peak_footprint_bytes": 1023460696
+        },
+        "decode": {
+          "max_rss_bytes": 867975168,
+          "peak_footprint_bytes": 1833882232
+        },
+        "denoise": {
+          "max_rss_bytes": 867975168,
+          "peak_footprint_bytes": 1833882232
+        }
+      },
+      "peak_footprint_bytes": 1833882232,
+      "prepare_seconds": 0.108342125,
+      "q4_cpu_mode": null,
+      "q4_prefetch": true,
+      "request_seconds": 300.739202666,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        28.899406834,
+        47.771850458,
+        41.646519,
+        36.2024895,
+        28.926220208,
+        29.115018625,
+        28.915551834,
+        30.821470208
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+      "context": [
+        "Mon Dec  7 10:53:42 JST 2026",
+        "The system has 34359738368 (2097152 pages with a page size of 16384).",
+        "System-wide memory free percentage: 79%",
+        "96113       00:50 native/target/release/h3-metal-native",
+        "Mon Dec  7 10:58:43 JST 2026"
+      ]
+    },
+    "reference_exact": true,
+    "scope": "Same 4MP eight-step seed42 Q4 fixture, all 400 layers and 36 VAE layers. H3 competed during some DiT steps. Historical Compact 260.296 s, peak footprint 1837306440 bytes, RSS 5312102400 bytes; not a matched speed comparison."
+  }
+}

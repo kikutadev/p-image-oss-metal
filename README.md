@@ -23,10 +23,10 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
 | Speed (Q4 SIMD fragments) | 1664 × 2432 | 189.90 s | 2.38 GiB | 4.97 GiB | 10.86 GiB |
-| Compact (GPU-prefetched Q4) | 1664 × 2432 | 260.30 s | 1.71 GiB | 4.95 GiB | 10.86 GiB |
+| Compact (GPU-prefetched Q4) | 1664 × 2432 | 300.74 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-4MP rows use the same input; Quality and Compact are historical measurements, Speed is a current implementation measurement. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is per-process; DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
+4MP rows use the same input; Speed and Quality were measured before direct decoder reads; Compact uses the new loader. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
 
 ## Actual performance comparison
 
