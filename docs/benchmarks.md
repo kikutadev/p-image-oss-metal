@@ -801,3 +801,28 @@ Both preserve the rounding boundaries. Existing metal-benchmarks and
 ggml clones inspected. Split-M rejected; original fusion remains a
 research candidate, full 8MP and wide-N qualification open.
 [Evidence](../assets/independent-metal-fragment-gate.json).
+
+### Wide-N full denoise and fragment tile scheduling
+
+Fixed 4MP Q4 reference, 1664×2432, seed42, eight steps. Wide-N
+completed all 400 DiT layers and produced the exact reference latent
+SHA-256, even after interactivity retries. Anima workloads started
+during step 2; VAE layer14/batch24 subsequently failed with Metal code1
+(Impacting Interactivity). No PNG was produced. The elapsed-to-failure
+value is not full-render throughput. Do not rank against the historical
+191.24 s render. First step 20.231 s; later steps 28.454–56.686 s.
+Recover the saved latent using the existing `decode` command with the
+same VAE checkpoint and half8/batch4/overlap64 once GPU load permits.
+
+Reviewed MLX Steel `gemm.h` and `transforms.h` tile mapping. New
+fragment-layout stripe1/8/16 kernels retain 64×64 tiles and original
+K8 FP32 accumulation; only workgroup traversal differs. Synthetic
+1025×192, K128 GPU test matches every one of 196,800 BF16 words,
+including final partial tiles/stripes, for all variants and wide-N.
+For real 8MP throughput use the existing ignored
+`q4_tiled_staging_real` with `P_IMAGE_TEST_PAIR_PROJECTIONS=1`,
+`P_IMAGE_TEST_FRAGMENT_TARGETS=1`, `P_IMAGE_TEST_PAIR_ROWS=7995`.
+This now compares all four actual projections against the direct
+fragment baseline, six alternating trials per route. That sweep
+was not performed because other renderers remained active.
+[Evidence](../assets/independent-metal-fragment-scheduling.json).

@@ -1143,7 +1143,8 @@ mod tests {
                     std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").unwrap_or_default();
                 let fragment_gate = matches!(fragment_gate_mode.as_str(), "1" | "split-m");
                 let split_m = fragment_gate_mode == "split-m";
-                if fragment_gate {
+                let targets = std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("1");
+                if fragment_gate || targets {
                     gpu.q4_direct = 5;
                 }
                 let mods = modulation(&cp, 0, &emb[0])?;
@@ -1226,6 +1227,30 @@ mod tests {
                         fragment_gate,
                         split_m,
                     );
+                }
+                if targets {
+                    let specs = [
+                        ("gemm_fragment_packed", 128),
+                        ("gemm_fragment_packed_wide_n", 64),
+                        ("gemm_fragment_packed_stripe1", 128),
+                        ("gemm_fragment_packed_stripe8", 128),
+                        ("gemm_fragment_packed_stripe16", 128),
+                    ];
+                    let candidates = specs
+                        .iter()
+                        .map(|(name, _)| {
+                            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                            gpu.device
+                                .new_compute_pipeline_state_with_function(&f)
+                                .map_err(anyhow::Error::msg)
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    let trials = specs
+                        .iter()
+                        .zip(&candidates)
+                        .map(|((name, threads), p)| (*name, p, *threads))
+                        .collect::<Vec<_>>();
+                    return gpu.benchmark_paired_projections(&b, &trials, m, None);
                 }
                 let packers = if fragments {
                     Some(["fragment_pack_a", "fragment_pack_b"].map(|name| {

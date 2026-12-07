@@ -1,0 +1,695 @@
+{
+  "date": "2026-12-08",
+  "machine": "Apple M1 Max 32 GiB",
+  "base_commit": "50287e8",
+  "reference": {
+    "repo": "https://github.com/ml-explore/mlx",
+    "revision": "69b7d54c0e9b57387fd8c4cf39a3369989dbbaaa",
+    "reviewed": "mlx/backend/metal/kernels/steel/gemm/gemm.h and transforms.h, output workgroup tile mapping; independent compact tail stripe scheduling already used by this engine, applied to physical fragment kernels. No external runtime dependency."
+  },
+  "wide_n_4mp": {
+    "scope": "Fixed 1664x2432 seed42 reference prompt, G64 Q4, eight timesteps, all 400 DiT layers. Test-only wider-N kernel, same public preset settings. No other named renderer at initial samples; multiple Anima workloads overlapped from step 2; Metal interactivity retries. Not matched load.",
+    "status": "Denoise complete, latent byte-identical, final PNG not produced. VAE layer 14 batch 24 failed with Metal code 1 Impacting Interactivity.",
+    "steps_seconds": [
+      20.231,
+      28.454,
+      54.401,
+      56.686,
+      33.697,
+      45.966,
+      43.687,
+      42.873
+    ],
+    "sum_rounded_step_seconds": 325.995,
+    "elapsed_to_failure_seconds": 359.76,
+    "peak_footprint_bytes": 2539341888,
+    "max_rss_bytes": 2222096384,
+    "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+    "latent_exact": true,
+    "png_verified": false,
+    "reference_steps_seconds": [
+      20.64997025,
+      20.637922042,
+      20.585690917,
+      20.594350125,
+      20.599318625,
+      20.602012833,
+      20.614093959,
+      20.600931625
+    ],
+    "sampled_load": [
+      {
+        "utc": "2026-12-07T16:47:39Z",
+        "free_memory_percent": 90,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:47:44Z",
+        "free_memory_percent": 82,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:47:49Z",
+        "free_memory_percent": 82,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:47:54Z",
+        "free_memory_percent": 82,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:47:59Z",
+        "free_memory_percent": 82,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:04Z",
+        "free_memory_percent": 82,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:10Z",
+        "free_memory_percent": 80,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:15Z",
+        "free_memory_percent": 81,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:20Z",
+        "free_memory_percent": 77,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:25Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:30Z",
+        "free_memory_percent": 67,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:35Z",
+        "free_memory_percent": 68,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:40Z",
+        "free_memory_percent": 74,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:45Z",
+        "free_memory_percent": 77,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:50Z",
+        "free_memory_percent": 77,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:48:55Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:00Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:05Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:10Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:15Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:20Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:25Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:30Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:35Z",
+        "free_memory_percent": 73,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:40Z",
+        "free_memory_percent": 71,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:46Z",
+        "free_memory_percent": 74,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:51Z",
+        "free_memory_percent": 74,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:49:56Z",
+        "free_memory_percent": 71,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:01Z",
+        "free_memory_percent": 71,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:06Z",
+        "free_memory_percent": 71,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:11Z",
+        "free_memory_percent": 71,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:16Z",
+        "free_memory_percent": 70,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:21Z",
+        "free_memory_percent": 60,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:26Z",
+        "free_memory_percent": 56,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:31Z",
+        "free_memory_percent": 52,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:36Z",
+        "free_memory_percent": 50,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:41Z",
+        "free_memory_percent": 70,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:46Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:51Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:50:56Z",
+        "free_memory_percent": 77,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:01Z",
+        "free_memory_percent": 75,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:06Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:11Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:16Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:21Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:26Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:32Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:37Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:42Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:47Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:52Z",
+        "free_memory_percent": 76,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:51:57Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:02Z",
+        "free_memory_percent": 74,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:07Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:12Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:17Z",
+        "free_memory_percent": 74,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:22Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:27Z",
+        "free_memory_percent": 74,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:32Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:37Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:42Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:47Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:52Z",
+        "free_memory_percent": 73,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:52:57Z",
+        "free_memory_percent": 72,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:02Z",
+        "free_memory_percent": 73,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:07Z",
+        "free_memory_percent": 73,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:12Z",
+        "free_memory_percent": 77,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:17Z",
+        "free_memory_percent": 78,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:23Z",
+        "free_memory_percent": 78,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:28Z",
+        "free_memory_percent": 78,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:33Z",
+        "free_memory_percent": 79,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      },
+      {
+        "utc": "2026-12-07T16:53:38Z",
+        "free_memory_percent": 79,
+        "renderers": [
+          "p_image_oss_metal-ca972b7302b2deca",
+          "anima-metal",
+          "anima-metal"
+        ]
+      }
+    ],
+    "promoted": false
+  },
+  "stripe_candidates": {
+    "scope": "Same 64x64 physical tile, same K8 accumulation, only row-stripe traversal changed from 4 to 1, 8 or 16 tiles. Synthetic GPU test 1025x192 output, K128, partial final row tile and stripe; wide-N and three new stripe variants compare all 196800 BF16 words to baseline, sentinel output initialization. Actual projection throughput not measured due ongoing competing renderers.",
+    "test": "fragment_stripes_cover_partial_final_workgroups",
+    "result": "passed",
+    "target_benchmark": "P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_FRAGMENT_TARGETS=1 P_IMAGE_TEST_PAIR_ROWS=7995 q4_tiled_staging_real --ignored --nocapture --test-threads=1",
+    "promoted": false
+  }
+}

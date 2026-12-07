@@ -485,3 +485,17 @@ with short paired actual-weight trials before any production promotion.
 Inspect existing MLX Steel tile scheduling; test targeted projection
 choices rather than assuming one tile geometry wins for every matrix.
 No extra public presets or external inference dependencies.
+
+- Milestone 52: wide-N 4MP all 400 DiT layers completed; final latent
+  byte-identical to existing reference. Anima overlapped from step 2,
+  interactivity retries recovered the DiT but VAE layer14/batch24
+  failed with code1; no PNG. No speed claim. Preserve the saved latent
+  locally for decoder-only recovery, rather than rerunning the DiT.
+  Three exact fragment-layout row-stripe schedules (1/8/16 vs 4) added,
+  synthetic GPU tail test passed for all and wide-N. Extend actual
+  projection sweep to all four matrices using the direct fragment
+  operands, not GPU-repacked comparison. Actual sweep deferred due
+  concurrent Anima jobs. [Evidence](assets/independent-metal-fragment-scheduling.json).
+  Next: qualify decoder-only recovery with saved latent on a quiet GPU,
+  evaluate all four projection timings at 8MP, investigate VAE
+  interactivity recovery without changing output. No preset promotion.

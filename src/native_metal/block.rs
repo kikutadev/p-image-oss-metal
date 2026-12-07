@@ -1793,11 +1793,20 @@ impl Runtime {
             .weight_scales
             .as_ref()
             .context("packed weights required")?;
-        for (index, input) in [(0usize, &b.h1), (2, &b.h2)] {
+        let direct_fragment = self.q4_direct == 5;
+        let operands = [(0usize, &b.h1), (1, &b.attn), (2, &b.h2), (3, &b.hidden)];
+        for (index, input) in operands {
+            if !direct_fragment && index % 2 != 0 {
+                continue;
+            }
             let (name, n, k) = PROJECTIONS[index];
             let shape = Shape { m, n, k };
             self.dispatch(
-                &self.core.half_tile_pack,
+                if direct_fragment {
+                    &self.core.half_fragment_pack
+                } else {
+                    &self.core.half_tile_pack
+                },
                 &[input, &workspace.a, &workspace.sa],
                 Shape { m, n: 0, k },
                 groups(m.div_ceil(64), 1),
@@ -1868,7 +1877,12 @@ impl Runtime {
                     Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
                 })
             };
-            run(&self.core.half_tile_gemm, &reference, 128, false)?;
+            let baseline = if direct_fragment {
+                &self.core.half_fragment_gemm
+            } else {
+                &self.core.half_tile_gemm
+            };
+            run(baseline, &reference, 128, false)?;
             for round in 0..6 {
                 for step in 0..candidates.len() {
                     let i = if round % 2 == 0 {
@@ -1881,7 +1895,7 @@ impl Runtime {
                         pipeline,
                         &output,
                         threads,
-                        route.starts_with("gemm_fragment_packed"),
+                        !direct_fragment && route.starts_with("gemm_fragment_packed"),
                     )?;
                     ensure!(
                         read_words(&reference) == read_words(&output),
@@ -4291,6 +4305,105 @@ mod tests {
                 "{}",
                 serde_json::json!({"mode":gpu.q4_direct,"layers":times.len(),"prepare_seconds":times.iter().sum::<f64>(),"layer_seconds":times,"sample_hash":format!("{:016x}",hash.finish())})
             );
+            Ok(())
+        })
+    }
+    #[cfg(all(target_arch = "aarch64", not(feature = "native-gemm-tuning")))]
+    #[test]
+    fn fragment_stripes_cover_partial_final_workgroups() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            let gpu = Runtime::new()?;
+            let opts = CompileOptions::new();
+            opts.set_language_version(MTLLanguageVersion::V3_1);
+            opts.set_fast_math_enabled(false);
+            let lib = gpu
+                .device
+                .new_library_with_source(
+                    concat!(
+                        "#define NATIVE_GEMM_TUNING 1\n",
+                        include_str!("projection.metal")
+                    ),
+                    &opts,
+                )
+                .map_err(anyhow::Error::msg)?;
+            let candidates = [
+                ("gemm_fragment_packed_wide_n", 64),
+                ("gemm_fragment_packed_stripe1", 128),
+                ("gemm_fragment_packed_stripe8", 128),
+                ("gemm_fragment_packed_stripe16", 128),
+            ]
+            .into_iter()
+            .map(|(name, threads)| {
+                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let p = gpu
+                    .device
+                    .new_compute_pipeline_state_with_function(&f)
+                    .map_err(anyhow::Error::msg)?;
+                Ok((name, p, threads))
+            })
+            .collect::<Result<Vec<_>>>()?;
+            let s = Shape {
+                m: 1025,
+                n: 192,
+                k: 128,
+            };
+            let x = gpu.upload(words_as_bytes(&fixture(s.m as usize, s.k as usize)))?;
+            let w = gpu.upload(words_as_bytes(&fixture(s.n as usize, s.k as usize)))?;
+            let a = gpu.buffer((s.m.div_ceil(64) * 64 * s.k * 2) as usize)?;
+            let sa = gpu.buffer((s.m.div_ceil(64) * 4) as usize)?;
+            let tiled = gpu.buffer((s.n * s.k * 2) as usize)?;
+            let sb = gpu.buffer((s.n.div_ceil(64) * 4) as usize)?;
+            gpu.dispatch(
+                &gpu.core.half_fragment_pack,
+                &[&x, &a, &sa],
+                Shape {
+                    m: s.m,
+                    n: 0,
+                    k: s.k,
+                },
+                groups(s.m.div_ceil(64), 1),
+                256,
+            )?;
+            gpu.dispatch(
+                &gpu.core.half_tile_pack,
+                &[&w, &tiled, &sb],
+                Shape {
+                    m: s.n,
+                    n: 0,
+                    k: s.k,
+                },
+                groups(s.n.div_ceil(64), 1),
+                256,
+            )?;
+            let mut packed = vec![0u16; (s.n * s.k) as usize];
+            fragment_weight_cpu(read_words(&tiled), &mut packed)?;
+            let packed = gpu.upload(words_as_bytes(&packed))?;
+            let expected = gpu.buffer((s.m * s.n * 2) as usize)?;
+            let actual = gpu.buffer((s.m * s.n * 2) as usize)?;
+            gpu.dispatch(
+                &gpu.core.half_fragment_gemm,
+                &[&a, &packed, &expected, &sa, &sb],
+                s,
+                groups(s.n.div_ceil(64), s.m.div_ceil(64)),
+                128,
+            )?;
+            for (name, p, threads) in candidates {
+                unsafe {
+                    std::ptr::write_bytes(
+                        actual.contents().cast::<u8>(),
+                        0xff,
+                        actual.length() as usize,
+                    );
+                }
+                gpu.dispatch(
+                    &p,
+                    &[&a, &packed, &actual, &sa, &sb],
+                    s,
+                    groups(s.n.div_ceil(64), s.m.div_ceil(64)),
+                    threads,
+                )?;
+                assert_eq!(read_words(&expected), read_words(&actual), "{name}");
+            }
             Ok(())
         })
     }
