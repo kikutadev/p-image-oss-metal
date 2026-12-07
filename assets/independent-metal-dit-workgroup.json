@@ -65,7 +65,7 @@
         "The system has 34359738368 (2097152 pages with a page size of 16384).",
         "System-wide memory free percentage: 90%",
         "62114       01:24 rust-metal/target/release/anima-metal",
-        "62583       00:13 local-path-redacted"
+        "62583       00:13 anima-metal"
       ]
     },
     "access": {

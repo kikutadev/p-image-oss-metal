@@ -2045,7 +2045,7 @@
         "System-wide memory free percentage: 46%",
         " 5006       04:01 outputs/fhd-production-recovery5-build-v1/target/release/h3-metal-native",
         " 6238       01:53 rust-metal/target/release/anima-metal",
-        " 6269       01:50 local-path-redacted"
+        " 6269       01:50 anima-metal"
       ]
     },
     "direct4": {
@@ -3059,7 +3059,7 @@
         "The system has 34359738368 (2097152 pages with a page size of 16384).",
         "System-wide memory free percentage: 72%",
         " 8781       00:45 rust-metal/target/release/anima-metal",
-        " 8792       00:42 local-path-redacted"
+        " 8792       00:42 anima-metal"
       ]
     }
   },
