@@ -1206,7 +1206,9 @@ mod tests {
                 2
             };
             let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
-            let lane_attention = std::env::var("P_IMAGE_TEST_LANE_ATTENTION").as_deref() == Ok("1");
+            let query_reuse = std::env::var("P_IMAGE_TEST_QUERY_REUSE").as_deref() == Ok("1");
+            let lane_attention =
+                query_reuse || std::env::var("P_IMAGE_TEST_LANE_ATTENTION").as_deref() == Ok("1");
             let direct_lane = std::env::var("P_IMAGE_TEST_DIRECT_LANE").as_deref() == Ok("1");
             let global_lane = std::env::var("P_IMAGE_TEST_GLOBAL_LANE").as_deref() == Ok("1");
             let lane_pipelines = if lane_attention {
@@ -1231,6 +1233,8 @@ mod tests {
                     "attention_pack_lane",
                     "attention_direct_lane8",
                     "attention_direct_lane4",
+                    "attention_query_pair4",
+                    "attention_query_pair8",
                 ]
                 .iter()
                 .map(|n| {
@@ -1283,7 +1287,9 @@ mod tests {
                 layers
             };
 
-            let order: &[usize] = if lane_attention && direct_lane {
+            let order: &[usize] = if query_reuse {
+                &[0, 8, 9, 9, 8, 0]
+            } else if lane_attention && direct_lane {
                 &[0, 3, 6, 7, 7, 6, 3, 0]
             } else if lane_attention && global_lane {
                 &[0, 3, 4, 4, 3, 0]
@@ -1389,6 +1395,8 @@ mod tests {
                         "pack_unused",
                         "direct_lane8",
                         "direct_lane4",
+                        "query_pair4",
+                        "query_pair8",
                     ][trial]
                 } else if checked {
                     match trial {
@@ -1417,13 +1425,16 @@ mod tests {
                     if lane_attention {
                         gpu.replace_attention_for_test(
                             lane_pipelines[trial].clone(),
-                            if trial == 2 || trial == 4 || trial == 7 {
+                            if trial == 2 || trial == 4 || trial == 7 || trial == 8 {
                                 4
                             } else {
                                 8
                             },
                         );
-                        gpu.set_attention_lane_pack_for_test(if trial >= 3 {
+                        if trial >= 8 {
+                            gpu.set_attention_queries_for_test(if trial == 8 { 64 } else { 128 });
+                        }
+                        gpu.set_attention_lane_pack_for_test(if (3..8).contains(&trial) {
                             Some(lane_pipelines[5].clone())
                         } else {
                             None

@@ -499,6 +499,118 @@ kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[b
 #define ATTENTION_FLOAT_STAGE(NAME,GROUPS,PAD,PING,SKIP) ATTENTION_FLOAT_STAGE_IMPL(NAME,GROUPS,PAD,PING,SKIP,false,false)
 ATTENTION_FLOAT_STAGE(attention_float_stage8_skip,8,8,false,true)
 #ifdef NATIVE_GEMM_TUNING
+// Two independent 8-row query tiles per SIMD group. Each K/V fragment
+// is loaded once and consumed by both tiles; retain the reference K8
+// accumulation and 16-key online-softmax order for each query.
+template<uint Groups>
+inline void attention_query_pair(device const ushort* q,device const ushort* k,
+    device const ushort* v,device ushort* out,constant Shape& s,uint2 group,
+    uint lane,uint sg,uint tid,threadgroup float4* ks,threadgroup float4* vs){
+    constexpr uint D=128, LD=136, BK=16, NC=2, F=16;
+    constexpr float scale=0.08838834764831845f*1.4426950408889634f;
+    uint h=group.y%s.n,batch=group.y/s.n,base=group.y*s.m*D;
+    uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
+    uint t0=group.x*(Groups*16)+sg*16;
+    simdgroup_matrix<float,8,8> qf[2][F],acc[2][F];
+    float mx[2]={-INFINITY,-INFINITY},sum[2]={0.0f,0.0f};
+    #pragma clang loop unroll(full)
+    for(uint t=0;t<2;t++){
+        uint row=t0+t*8+fm;
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<F;d++){
+            uint ix=base+row*D+d*8+fn;
+            qf[t][d].thread_elements()[0]=row<s.m?bf(q[ix]):0.0f;
+            qf[t][d].thread_elements()[1]=row<s.m?bf(q[ix+1]):0.0f;
+            acc[t][d].thread_elements()[0]=0.0f;acc[t][d].thread_elements()[1]=0.0f;
+        }
+    }
+    for(uint start=0;start<s.m;start+=BK){
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for(uint i=tid;i<BK*D/4;i+=Groups*32){
+            uint key=i/(D/4),col=(i%(D/4))*4,ix=base+(start+key)*D+col;
+            ushort4 a=start+key<s.m?*reinterpret_cast<device const ushort4*>(k+ix):ushort4(0);
+            ushort4 b=start+key<s.m?*reinterpret_cast<device const ushort4*>(v+ix):ushort4(0);
+            ks[key*(LD/4)+col/4]=as_type<float4>(uint4(a)<<16);
+            vs[key*(LD/4)+col/4]=as_type<float4>(uint4(b)<<16);
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        threadgroup float* kt=reinterpret_cast<threadgroup float*>(ks);
+        threadgroup float* vt=reinterpret_cast<threadgroup float*>(vs);
+        simdgroup_matrix<float,8,8> score[2][NC];
+        #pragma clang loop unroll(full)
+        for(uint t=0;t<2;t++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                score[t][j].thread_elements()[0]=0.0f;score[t][j].thread_elements()[1]=0.0f;
+            }
+        }
+        #pragma clang loop unroll(full)
+        for(uint d=0;d<F;d++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                simdgroup_matrix<float,8,8> kk;
+                uint ix=(j*8+fn)*LD+d*8+fm;
+                kk.thread_elements()[0]=kt[ix];kk.thread_elements()[1]=kt[ix+LD];
+                simdgroup_multiply_accumulate(score[0][j],qf[0][d],kk,score[0][j]);
+                simdgroup_multiply_accumulate(score[1][j],qf[1][d],kk,score[1][j]);
+            }
+        }
+        #pragma clang loop unroll(full)
+        for(uint t=0;t<2;t++){
+            float next=mx[t];
+            for(uint j=0;j<NC;j++){
+                uint col=start+j*8+fn;
+                float a=col<s.m?score[t][j].thread_elements()[0]*scale:-INFINITY;
+                float b=col+1<s.m?score[t][j].thread_elements()[1]*scale:-INFINITY;
+                score[t][j].thread_elements()[0]=a;score[t][j].thread_elements()[1]=b;
+                float z=max(a,b);z=max(z,simd_shuffle_xor(z,1));z=max(z,simd_shuffle_xor(z,8));next=max(next,z);
+            }
+            float a=fast::exp2(mx[t]-next),zsum=0.0f;
+            for(uint j=0;j<NC;j++){
+                float p0=fast::exp2(score[t][j].thread_elements()[0]-next),p1=fast::exp2(score[t][j].thread_elements()[1]-next);
+                score[t][j].thread_elements()[0]=p0;score[t][j].thread_elements()[1]=p1;
+                float z=p0+p1;z+=simd_shuffle_xor(z,1);z+=simd_shuffle_xor(z,8);zsum+=z;
+            }
+            sum[t]=fma(sum[t],a,zsum);mx[t]=next;
+            if(!simd_all(a==1.0f)){
+                #pragma clang loop unroll(full)
+                for(uint d=0;d<F;d++){
+                    acc[t][d].thread_elements()[0]*=a;acc[t][d].thread_elements()[1]*=a;
+                }
+            }
+        }
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<NC;j++){
+            #pragma clang loop unroll(full)
+            for(uint d=0;d<F;d++){
+                simdgroup_matrix<float,8,8> vv;
+                uint ix=(j*8+fm)*LD+d*8+fn;
+                vv.thread_elements()[0]=vt[ix];vv.thread_elements()[1]=vt[ix+1];
+                simdgroup_multiply_accumulate(acc[0][d],score[0][j],vv,acc[0][d]);
+                simdgroup_multiply_accumulate(acc[1][d],score[1][j],vv,acc[1][d]);
+            }
+        }
+    }
+    #pragma clang loop unroll(full)
+    for(uint t=0;t<2;t++){
+        uint row=t0+t*8+fm;
+        if(row<s.m){
+            #pragma clang loop unroll(full)
+            for(uint d=0;d<F;d++){
+                uint ix=((batch*s.m+row)*s.n+h)*D+d*8+fn;
+                out[ix]=to_bf(acc[t][d].thread_elements()[0]/sum[t]);
+                out[ix+1]=to_bf(acc[t][d].thread_elements()[1]/sum[t]);
+            }
+        }
+    }
+}
+#define ATTENTION_QUERY_PAIR(NAME,GROUPS) \
+ kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]],device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float4 ks[16*136/4],vs[16*136/4]; \
+ attention_query_pair<GROUPS>(q,k,v,out,s,group,lane,sg,tid,ks,vs); \
+ }
+ATTENTION_QUERY_PAIR(attention_query_pair4,4)
+ATTENTION_QUERY_PAIR(attention_query_pair8,8)
 #define ATTENTION_LANE_STAGE(NAME,GROUPS,TILES,PING,GLOBAL,DIRECT) \
  kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]],device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
  threadgroup float dummy[1]; \

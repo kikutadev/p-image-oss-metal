@@ -419,3 +419,14 @@ tradeoffs; implement independently. Compare actual 8MP layer timings,
 peak memory and exact BF16 words, including padded query/key tails.
 If not faster, keep research-only. MLX remains the sole comparison
 backend; no new model downloads.
+
+- Milestone 49: independently implement 16-query SIMD Attention with
+  shared K/V fragments. Exact padded tails and 4MP/8MP real block
+  output. Slower than baseline: 8MP Attention median 300.577 ms vs
+  929.309/926.154 ms; 4MP 105.753 vs 267.578/322.244 ms. No promotion.
+  Recheck wide-N fragment GEMM in clean sampled load: 8MP eight layers
+  7.51786 -> 7.36336 s (-2.06%), all 42,981,120 output words exact.
+  [Evidence](assets/independent-metal-query-reuse.json). Next qualify
+  wider-N across full 50-layer timestep and full generation, then focus
+  on projection throughput / upstream MLX fidelity. Keep production
+  presets and concise README unchanged until end-to-end qualified.

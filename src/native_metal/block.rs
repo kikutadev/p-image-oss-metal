@@ -97,6 +97,8 @@ pub(super) struct Pipelines {
     #[cfg(test)]
     attention_test_groups: u32,
     #[cfg(test)]
+    attention_test_queries: u32,
+    #[cfg(test)]
     phase_profile: bool,
     attention_wide: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
@@ -176,6 +178,8 @@ impl Pipelines {
             attention_lane_pack: None,
             #[cfg(test)]
             attention_test_groups: 8,
+            #[cfg(test)]
+            attention_test_queries: 64,
             #[cfg(test)]
             phase_profile: false,
             attention_wide: p("attention_wide1_g8")?,
@@ -1740,6 +1744,11 @@ impl Runtime {
         self.core.attention_test_override = true;
         self.core.attention_register8 = candidate;
         self.core.attention_test_groups = groups;
+        self.core.attention_test_queries = groups * 8;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_attention_queries_for_test(&mut self, queries: u32) {
+        self.core.attention_test_queries = queries;
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn replace_checked_attention_for_test(
@@ -3353,7 +3362,11 @@ impl Runtime {
                     let g = 8;
                     #[cfg(test)]
                     let g = self.core.attention_test_groups;
-                    (&self.core.attention_register8, g * 8, u64::from(g * 32))
+                    #[cfg(not(test))]
+                    let q = g * 8;
+                    #[cfg(test)]
+                    let q = self.core.attention_test_queries;
+                    (&self.core.attention_register8, q, u64::from(g * 32))
                 } else if shared {
                     (&self.core.attention_shared4, 32, 128)
                 } else {
@@ -4641,13 +4654,15 @@ mod tests {
                     .map_err(anyhow::Error::msg)
             };
             let pack = p("attention_pack_lane")?;
-            let trials = [
-                (p("attention_lane8")?, 8, false),
-                (p("attention_lane4")?, 4, false),
-                (p("attention_global_lane8")?, 8, true),
-                (p("attention_global_lane4")?, 4, true),
-                (p("attention_direct_lane8")?, 8, true),
-                (p("attention_direct_lane4")?, 4, true),
+            let trials: [(ComputePipelineState, u32, u32, bool); 8] = [
+                (p("attention_lane8")?, 8, 64, false),
+                (p("attention_lane4")?, 4, 32, false),
+                (p("attention_global_lane8")?, 8, 64, true),
+                (p("attention_global_lane4")?, 4, 32, true),
+                (p("attention_direct_lane8")?, 8, 64, true),
+                (p("attention_direct_lane4")?, 4, 32, true),
+                (p("attention_query_pair4")?, 4, 64, false),
+                (p("attention_query_pair8")?, 8, 128, false),
             ];
             for m in [1u32, 15, 16, 17, 31, 33, 65, 129] {
                 let heads = 2;
@@ -4685,7 +4700,7 @@ mod tests {
                         256,
                     )
                 })?;
-                for (p, g, global) in &trials {
+                for (p, g, queries, global) in &trials {
                     if *global {
                         gpu.submit(|cb| {
                             Runtime::encode_offsets(
@@ -4693,7 +4708,7 @@ mod tests {
                                 p,
                                 (&[&qb, &scratch, &scratch, &b], &[0, 0, bytes, 0]),
                                 shape,
-                                groups(m.div_ceil(g * 8), n),
+                                groups(m.div_ceil(*queries), n),
                                 u64::from(g * 32),
                             )
                         })?;
@@ -4702,14 +4717,14 @@ mod tests {
                             p,
                             &[&qb, &kb, &vb, &b],
                             shape,
-                            groups(m.div_ceil(g * 8), n),
+                            groups(m.div_ceil(*queries), n),
                             u64::from(g * 32),
                         )?;
                     }
                     assert_eq!(
                         read_words(&a),
                         read_words(&b),
-                        "lane attention mismatch {m}, {g}, {global}"
+                        "lane attention mismatch {m}, {g}, {queries}, {global}"
                     );
                 }
             }

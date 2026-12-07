@@ -711,3 +711,28 @@ completed in 43.49 s (0.798 GiB footprint,
 This isolates the composition difference to upstream latent generation,
 not the VAE. The precise source (conditioning, noise, or DiT arithmetic)
 requires further stage-wise comparison.
+
+### Exact query-tile reuse and wider-N recheck
+
+The existing [Metal FlashAttention clone](https://github.com/philipturner/metal-flash-attention/tree/8671cddc38f19a6eadb804dee6a3ca2954b8bf32)
+was reviewed for register pressure and operand caching. The new research
+kernel independently holds two 8-row query fragments per SIMD, reusing
+K and V operands while retaining the original FP32 accumulation and
+16-key softmax ordering. No extra device scratch. Both new variants
+match all BF16 output words and padded-key/query, multi-head/batch tests.
+
+| Workload | Baseline Attention / layer | Pair, 4 SIMD groups | Pair, 8 SIMD groups |
+| --- | ---: | ---: | ---: |
+| 4MP, 4171 tokens | 105.753 ms | 267.578 ms | 322.244 ms |
+| 8MP, 7995 tokens | 300.577 ms | 929.309 ms | 926.154 ms |
+
+Symmetric two-layer trials; medians of each trial's layer mean. Memory
+varied between runs. Register pressure is a plausible explanation, not
+a measured spill count. Do not select either pair variant.
+
+Existing wider-N fragment GEMM was retested with 8MP eight-layer ABBA
+trials and no known competing renderer sampled. Wall medians
+7.51786 -> 7.36336 s (2.06% shorter); all 42,981,120 words exact.
+Combined process peak footprint 3.851 GiB, RSS 2.757 GiB; not
+route-specific. Full-timestep/render qualification remains open.
+[Raw paired measurements](../assets/independent-metal-query-reuse.json).
