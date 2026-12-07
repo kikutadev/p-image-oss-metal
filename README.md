@@ -1,6 +1,8 @@
 # P-Image-OSS Metal
 
-Independent Rust / Metal text-to-image inference on Apple silicon.
+**Native Rust / Metal image generation on Apple silicon — no MLX runtime.**
+
+4MP in about 191 seconds on M1 Max, or 1.71 GiB peak physical footprint in Low Memory mode. Both Q4 modes reproduce the same reference output.
 
 [日本語](README.ja.md)
 
@@ -22,11 +24,13 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | BF16 | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Q4 Fast (SIMD fragments) | 1664 × 2432 | 189.90 s | 2.38 GiB | 4.97 GiB | 10.86 GiB |
+| Q4 Fast (SIMD fragments) | 1664 × 2432 | 190.81 s | 2.40 GiB | 2.06 GiB | 10.86 GiB |
 | Q4 Low Memory (GPU prefetch) | 1664 × 2432 | 300.74 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-4MP rows use the same input; Q4 Fast and BF16 were measured before direct decoder reads; Q4 Low Memory uses the new loader. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
+4MP rows use the same input; Q4 Fast and Q4 Low Memory use direct decoder reads; BF16 was measured before that change. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
+
+**Metal vs our earlier Rust/MLX engine (same 4MP G64 Q4 workload):** 191.24 s vs 330.74 s elapsed, about 1.73× observed throughput; luminance SSIM 0.975 against the MLX reference. Separate sessions, not a controlled speed ratio.
 
 ## Actual performance comparison
 
@@ -38,24 +42,24 @@ Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint
 
 Apple silicon Mac, stable Rust (2024 edition), a working macOS developer toolchain and the Hugging Face CLI (`hf`) for downloading the models. Allow about 52 GiB for the original model components and another 11 GiB for Q4 conversion, plus temporary download/build space.
 
-From this source checkout:
+Read the [model licenses](#license) before setup. Install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) if needed, then:
 
 ```sh
+git clone https://github.com/kikutadev/p-image-oss-metal.git
+cd p-image-oss-metal
 cargo install --path . --locked
-p-image-oss-metal --version
-p-image-oss-metal setup --accept-license
-p-image-oss-metal status
-p-image-oss-metal generate "A snowy forest" --preset bf16 --size 1664x2432 --seed 42 -o forest.png
+p-image-oss-metal setup --model q4 --accept-license
+p-image-oss-metal ui
 ```
 
-Read both model licenses before passing `--accept-license`. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
+Choose **Q4 Fast** or **Q4 Low Memory** in Inference Mode. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
 
-**Q4:** convert the publisher BF16 weights locally with `p-image-oss-metal setup --model q4 --accept-license`. The original checkpoint is retained. Compatible existing G64 checkpoints can also be reused. No weights are bundled. [Conversion measurements](docs/benchmarks.md).
+Q4 setup converts publisher BF16 weights locally and retains the original checkpoint. For BF16-only installation, omit `--model q4`. Compatible existing G64 checkpoints can also be reused. No weights are bundled. [Conversion measurements](docs/benchmarks.md).
 
 ## Local UI and CLI
 
 ```sh
-p-image-oss-metal ui
+p-image-oss-metal generate "A snowy forest" --preset q4-fast --size 1664x2432 --seed 42 -o forest.png
 p-image-oss-metal presets
 p-image-oss-metal benchmarks
 p-image-oss-metal gallery list

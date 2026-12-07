@@ -639,3 +639,39 @@ were exercised in the real browser. These are functional smoke tests, not
 license/config file downloads succeeded; full fresh weight download was
 not run. The 4MP Q4 Fast retry aborted with a Metal GPU hang while H3 and
 Anima were active; no image or performance claim for this retry.
+
+### Current 4MP Metal vs historical Rust/MLX
+
+Same 1664×2432 prompt, seed 42, G64 Q4 DiT weights, eight steps, complete
+prompt-to-PNG. Current `3a83540` Metal output and latent match the previous
+Metal reference SHA-256 exactly; that reference was compared against the
+saved MLX PNG (SSIM 0.974609, PSNR 30.90 dB, latent cosine 0.997459).
+[Current evidence](../assets/independent-metal-v01-qa.json) ·
+[Historical reference](../assets/independent-metal-benchmark.json).
+
+| Backend | Elapsed wall | Peak footprint | Peak RSS |
+| --- | ---: | ---: | ---: |
+| Rust/MLX Fast (historical) | 330.74 s | 2.386 GiB | 1.063 GiB |
+| Rust/Metal Q4 Fast (current) | 191.24 s | 2.395 GiB | 2.065 GiB |
+
+Metal is 1.73× the observed historical throughput; footprint is similar
+and RSS is higher than MLX. Separate sessions, not an isolated comparative
+benchmark. The earlier Metal Q4 Fast run had 4.966 GiB RSS; this run
+reduces RSS by 58.4% while preserving the Q4 output. No inference RAM
+requirement or artistic superiority is inferred from these numbers.
+
+For the next matched run, reuse the prompt in `independent-metal-benchmark.json`
+and the same local Q4 model directory. Run the two engines sequentially,
+with `/usr/bin/time -l`, recording process footprint/RSS and system load.
+The previous MLX command used `advanced generate DIFFUSERS_ROOT CHECKPOINT
+PROMPT 1664 2432 42 OUTPUT.png --latent-output OUTPUT.npy --prefetch-weights
+--defer-chunks --cache-mib 512 --schedule-decoder --pipeline-blocks 4
+--expand-q4`. Compare output PNGs with `native_image_compare`.
+The publisher's [Diffusers pipeline](https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/README.md)
+also documents MPS offload and disabling prompt upsampling for a fixed
+prompt. Python dependencies and original Diffusers transformer shards
+are not present in the current test layout. The pinned transformer index
+reports 66.28 GB across seven weight shards and 638 keys; the available
+Comfy checkpoint is 40.47 GB with a different tensor layout (532 keys,
+BF16 and FP32). Verify mapping/precision rather than treating the two
+files as interchangeable. No Python result is claimed.

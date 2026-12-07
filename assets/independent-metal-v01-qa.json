@@ -158,6 +158,151 @@
   },
   "limitations": [
     "GUI smoke resolution is not a high-resolution benchmark.",
-    "Latest full 4MP/8MP render matrix and clean full weight download remain unqualified."
-  ]
+    "Current Q4 Fast 4MP rerender passed; remaining latest-build full 8MP/BF16 matrix and full fresh weight download are unqualified.",
+    "MLX timings are historical, not a controlled matched-load test."
+  ],
+  "q4_fast_4mp_retest_success": {
+    "condition_seconds": 2.18542875,
+    "decode_seconds": 23.04033125,
+    "denoise_seconds": 165.036614875,
+    "evaluated_layers": 400,
+    "height": 2432,
+    "max_rss_bytes": 2217263104,
+    "memory_high_water_by_stage": {
+      "condition": {
+        "max_rss_bytes": 687390720,
+        "peak_footprint_bytes": 1026114976
+      },
+      "decode": {
+        "max_rss_bytes": 2217263104,
+        "peak_footprint_bytes": 2571749440
+      },
+      "denoise": {
+        "max_rss_bytes": 2217263104,
+        "peak_footprint_bytes": 2527155792
+      }
+    },
+    "peak_footprint_bytes": 2571749440,
+    "prepare_seconds": 0.142773542,
+    "q4_cpu_mode": 5,
+    "q4_prefetch": false,
+    "request_seconds": 190.807004,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 42,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      20.64997025,
+      20.637922042,
+      20.585690917,
+      20.594350125,
+      20.599318625,
+      20.602012833,
+      20.614093959,
+      20.600931625
+    ],
+    "tokens": 83,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 117,
+    "width": 1664,
+    "build": "3a83540",
+    "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+    "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672",
+    "exact_to_prior_q4": true,
+    "wall_seconds": 191.24,
+    "start_memory_free_percent": 88,
+    "other_gpu_generation_at_start": false,
+    "visual_review": "Portrait with coherent face, fine hair, embroidery, bouquet and lighting; one image, not a broad aesthetic assessment."
+  },
+  "historical_mlx_comparison": {
+    "scope": "Same Mac, prompt, seed, resolution, G64 Q4 checkpoint, 8 steps, prompt to PNG. Separate sessions; not controlled or external benchmark. Current PNG and latent hashes match the prior Metal render that was compared against this MLX PNG.",
+    "source": "independent-metal-benchmark.json",
+    "reference_profile": "Rust/MLX fast, streamed Q4 expansion, prefetch, pipeline blocks 4, row/query chunks 512, scheduled decoder",
+    "reference": {
+      "active_after_denoise_bytes": 1523712,
+      "cache_mib": 512,
+      "condition_peak_mlx_bytes": 778338892,
+      "condition_seconds": 1.950739208,
+      "decode_peak_mlx_bytes": 1073209408,
+      "decode_seconds": 52.655922334,
+      "defer_chunks": true,
+      "denoise_peak_mlx_bytes": 1839998532,
+      "denoise_seconds": 276.039098916,
+      "expand_q4": true,
+      "expanded_cache_mib": 0,
+      "height": 2432,
+      "peak_mlx_bytes": 1839998532,
+      "pipeline_blocks": 4,
+      "prefetch": true,
+      "preprocess_peak_mlx_bytes": 0,
+      "preprocess_seconds": 2.08e-07,
+      "query_chunk": 512,
+      "reference_count": 0,
+      "reference_peak_mlx_bytes": 0,
+      "reference_seconds": 1.959e-06,
+      "refine_steps": 0,
+      "request_seconds": 330.705884375,
+      "resident_mib": 0,
+      "row_chunk": 512,
+      "schedule_decoder": true,
+      "seconds": 330.650362917,
+      "seed": 42,
+      "steps": 8,
+      "tokens": 83,
+      "vae_parallel": null,
+      "width": 1664,
+      "wall_seconds": 330.74,
+      "peak_footprint_bytes": 2561674984,
+      "max_rss_bytes": 1141391360
+    },
+    "reference_png_sha256": "d91b3a7e4029ce6a5dad8e4b105a50c5edeb02580bb6405f8e39bbd168995285",
+    "quality": {
+      "exact_pixels_percent": 7.9675589495824894,
+      "height": 2432,
+      "luma_ssim": 0.974608997955076,
+      "max_channel_error": 226,
+      "p95_channel_error": 12,
+      "p99_channel_error": 30,
+      "pixels": 4046848,
+      "psnr_db": 30.901800386669773,
+      "rgb_mae": 3.0523921333343877,
+      "rgb_rmse": 7.268589813215536,
+      "width": 1664,
+      "within_2_rgb_levels_percent": 60.409558253732285
+    },
+    "latent_quality": {
+      "elements": 379392,
+      "relative_l2": 0.07129521035585477,
+      "cosine_similarity": 0.997458616377994,
+      "mean_abs": 0.0384989837199769,
+      "max_abs": 1.5916742086410522
+    },
+    "observed_wall_ratio": 1.7294499058774315,
+    "observed_request_ratio": 1.7331957288894908,
+    "python_mps": "Not measured. Publisher supports MPS/offload; local Python dependencies and original Diffusers transformer shards are absent. Do not substitute Q4 Metal vs BF16 Python for a precision-matched speed claim.",
+    "python_preflight": {
+      "publisher_revision": "e6030847022639fea1ca0a52cf7f945ba5ae8d07",
+      "transformer_bytes": 66280430080,
+      "transformer_weight_shards": 7,
+      "transformer_index_keys": 638,
+      "comfy_checkpoint_bytes": 40468411160,
+      "comfy_tensor_keys": 532,
+      "status": "Metadata and index downloaded and inspected; tensor layouts differ. Need mapping/precision validation before claiming BF16 parity. Full download not performed; about 83 GiB available, and other GPU workloads were running."
+    }
+  }
 }

@@ -24,7 +24,7 @@
   {
     "id": "q4-fast",
     "label": "Q4 Fast",
-    "description": "Q4 with barrier-free SIMD fragment GEMM and shared FP32 Attention. No resident cache. 4MP / 8 steps: 189.90 s, 2.38 GiB peak physical footprint; exact Q4 PNG and latent.",
+    "description": "Q4 with barrier-free SIMD fragment GEMM and shared FP32 Attention. 4MP / 8 steps: 190.81 s, 2.40 GiB peak footprint, 2.06 GiB RSS; exact Q4 PNG and latent.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",

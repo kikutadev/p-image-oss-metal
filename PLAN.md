@@ -63,9 +63,13 @@ model checks passed; no MLX/Python/Node linkage. Real browser generation,
 2× refinement, preset/custom selection, cancellation, gallery and both
 model verification actions passed; screenshot refreshed. Pinned HF
 revisions resolve and small files downloaded. Full new weight download
-not performed. Latest 4MP Q4 Fast attempt failed with GPU Hang while
-H3/Anima were active; do not claim final 4MP/8MP qualification. Existing
-full-render evidence remains valid for its recorded builds.
+not performed. The first 4MP Q4 Fast attempt failed with GPU Hang during H3/Anima;
+subsequent 3a83540 rerun completed in 190.807 s, 2.395 GiB footprint,
+2.065 GiB RSS, exact PNG and latent. Prior MLX 330.74 s wall vs current
+191.24 s wall is a same-workload historical comparison, not matched load.
+The same Metal image was compared to MLX (SSIM 0.974609). Python MPS
+baseline still unmeasured (missing dependencies/transformer shards).
+Current full 8MP and BF16 retests remain open. main is the only branch.
 [QA evidence](assets/independent-metal-v01-qa.json).
 
 Post-release research (not release gates):

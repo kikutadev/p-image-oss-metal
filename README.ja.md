@@ -1,6 +1,8 @@
 # P-Image-OSS Metal
 
-Apple Silicon向けの独立Rust / Metal画像生成エンジン。
+**Apple Silicon向け、MLX不要のRust / Metal画像生成エンジン。**
+
+M1 Maxで4MPを約191秒。省メモリ設定ではピーク物理メモリ1.71GiB。同じQ4出力を維持したまま、速度とメモリを選べます。
 
 [English](README.md)
 
@@ -22,11 +24,13 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |
 | --- | --- | ---: | ---: | ---: | ---: |
 | BF16 | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Q4 Fast (SIMD fragments) | 1664 × 2432 | 189.90秒 | 2.38 GiB | 4.97 GiB | 10.86 GiB |
+| Q4 Fast (SIMD fragments) | 1664 × 2432 | 190.81秒 | 2.40 GiB | 2.06 GiB | 10.86 GiB |
 | Q4 Low Memory (GPU先読み) | 1664 × 2432 | 300.74秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-同一4MP入力の実測。BF16・Q4 FastはVAE読み込み改善前、Q4 Low Memoryは改善後の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
+同一4MP入力の実測。Q4 Fast・Q4 Low MemoryはVAE読み込み改善後、BF16は改善前の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
+
+**自作の旧Rust/MLX版との比較（同一4MP・Q4重み）:** 旧Rust/MLX Fastの330.74秒に対し、最新Metalは191.24秒（外部計測の経過時間）。約1.73倍の処理速度。基準MLX画像との輝度SSIMは0.975。別セッションでの実測のため、同一負荷での速度保証ではありません。
 
 ## 実際の設定比較画面
 
@@ -38,24 +42,24 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 Apple Silicon Mac、Rust安定版（2024 edition対応）、macOS開発ツール、モデル取得用のHugging Face CLI（`hf`）が必要です。モデル一式に約52GiB、Q4変換には追加で約11GiBと、ダウンロード・ビルド用の作業容量を確保してください。
 
-ソースのチェックアウト先で実行します。
+[モデルライセンス](#ライセンス)を確認し、必要なら[Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli)を導入してから実行します。
 
 ```sh
+git clone https://github.com/kikutadev/p-image-oss-metal.git
+cd p-image-oss-metal
 cargo install --path . --locked
-p-image-oss-metal --version
-p-image-oss-metal setup --accept-license
-p-image-oss-metal status
-p-image-oss-metal generate "A snowy forest" --preset bf16 --size 1664x2432 --seed 42 -o forest.png
+p-image-oss-metal setup --model q4 --accept-license
+p-image-oss-metal ui
 ```
 
-モデルライセンスを読んでから同意してください。固定リビジョンのBF16を取得します。必要に応じて`P_IMAGE_HF_CLI`で実行ファイルを指定できます。モデルの既定保存先はMetal専用のApplication Support内です。既存の互換モデルは`P_IMAGE_MODEL_DIR`または`--model-dir DIR`で利用できます。`setup --verify-only`はファイルと主要な投影層を検査します。
+GUIのInference Modeで **Q4 Fast** または **Q4 Low Memory** を選択します。固定リビジョンのBF16を取得します。必要に応じて`P_IMAGE_HF_CLI`で実行ファイルを指定できます。モデルの既定保存先はMetal専用のApplication Support内です。既存の互換モデルは`P_IMAGE_MODEL_DIR`または`--model-dir DIR`で利用できます。`setup --verify-only`はファイルと主要な投影層を検査します。
 
 **Q4について：** `p-image-oss-metal setup --model q4 --accept-license` でBF16からG64 Q4へローカル変換します。元のBF16は保持します。既存の互換G64チェックポイントも利用できます。[変換の実測と再現方法](docs/benchmarks.md)。
 
 ## GUI・CLI
 
 ```sh
-p-image-oss-metal ui
+p-image-oss-metal generate "A snowy forest" --preset q4-fast --size 1664x2432 --seed 42 -o forest.png
 p-image-oss-metal presets
 p-image-oss-metal benchmarks
 p-image-oss-metal gallery list

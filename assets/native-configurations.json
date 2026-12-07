@@ -6,7 +6,7 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "4MP full 8-step generation. Q4 Low Memory: direct VAE reads; Q4 Fast and BF16 measured before decoder loading change. Separate sessions and different GPU load; no controlled full-render speed ranking. BF16 Reuse is approximate.",
+      "scope": "4MP full 8-step generation. Q4 Fast and Q4 Low Memory: direct VAE reads; BF16 measured before loader change. Separate sessions and varying GPU load. BF16 Reuse is approximate.",
       "reference": "SSIM vs original BF16 image; both Q4 presets use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
@@ -51,12 +51,12 @@
             "reuse_max_rel_l2": null,
             "q4_preparation": "fragment"
           },
-          "seconds": 189.902764375,
-          "footprint_bytes": 2556184688,
-          "rss_bytes": 5331910656,
+          "seconds": 190.807004,
+          "footprint_bytes": 2571749440,
+          "rss_bytes": 2217263104,
           "ssim": 0.7025700242711873,
-          "source": "independent-metal-simd-fragments.json",
-          "note": "All 400 DiT layers; reference Q4 PNG and latent match SHA-256. Separate-session measurement.",
+          "source": "independent-metal-v01-qa.json",
+          "note": "Latest full 400-layer render; same Q4 PNG and latent byte-for-byte. Prior 189.90 s before direct VAE reads. Separate-session measurement.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
