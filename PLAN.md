@@ -69,7 +69,10 @@ subsequent 3a83540 rerun completed in 190.807 s, 2.395 GiB footprint,
 with H3 overlapping steps 4–8. Earlier quiet-start Metal 191.24 s;
 1.24x observed throughput across sessions, not matched load. Both backends
 exact to their own earlier references, cross-backend SSIM 0.974609.
-Current full 8MP and BF16 retests remain open. main is the only branch.
+8MP MLX Q4 reference completed: 3456x2304, seed 173, 516.82 s wall,
+2.996 GiB footprint and 1.120 GiB RSS, no other known renderer sampled.
+The sequential Metal Q4 run is started but has not yet been qualified.
+Current full 8MP Metal and BF16 retests remain open. main is the only branch.
 [QA evidence](assets/independent-metal-v01-qa.json).
 
 Post-release research (not release gates):
