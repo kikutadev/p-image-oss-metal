@@ -1,4 +1,4 @@
-//! Compare full-resolution RGB output without resizing or color conversion beyond RGB8.
+//! Compare full-resolution RGB output and normalized MLX/Metal latents.
 use anyhow::{Result, ensure};
 use std::path::Path;
 
@@ -67,8 +67,109 @@ fn checked_region((width, height): (u32, u32), region: [u32; 4]) -> Result<[u32;
     Ok(region)
 }
 
+// MLX writes a C-contiguous little-endian float32 NPY (1,24,1,H,W).
+// Metal writes patch-major raw float32 [H/2 * W/2, 96]. These are
+// the same normalized latent values in different layouts.
+fn latent_dimensions(width: usize, height: usize) -> Result<(usize, usize)> {
+    ensure!(
+        [width, height]
+            .iter()
+            .all(|&n| (32..=8192).contains(&n) && n.is_multiple_of(32)),
+        "image dimensions must be multiples of 32, between 32 and 8192"
+    );
+    Ok((height / 16, width / 16))
+}
+
+fn mlx_payload(bytes: &[u8], h: usize, w: usize) -> Result<&[u8]> {
+    ensure!(
+        bytes.len() >= 10 && &bytes[..8] == b"\x93NUMPY\x01\x00",
+        "expected MLX NPY v1.0"
+    );
+    let len = u16::from_le_bytes([bytes[8], bytes[9]]) as usize;
+    ensure!(bytes.len() >= 10 + len, "truncated NPY header");
+    let header: String = std::str::from_utf8(&bytes[10..10 + len])?
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    ensure!(
+        header.contains("'descr':'<f4'") && header.contains("'fortran_order':False"),
+        "expected C-contiguous little-endian float32 NPY"
+    );
+    let shape = header
+        .split_once("'shape':(")
+        .and_then(|(_, s)| s.split_once(')'))
+        .map(|(s, _)| s)
+        .ok_or_else(|| anyhow::anyhow!("missing NPY shape"))?;
+    let shape = shape
+        .trim_end_matches(',')
+        .split(',')
+        .map(str::parse::<usize>)
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    ensure!(
+        shape == [1, 24, 1, h, w],
+        "unexpected NPY latent shape: {shape:?}"
+    );
+    Ok(&bytes[10 + len..])
+}
+
+fn latent_metrics(mlx: &[u8], metal: &[u8], h: usize, w: usize) -> Result<serde_json::Value> {
+    ensure!(
+        h > 0 && w > 0 && h.is_multiple_of(2) && w.is_multiple_of(2),
+        "invalid latent dimensions"
+    );
+    let count = 24 * h * w;
+    ensure!(
+        mlx.len() == count * 4 && metal.len() == count * 4,
+        "latent byte count does not match dimensions"
+    );
+    let at = |bytes: &[u8], index: usize| {
+        f64::from(f32::from_le_bytes(
+            bytes[index * 4..index * 4 + 4].try_into().unwrap(),
+        ))
+    };
+    let (mut norm_a, mut norm_b, mut dot, mut squared, mut abs, mut max) =
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0f64);
+    for c in 0..24 {
+        for y in 0..h {
+            for x in 0..w {
+                let a = at(mlx, (c * h + y) * w + x);
+                let b = at(
+                    metal,
+                    (y / 2 * (w / 2) + x / 2) * 96 + c * 4 + (y % 2) * 2 + x % 2,
+                );
+                ensure!(a.is_finite() && b.is_finite(), "nonfinite latent value");
+                let d = (a - b).abs();
+                norm_a += a * a;
+                norm_b += b * b;
+                dot += a * b;
+                squared += d * d;
+                abs += d;
+                max = max.max(d);
+            }
+        }
+    }
+    ensure!(norm_a > 0.0 && norm_b > 0.0, "zero-norm latent");
+    Ok(
+        serde_json::json!({"elements":count,"relative_l2":(squared/norm_a).sqrt(),"cosine_similarity":dot/(norm_a*norm_b).sqrt(),"mean_abs":abs/count as f64,"max_abs":max,"layout":"MLX NCTHW vs Metal 2x2 patch-major, compared in NCTHW order"}),
+    )
+}
+
 fn main() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args.first().is_some_and(|a| a == "--latent") {
+        ensure!(
+            args.len() == 5,
+            "usage: native_image_compare --latent MLX.npy METAL.f32 IMAGE_WIDTH IMAGE_HEIGHT"
+        );
+        let (h, w) = latent_dimensions(args[3].parse()?, args[4].parse()?)?;
+        let mlx = std::fs::read(&args[1])?;
+        let metal = std::fs::read(&args[2])?;
+        println!(
+            "{}",
+            latent_metrics(mlx_payload(&mlx, h, w)?, &metal, h, w)?
+        );
+        return Ok(());
+    }
     ensure!(
         args.len() == 2 || args.len() == 6,
         "usage: native_image_compare REFERENCE_PNG CANDIDATE_PNG [X Y WIDTH HEIGHT]"
@@ -167,6 +268,40 @@ mod tests {
         ] {
             assert!(checked_region((100, 200), bad).is_err());
         }
+    }
+    #[test]
+    fn compare_patchified_latent() -> Result<()> {
+        let (h, w) = latent_dimensions(64, 32)?;
+        let planar: Vec<u8> = (0..24 * h * w)
+            .flat_map(|n| (n as f32 + 1.).to_le_bytes())
+            .collect();
+        let mut patch = vec![];
+        for y in (0..h).step_by(2) {
+            for x in (0..w).step_by(2) {
+                for c in 0..24 {
+                    for dy in 0..2 {
+                        for dx in 0..2 {
+                            let n = (c * h + y + dy) * w + x + dx;
+                            patch.extend_from_slice(&planar[n * 4..n * 4 + 4]);
+                        }
+                    }
+                }
+            }
+        }
+        let header = format!(
+            "{{'descr': '<f4', 'fortran_order': False, 'shape': (1, 24, 1, {h}, {w}, )}}\n"
+        );
+        let mut npy = b"\x93NUMPY\x01\x00".to_vec();
+        npy.extend_from_slice(&(header.len() as u16).to_le_bytes());
+        npy.extend_from_slice(header.as_bytes());
+        npy.extend_from_slice(&planar);
+        let v = latent_metrics(mlx_payload(&npy, h, w)?, &patch, h, w)?;
+        assert_eq!(v["relative_l2"], 0.0);
+        assert_eq!(v["cosine_similarity"], 1.0);
+        assert!(mlx_payload(&npy, w, h).is_err());
+        assert!(latent_metrics(&planar, &patch[..patch.len() - 4], h, w).is_err());
+        assert!(latent_dimensions(63, 32).is_err());
+        Ok(())
     }
     #[test]
     fn structural_similarity_identity() {

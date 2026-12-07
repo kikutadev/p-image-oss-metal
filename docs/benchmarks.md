@@ -674,7 +674,8 @@ scripts/compare-mlx.sh MLX_BIN METAL_BIN MODEL_DIR 1664 2432 42 \
 ```
 
 The script uses MLX Fast settings, sequential full generation, external
-wall time, peak footprint/RSS, full-resolution SSIM/PSNR and output hashes.
+wall time, peak footprint/RSS, full-resolution SSIM/PSNR, latent cosine
+similarity / relative L2 after layout alignment, and output hashes.
 Run on an otherwise quiet Mac and inspect the sampled load log before
 comparing timings. Change dimensions and seed for an 8MP workload or use
 `q4-low-memory` to measure the low-memory route. Only the existing Rust/MLX
