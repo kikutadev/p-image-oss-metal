@@ -21,12 +21,12 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Quality (BF16) | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Speed (Q4 SIMD fragments) | 1664 × 2432 | 189.90秒 | 2.38 GiB | 4.97 GiB | 10.86 GiB |
-| Compact (Q4 GPU先読み) | 1664 × 2432 | 300.74秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
+| BF16 | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
+| Q4 Fast (SIMD fragments) | 1664 × 2432 | 189.90秒 | 2.38 GiB | 4.97 GiB | 10.86 GiB |
+| Q4 Low Memory (GPU先読み) | 1664 × 2432 | 300.74秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-同一4MP入力の実測。Quality・SpeedはVAE読み込み改善前、Compactは改善後の計測です。異なる実行環境・負荷の測定値を含みます。SpeedとCompactは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
+同一4MP入力の実測。BF16・Q4 FastはVAE読み込み改善前、Q4 Low Memoryは改善後の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
 
 ## 実際の設定比較画面
 
@@ -45,7 +45,7 @@ cargo install --path . --locked
 p-image-oss-metal --version
 p-image-oss-metal setup --accept-license
 p-image-oss-metal status
-p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --seed 42 -o forest.png
+p-image-oss-metal generate "A snowy forest" --preset bf16 --size 1664x2432 --seed 42 -o forest.png
 ```
 
 モデルライセンスを読んでから同意してください。固定リビジョンのBF16を取得します。必要に応じて`P_IMAGE_HF_CLI`で実行ファイルを指定できます。モデルの既定保存先はMetal専用のApplication Support内です。既存の互換モデルは`P_IMAGE_MODEL_DIR`または`--model-dir DIR`で利用できます。`setup --verify-only`はファイルと主要な投影層を検査します。
@@ -64,11 +64,11 @@ p-image-oss-metal gallery list
 GUIはループバック上で起動し、画像生成・進捗・キャンセル・ギャラリー・実測設定比較・latent高解像度化を利用できます。
 
 ```sh
-p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
-p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
+p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
+p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
 ```
 
-QualityはBF16、SpeedはQ4 SIMD fragment行列演算・常駐なし（新規生成・latent再拡散対応）、Compactは物理メモリを抑えたGPU先読みQ4です。SpeedとCompactは同一のQ4出力を確認済み。Customでは各性能オプションを個別に設定できます。Draft（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
+BF16は元の重み精度を維持し、Q4 FastはQ4 SIMD fragment行列演算・常駐なし（新規生成・生成済み画像の拡大・描き込み対応）、Q4 Low Memoryは物理メモリを抑えたGPU先読みQ4です。Q4 FastとQ4 Low Memoryは同一のQ4出力を確認済み。Customでは各性能オプションを個別に設定できます。BF16 Reuse（残差再利用）は出力が変わる実験設定です。任意画像の編集・参照画像エンコードには未対応です。
 
 ## ライセンス
 

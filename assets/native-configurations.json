@@ -6,12 +6,12 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "4MP full 8-step generation. Compact: direct VAE reads; Speed and Quality measured before decoder loading change. Separate sessions and different GPU load; no controlled full-render speed ranking. Draft approximate.",
-      "reference": "SSIM vs original BF16 image; Speed and Compact both use G64 Q4. Checkpoint capacity is not RAM.",
+      "scope": "4MP full 8-step generation. Q4 Low Memory: direct VAE reads; Q4 Fast and BF16 measured before decoder loading change. Separate sessions and different GPU load; no controlled full-render speed ranking. BF16 Reuse is approximate.",
+      "reference": "SSIM vs original BF16 image; both Q4 presets use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
-          "id": "quality",
-          "label": "Quality",
+          "id": "bf16",
+          "label": "BF16",
           "settings": {
             "model": "bf16",
             "profile": "fast",
@@ -36,8 +36,8 @@
           "checkpoint_gib": 37.68914487212896
         },
         {
-          "id": "speed",
-          "label": "Speed",
+          "id": "q4-fast",
+          "label": "Q4 Fast",
           "settings": {
             "model": "q4",
             "profile": "fast",
@@ -63,8 +63,8 @@
           "checkpoint_gib": 10.862402874976397
         },
         {
-          "id": "compact",
-          "label": "Compact",
+          "id": "q4-low-memory",
+          "label": "Q4 Low Memory",
           "settings": {
             "model": "q4",
             "profile": "balanced",
@@ -89,8 +89,8 @@
           "checkpoint_gib": 10.862402874976397
         },
         {
-          "id": "draft",
-          "label": "Draft (approximate)",
+          "id": "bf16-reuse",
+          "label": "BF16 Reuse (experimental)",
           "settings": {
             "model": "bf16",
             "profile": "fast",
@@ -125,12 +125,12 @@
       "height": 2432,
       "operation": "generate",
       "steps": 8,
-      "scope": "Full actual GUI Quality run with concurrent H3/Anima. Not a matched speed comparison; previous Q4 measurements remain in Curated presets.",
+      "scope": "Full actual GUI BF16 run with concurrent H3/Anima. Not a matched speed comparison; previous Q4 measurements remain in Curated presets.",
       "reference": "BF16 reference PNG and latent byte-identical.",
       "rows": [
         {
           "id": "quality-release",
-          "label": "Quality · GUI release validation",
+          "label": "BF16 · GUI release validation",
           "settings": {
             "model": "bf16",
             "profile": "fast",

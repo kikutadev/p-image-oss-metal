@@ -7,7 +7,7 @@
 <text x="418" y="105" font-size="15" fill="#b6c1d2">Physical footprint</text>
 <text x="614" y="105" font-size="15" fill="#b6c1d2">Peak RSS</text>
 <text x="810" y="105" font-size="15" fill="#b6c1d2">DiT weights</text>
-<circle cx="39" cy="137" r="5" fill="#76b9ff"/><text x="52" y="142" font-size="17" font-weight="600">Quality · BF16</text>
+<circle cx="39" cy="137" r="5" fill="#76b9ff"/><text x="52" y="142" font-size="17" font-weight="600">BF16</text>
 <text x="222" y="142" font-size="17">351.04 s</text>
 <rect x="222" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="222" y="151" width="135.2" height="7" rx="3.5" fill="#76b9ff"/>
@@ -20,7 +20,7 @@
 <text x="810" y="142" font-size="17">37.69 GiB</text>
 <rect x="810" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="151" width="145.1" height="7" rx="3.5" fill="#76b9ff"/>
-<circle cx="39" cy="190" r="5" fill="#f1bc74"/><text x="52" y="195" font-size="17" font-weight="600">Speed · Q4</text>
+<circle cx="39" cy="190" r="5" fill="#f1bc74"/><text x="52" y="195" font-size="17" font-weight="600">Q4 Fast</text>
 <text x="222" y="195" font-size="17">189.90 s</text>
 <rect x="222" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="222" y="204" width="73.1" height="7" rx="3.5" fill="#f1bc74"/>
@@ -33,7 +33,7 @@
 <text x="810" y="195" font-size="17">10.86 GiB</text>
 <rect x="810" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="204" width="41.8" height="7" rx="3.5" fill="#f1bc74"/>
-<circle cx="39" cy="243" r="5" fill="#83cda5"/><text x="52" y="248" font-size="17" font-weight="600">Compact · Q4</text>
+<circle cx="39" cy="243" r="5" fill="#83cda5"/><text x="52" y="248" font-size="17" font-weight="600">Q4 Low Memory</text>
 <text x="222" y="248" font-size="17">300.74 s</text>
 <rect x="222" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="222" y="257" width="115.8" height="7" rx="3.5" fill="#83cda5"/>

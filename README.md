@@ -21,12 +21,12 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Quality (BF16) | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Speed (Q4 SIMD fragments) | 1664 × 2432 | 189.90 s | 2.38 GiB | 4.97 GiB | 10.86 GiB |
-| Compact (GPU-prefetched Q4) | 1664 × 2432 | 300.74 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
+| BF16 | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
+| Q4 Fast (SIMD fragments) | 1664 × 2432 | 189.90 s | 2.38 GiB | 4.97 GiB | 10.86 GiB |
+| Q4 Low Memory (GPU prefetch) | 1664 × 2432 | 300.74 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-4MP rows use the same input; Speed and Quality were measured before direct decoder reads; Compact uses the new loader. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
+4MP rows use the same input; Q4 Fast and BF16 were measured before direct decoder reads; Q4 Low Memory uses the new loader. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
 
 ## Actual performance comparison
 
@@ -45,7 +45,7 @@ cargo install --path . --locked
 p-image-oss-metal --version
 p-image-oss-metal setup --accept-license
 p-image-oss-metal status
-p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --seed 42 -o forest.png
+p-image-oss-metal generate "A snowy forest" --preset bf16 --size 1664x2432 --seed 42 -o forest.png
 ```
 
 Read both model licenses before passing `--accept-license`. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
@@ -64,11 +64,11 @@ p-image-oss-metal gallery list
 The UI runs on loopback and provides prompt generation, progress, cancellation, gallery, measured configurations and latent refinement. Use `--save-latent` during generation to enable later refinement:
 
 ```sh
-p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
-p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
+p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
+p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
 ```
 
-Quality uses BF16, Speed uses barrier-free SIMD fragment GEMM with no resident cache (generation and saved-latent refinement), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Custom exposes the individual performance controls. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
+BF16 preserves the original model weights; Q4 Fast uses barrier-free SIMD fragment GEMM with no resident cache (generation and saved-latent refinement), and Q4 Low Memory uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Custom exposes the individual performance controls. BF16 Reuse is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
 
 ## License
 

@@ -67,25 +67,25 @@
             placeholder="Describe the image…"
           ></textarea>
           <div id="preset-panel" hidden>
-            <label>Performance preset<select id="preset"></select></label>
+            <label>Inference preset<select id="preset"></select></label>
             <p class="subtle" id="preset-description"></p>
           </div>
           <div class="fields">
             <label class="custom-performance"
-              >Model<select id="model">
+              >Model weight precision<select id="model">
                 <option value="q4">Q4</option>
                 <option value="bf16">BF16</option>
                 <option value="q4-g128">Q4 G128</option>
               </select></label
             >
             <label class="custom-performance"
-              >Profile<select id="profile">
+              >Compute profile<select id="profile">
                 <option value="balanced">Balanced</option>
                 <option value="fast">Fast</option>
               </select></label
             >
             <label
-              >Size<select id="size">
+              >Output size<select id="size">
                 <option value="">Auto</option>
                 <option>1024x1024</option>
                 <option>1024x768</option>
@@ -109,7 +109,7 @@
                 placeholder="Random"
             /></label>
             <label id="scale-label" hidden
-              >Scale<select id="scale">
+              >Upscale factor<select id="scale">
                 <option value="2">2×</option>
                 <option value="1.5">1.5×</option>
                 <option value="1">1×</option>
@@ -153,7 +153,7 @@
                 <label>Decoder tile batch<input id="vae-batch" type="number" min="1" max="32" step="1" value="4" /></label>
               </div>
               <div class="fields">
-                <label>Decoder arithmetic<select id="vae-precision">
+                <label>Image decoder precision (VAE)<select id="vae-precision">
                   <option value="auto">Follow profile</option><option value="bf16">BF16</option><option value="half8">Half8</option><option value="half32">Half32</option>
                 </select></label>
                 <label>Attention staging<select id="attention-staging">
@@ -176,7 +176,7 @@
             </div>
             <div class="fields">
               <label id="steps-label" hidden
-                >Refinement steps<input
+                >Detail refinement steps<input
                   id="steps"
                   type="number"
                   min="1"

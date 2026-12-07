@@ -539,32 +539,36 @@ mod tests {
                 .arguments(&gallery, false)
                 .is_err()
         );
-        let speed = request(r#","preset":"speed""#)?.arguments(&gallery, true)?;
-        assert!(speed.windows(2).any(|x| x == ["--preset", "speed"]));
+        let speed = request(r#","preset":"q4-fast""#)?.arguments(&gallery, true)?;
+        assert!(speed.windows(2).any(|x| x == ["--preset", "q4-fast"]));
         assert!(!speed.contains(&"--profile".into()));
         assert!(
-            request(r#","preset":"compact""#)?
+            request(r#","preset":"q4-low-memory""#)?
                 .arguments(&gallery, true)
                 .is_err()
         );
         let compact: GenerationRequest = serde_json::from_str(
-            r#"{"operation":"generate","prompt":"tree","model":"q4","profile":"balanced","preset":"compact"}"#,
+            r#"{"operation":"generate","prompt":"tree","model":"q4","profile":"balanced","preset":"q4-low-memory"}"#,
         )?;
         let preset = compact.arguments(&gallery, true)?;
-        assert!(preset.windows(2).any(|x| x == ["--preset", "compact"]));
+        assert!(
+            preset
+                .windows(2)
+                .any(|x| x == ["--preset", "q4-low-memory"])
+        );
         assert!(!preset.contains(&"--model".into()));
         assert!(
-            request(r#","preset":"quality""#)?
+            request(r#","preset":"bf16""#)?
                 .arguments(&gallery, true)
                 .is_err()
         );
         assert!(
-            request(r#","preset":"speed","vae_batch":4"#)?
+            request(r#","preset":"q4-fast","vae_batch":4"#)?
                 .arguments(&gallery, true)
                 .is_err()
         );
         assert!(
-            request(r#","preset":"speed""#)?
+            request(r#","preset":"q4-fast""#)?
                 .arguments(&gallery, false)
                 .is_err()
         );
@@ -582,7 +586,7 @@ mod tests {
                 .is_err()
         );
         assert!(
-            request(r#","preset":"speed","q4_preparation":"fused""#)?
+            request(r#","preset":"q4-fast","q4_preparation":"fused""#)?
                 .arguments(&gallery, true)
                 .is_err()
         );

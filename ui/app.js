@@ -325,7 +325,7 @@ function renderBenchmarks(){
     appendMetrics(tr,row,group);
     const td=document.createElement("td"),button=document.createElement("button");
     button.type="button";button.className="benchmark-apply";
-    button.textContent=group.id==="presets"?"Use preset":group.operation==="decode"?"Apply VAE":cacheOnly(group)?"Apply cache":"Apply settings";
+    button.textContent=group.id==="presets"?"Use preset":group.operation==="decode"?"Apply decoder settings":cacheOnly(group)?"Apply cache":"Apply settings";
     if(!row.samples)button.textContent="Try unmeasured";
     const active=!$("#composer").hidden;
     const op=state.draft.operation;
@@ -371,7 +371,7 @@ async function initCapabilities(){
     try{
       [state.benchmarkData,state.presets]=await Promise.all([api("/api/benchmarks"),api("/api/presets")]);
       const models=await api("/api/models").catch(()=>[]);
-      state.defaultPreset=models.some(m=>m.model==="bf16"&&m.installed)?"quality":models.some(m=>m.model==="q4"&&m.installed)?"compact":"quality";
+      state.defaultPreset=models.some(m=>m.model==="bf16"&&m.installed)?"bf16":models.some(m=>m.model==="q4"&&m.installed)?"q4-low-memory":"bf16";
       syncPresetOptions(state.defaultPreset);
       if(selectedPreset())setPerformance(selectedPreset().settings);
     }catch(e){notify("Benchmark data: "+e.message);}
@@ -397,7 +397,7 @@ function show(entry) {
   if(state.engine==="metal"){
     $("#edit").hidden=true;
     $("#refine").hidden=!(state.latentRefine && m.engine==="metal" && m.has_latent);
-    $("#refine").textContent="Refine latent";
+    $("#refine").textContent="Refine generated image";
   }
   $("#detail-meta").textContent = [
     m.width && m.height ? m.width + " × " + m.height : null,
@@ -599,7 +599,7 @@ function compose(operation = "generate", entry = null) {
   $("#prompt").value =
     operation === "edit" ? "" : entry?.metadata?.prompt || "";
   if (entry) applySettings(entry, { size: false, seed: false });
-  else if(state.engine==="metal")choosePreset(state.defaultPreset||"quality");
+  else if(state.engine==="metal")choosePreset(state.defaultPreset||"bf16");
   $("#detail").close();
   syncMetal();
   updateJob();

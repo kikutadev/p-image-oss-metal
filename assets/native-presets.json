@@ -1,8 +1,8 @@
 [
   {
-    "id": "quality",
-    "label": "Quality",
-    "description": "BF16 weights, every layer evaluated, reference overlap. Prioritizes fidelity while using qualified fast kernels.",
+    "id": "bf16",
+    "label": "BF16",
+    "description": "Original BF16 model weights, all layers evaluated, optimized kernels. No weight quantization; not an artistic quality guarantee.",
     "checkpoint_gib": 37.68914487212896,
     "settings": {
       "model": "bf16",
@@ -22,8 +22,8 @@
     ]
   },
   {
-    "id": "speed",
-    "label": "Speed",
+    "id": "q4-fast",
+    "label": "Q4 Fast",
     "description": "Q4 with barrier-free SIMD fragment GEMM and shared FP32 Attention. No resident cache. 4MP / 8 steps: 189.90 s, 2.38 GiB peak physical footprint; exact Q4 PNG and latent.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
@@ -45,8 +45,8 @@
     ]
   },
   {
-    "id": "compact",
-    "label": "Compact",
+    "id": "q4-low-memory",
+    "label": "Q4 Low Memory",
     "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. 4MP full render 300.74 s under variable GPU load, 1.71 GiB peak footprint, 0.81 GiB peak RSS. Exact Q4 output.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
@@ -67,9 +67,9 @@
     ]
   },
   {
-    "id": "draft",
-    "label": "Draft (approximate)",
-    "description": "Experimental BF16 residual reuse at step 3: 42 fewer layers. Details can change; not a final-image setting.",
+    "id": "bf16-reuse",
+    "label": "BF16 Reuse (experimental)",
+    "description": "Experimental BF16 residual reuse at step 3: 42 fewer layers. Output changes; not a guaranteed speed gain.",
     "checkpoint_gib": 37.68914487212896,
     "settings": {
       "model": "bf16",

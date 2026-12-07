@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 pub const HELP: &str = r#"Usage:
-  p-image-oss-metal generate PROMPT [--preset quality|speed|compact|draft | --model bf16|q4] [--profile balanced|fast]
+  p-image-oss-metal generate PROMPT [--preset bf16|q4-fast|q4-low-memory|bf16-reuse | --model bf16|q4] [--profile balanced|fast]
       [--size WIDTHxHEIGHT] [--seed N] [-o FILE.png] [--model-dir DIR]
       [--vae-overlap 32|48|64] [--vae-batch 1..32] [--vae-precision auto|bf16|half8|half32]
       [--attention-staging auto|wide|standard] [--resident-blocks 0..16]
@@ -88,7 +88,7 @@ fn expand_preset(args: &[String], refine: bool) -> Result<(Vec<String>, Option<S
         let def = defs
             .iter()
             .find(|p| p["id"] == id.as_str())
-            .context("unknown preset; choose quality, speed, compact or draft")?;
+            .context("unknown preset; choose bf16, q4-fast, q4-low-memory or bf16-reuse")?;
         ensure!(
             def["operations"].as_array().is_some_and(|a| a
                 .iter()
@@ -440,7 +440,7 @@ mod preset_tests {
             &[
                 "prompt",
                 "--preset",
-                "quality",
+                "bf16",
                 "--size",
                 "1664x2432",
                 "--seed",
@@ -448,33 +448,33 @@ mod preset_tests {
             ],
             false,
         )?;
-        assert_eq!(id.as_deref(), Some("quality"));
+        assert_eq!(id.as_deref(), Some("bf16"));
         assert!(a.windows(2).any(|x| x == ["--model", "bf16"]));
         assert!(a.windows(2).any(|x| x == ["--vae-precision", "half8"]));
-        let (a, _) = expand(&["--preset", "--preset", "compact"], false)?;
+        let (a, _) = expand(&["--preset", "--preset", "q4-low-memory"], false)?;
         assert_eq!(a[0], "--preset");
         assert!(a.windows(2).any(|x| x == ["--model", "q4"]));
-        let (a, id) = expand(&["prompt", "--preset", "speed"], false)?;
-        assert_eq!(id.as_deref(), Some("speed"));
+        let (a, id) = expand(&["prompt", "--preset", "q4-fast"], false)?;
+        assert_eq!(id.as_deref(), Some("q4-fast"));
         assert!(a.windows(2).any(|x| x == ["--model", "q4"]));
         assert!(a.windows(2).any(|x| x == ["--profile", "fast"]));
         assert!(a.windows(2).any(|x| x == ["--q4-preparation", "fragment"]));
         assert!(a.windows(2).any(|x| x == ["--resident-blocks", "0"]));
-        let (a, id) = expand(&["prompt", "--preset", "speed"], true)?;
-        assert_eq!(id.as_deref(), Some("speed"));
+        let (a, id) = expand(&["prompt", "--preset", "q4-fast"], true)?;
+        assert_eq!(id.as_deref(), Some("q4-fast"));
         assert!(a.windows(2).any(|x| x == ["--q4-preparation", "fragment"]));
         assert!(a.windows(2).any(|x| x == ["--resident-blocks", "0"]));
-        let (a, _) = expand(&["prompt", "--preset", "compact"], false)?;
+        let (a, _) = expand(&["prompt", "--preset", "q4-low-memory"], false)?;
         assert!(a.windows(2).any(|x| x == ["--profile", "balanced"]));
         assert!(a.windows(2).any(|x| x == ["--vae-precision", "half8"]));
-        let (a, _) = expand(&["prompt", "--preset", "draft"], false)?;
+        let (a, _) = expand(&["prompt", "--preset", "bf16-reuse"], false)?;
         assert!(a.windows(2).any(|x| x == ["--reuse-step", "3"]));
-        assert!(expand(&["prompt", "--preset", "draft"], true).is_err());
-        assert!(expand(&["prompt", "--preset", "quality", "--model", "q4"], false).is_err());
+        assert!(expand(&["prompt", "--preset", "bf16-reuse"], true).is_err());
+        assert!(expand(&["prompt", "--preset", "bf16", "--model", "q4"], false).is_err());
         assert!(expand(&["prompt", "--preset", "nope"], false).is_err());
         assert!(
             expand(
-                &["prompt", "--preset", "quality", "--preset", "compact"],
+                &["prompt", "--preset", "bf16", "--preset", "q4-low-memory"],
                 false
             )
             .is_err()

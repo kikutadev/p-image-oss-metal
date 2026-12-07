@@ -6,15 +6,17 @@ Source snapshot: p-image-oss-mlx 13f9709 (2026-12-06). Independent release candi
 
 Current direction: ship a usable source release first, then continue
 research toward the technical limit. Supersedes the earlier requirement
-to keep optimizing before publication. Freeze the qualified Quality,
-Speed and Compact routes (Draft remains experimental); only fix release
+to keep optimizing before publication. Freeze the qualified BF16, Q4 Fast and Q4 Low Memory routes
+(BF16 Reuse remains experimental); only fix release
 blockers before the first release. Current baseline: c896cbc, 44 passing
-standard tests. Source-only publication policy remains unchanged.
+standard tests. Source-only publication policy remains unchanged. Name presets by weight
+precision and execution tradeoff, not artistic quality; retain all custom
+controls. Historical Quality/Speed/Compact/Draft refer to the same routes.
 
 Release gates, in order:
 1. **Current-build qualification.** From a fresh source checkout/build,
    verify CLI install, model status/verify, fixed seed 4MP full renders
-   for Quality/Speed/Compact, full 8MP Quality and Speed, and saved-latent
+   for BF16/Q4 Fast/Q4 Low Memory, full 8MP BF16 and Q4 Fast, and saved-latent
    refinement. Compare reference PNG/latent where applicable; inspect
    actual images; record elapsed time, footprint, RSS and resolution.
    Run GPU comparisons sequentially under comparable load; retain older

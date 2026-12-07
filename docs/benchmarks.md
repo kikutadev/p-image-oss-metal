@@ -1,5 +1,10 @@
 # Native benchmark evidence
 
+Preset names for v0.1.0: BF16 (`bf16`, formerly Quality), Q4 Fast
+(`q4-fast`, Speed), Q4 Low Memory (`q4-low-memory`, Compact), and BF16
+Reuse (`bf16-reuse`, Draft; experimental). Existing measurements retain
+their historical names. Settings and numerical results are unchanged.
+
 Measurements from the independent engine before extraction into this repository. Revisions refer to the source repository. The standalone Q4 follow-up below includes new full-render timing.
 
 - [4 MP full Quality / Compact / historical Draft](../assets/independent-metal-presets-benchmark.json): same 1664×2432 prompt and seed 42, 8 steps, 400 layers. Exact PNG and latent compared to respective same-precision references; Q4 versus BF16 similarity is not aesthetic evaluation. Variable load and an interactivity retry prevent a controlled speed ranking.
