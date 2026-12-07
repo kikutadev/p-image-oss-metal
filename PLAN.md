@@ -541,3 +541,10 @@ Review existing ggml Metal command scheduling. No external dependency.
   verified. [Evidence](assets/independent-metal-vae-recovery.json).
   Next: optimize the dominant DiT projections and Attention with
   matched actual-weight timing, retest full 8MP on quiet load.
+
+## Milestone 55: wide-N register pipeline
+Keep the promoted 32x64 SIMD ownership, test paired output stores,
+sequential fragment pointers and preloading the next K8 operands before
+current MMA. Compare all four real 8MP projections to current wide-N,
+then verify complete layers if faster. Preserve every BF16 word. Review
+existing MLX Steel fragment loader and MMA scheduling; independent code.
