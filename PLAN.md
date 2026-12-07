@@ -430,3 +430,14 @@ backend; no new model downloads.
   wider-N across full 50-layer timestep and full generation, then focus
   on projection throughput / upstream MLX fidelity. Keep production
   presets and concise README unchanged until end-to-end qualified.
+
+## Milestone 50: fragment FC1 epilogue fusion
+Test a barrier-free fused FC1/SwiGLU using the already-qualified physical
+fragment layout. Load the activation fragment once for both gate and
+value projections, retain FP32 accumulation and BF16 rounding before
+SiLU. Compare against the actual fragment baseline on real Q4 weights
+and activations. Aim to eliminate the large FC1 intermediate and reduce
+projection time; do not promote a route without real exact output.
+Wide-N full timestep validation remains a separate gate; avoid long
+contended runs. Inspect the existing MLX Steel MMA clone for register
+blocking, not runtime dependency or imported code.
