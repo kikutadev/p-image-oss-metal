@@ -475,3 +475,13 @@ blocking. Retain production defaults until measured qualification.
   unchanged. Next: full wide-N quiet-load comparison and 8MP fused
   qualification only if speed/quality remain competitive; investigate
   upstream MLX fidelity and larger projection improvements.
+
+## Milestone 52: wider-N full-render and projection-specific scheduling
+Qualify the two-SIMD wide-N route on the fixed 4MP full render. Preserve
+all 400 layers and exact PNG/latent. Other Stock rendering is active;
+run after its current batch finishes, without stopping it. Compare
+phase timings against the prior exact reference, and verify the change
+with short paired actual-weight trials before any production promotion.
+Inspect existing MLX Steel tile scheduling; test targeted projection
+choices rather than assuming one tile geometry wins for every matrix.
+No extra public presets or external inference dependencies.
