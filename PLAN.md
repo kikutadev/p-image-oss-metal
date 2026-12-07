@@ -558,3 +558,14 @@ existing MLX Steel fragment loader and MMA scheduling; independent code.
   [Evidence](assets/independent-metal-wide-pipeline.json). Next favor
   architectural reduction in memory traffic and matched-load full 8MP
   measurements over further minor store-order variants.
+
+## Milestone 56: public-source architecture cleanup
+Prioritize maintainability before further experimental kernels. Preserve
+all supported CLI/UI options, exact production shader source, arithmetic,
+weight packing and execution order. Separate DiT weight preparation,
+NEON packing, execution, diagnostic methods and tests; isolate denoise
+research from production. Replace opaque phase masks with named phases.
+Review MLX Steel's separation of loaders/MMA/epilogues and ggml's Metal
+fusion organization without importing a general graph runtime. Run
+normal and tuning builds/tests, source-only install and actual reference
+render where load permits. Public visibility remains gated on approval.
