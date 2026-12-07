@@ -660,11 +660,18 @@ benchmark. The earlier Metal Q4 Fast run had 4.966 GiB RSS; this run
 reduces RSS by 58.4% while preserving the Q4 output. No inference RAM
 requirement or artistic superiority is inferred from these numbers.
 
-For the next matched run, reuse the prompt in `independent-metal-benchmark.json`
-and the same local Q4 model directory. Run the two engines sequentially,
-with `/usr/bin/time -l`, recording process footprint/RSS and system load.
-The previous MLX command used `advanced generate DIFFUSERS_ROOT CHECKPOINT
-PROMPT 1664 2432 42 OUTPUT.png --latent-output OUTPUT.npy --prefetch-weights
---defer-chunks --cache-mib 512 --schedule-decoder --pipeline-blocks 4
---expand-q4`. Compare output PNGs with `native_image_compare`.
-The release comparison is scoped to the existing Rust/MLX engine.
+Reproduce using the same local Q4 model directory and prompt. Build the
+Metal binary and comparator (`cargo build --release --locked --example
+native_image_compare --bin p-image-oss-metal`), then run:
+
+```sh
+scripts/compare-mlx.sh MLX_BIN METAL_BIN MODEL_DIR 1664 2432 42 \
+  "PROMPT" q4-fast NEW_OUTPUT_DIRECTORY
+```
+
+The script uses MLX Fast settings, sequential full generation, external
+wall time, peak footprint/RSS, full-resolution SSIM/PSNR and output hashes.
+Run on an otherwise quiet Mac and inspect the sampled load log before
+comparing timings. Change dimensions and seed for an 8MP workload or use
+`q4-low-memory` to measure the low-memory route. Only the existing Rust/MLX
+engine is used as a comparison target.
