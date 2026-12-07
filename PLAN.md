@@ -2,14 +2,58 @@
 
 Source snapshot: p-image-oss-mlx 13f9709 (2026-12-06). Independent release candidate; the original working repository is unchanged.
 
-Completion gates:
-- Default build links no MLX, Python or Node runtime; no MLX-only source or examples.
-- Explicit publisher-license acceptance and pinned BF16 installation; native Q4 converter integrated; sampled 37,440 groups across all 208 projections with exact packed words, scales and biases. Full conversion completed in 167.98 s, all 947 tensors match the existing G64 pack in dtype, shape and payload. GUI verification completed. Full standalone Q4 renders have subsequently passed (milestone 34 below); fresh publisher download remains unverified.
-- Native CLI, local UI and gallery tests; standalone 4MP Q4 parity confirmed. 4MP BF16 GUI parity and production fused Q4 confirmed; final binary and 8MP qualification remain.
-- English/Japanese README with scoped measured memory/time/quality and model license terms. Follow the existing MLX source-only release candidate (cdf8eed, 78e1c45); retain artwork internally.
-- Review tracked files, dependency licenses and public model terms. Reuse existing release licensing boundary; do not change visibility as part of this preparation.
+## v0.1.0 release-first roadmap (2026-12-07)
 
-Native image editing and arbitrary-image encoding are not part of this candidate.
+Current direction: ship a usable source release first, then continue
+research toward the technical limit. Supersedes the earlier requirement
+to keep optimizing before publication. Freeze the qualified Quality,
+Speed and Compact routes (Draft remains experimental); only fix release
+blockers before the first release. Current baseline: c896cbc, 44 passing
+standard tests. Source-only publication policy remains unchanged.
+
+Release gates, in order:
+1. **Current-build qualification.** From a fresh source checkout/build,
+   verify CLI install, model status/verify, fixed seed 4MP full renders
+   for Quality/Speed/Compact, full 8MP Quality and Speed, and saved-latent
+   refinement. Compare reference PNG/latent where applicable; inspect
+   actual images; record elapsed time, footprint, RSS and resolution.
+   Run GPU comparisons sequentially under comparable load; retain older
+   results as historical, not current measurements. No optimization
+   target or arbitrary speed threshold blocks release if supported
+   workloads complete correctly.
+2. **New-user onboarding.** Test documented setup, pinned model download,
+   native Q4 conversion and error/recovery paths, without deleting or
+   duplicating existing weights unnecessarily. Fresh network download
+   remains unverified. Check available disk before allocating another
+   model copy (89 GiB available at planning); document any untested
+   path honestly. No claim about untested Mac configurations.
+3. **Product QA.** Actual loopback GUI: model setup/verify, preset
+   switching, generation, cancellation, gallery and refine. Verify
+   CLI/UI share the measured settings; show only proven configurations
+   as defaults. Keep diagnostic kernels and options separate. Confirm
+   errors are actionable. Refresh the real GUI screenshot and existing
+   performance graphic/table; no research chronology in README.
+4. **Release audit and handoff.** Check tracked files and reachable git
+   history for secrets, personal paths, weights and unintended artifacts;
+   inspect dependency/source notices only for new changes or misplaced
+   attribution. Preserve established MIT source-only boundary and
+   separate model terms. Clean disposable outputs; retain reproducible
+   evidence. Finish tests and release build; prepare v0.1.0 tag and
+   concise GitHub release notes. Change repository visibility and publish
+   only after explicit final approval; private push until then.
+
+Post-release research (not release gates):
+- v0.1.x: measured Attention K/V reuse, exact SIMD projection throughput,
+  CPU/GPU scheduling, decoder throughput and memory; prioritize real
+  4MP/8MP end-to-end gains and repeatable measurements. Keep a small
+  Pareto set of presets; no public option for every experiment.
+- Later: 8MP+ and 16MP qualification, larger-image refinement, stronger
+  quality workflows and model-specific customization, broader device
+  testing, distribution improvements driven by user needs. Separate
+  exact speed improvements from quality-changing experiments.
+
+Arbitrary-image editing and reference-image encoding are outside v0.1.0.
+The old MLX working repository remains reference/model storage only.
 
 ## Independent performance work (milestone 34)
 This Metal-only repository is now the authoritative development target.
@@ -59,10 +103,9 @@ established. Clean own jobs and duplicate outputs.
 
 ### 公開までの残作業（優先順）
 
-1. **最適化（milestone 35 完了）**:融合準備・必要な重み常駐を同条件で比較し、8 ステップの全出力 parity と実測を記録。採用するものだけ標準経路に反映し、CLI/GUI/README のプリセットを同期する。近接する別作業による負荷が大きい場合は厳密な速度順位を主張しない。
-2. **公開候補の動作検証**: 4MP の BF16/Q4 全生成は確認済み。最終コミットからの再検証、8MP BF16/Q4 完走が残る。画像品質は実画像の原寸確認と既存基準との比較を分けて記録する。既存重みを参照し、再ダウンロードや重み複製を無意味に繰り返さない。新規ユーザー向けのダウンロード導線は実際の取得と既存ファイルによる確認を区別する。
-3. **README・GUI の公開品質**: 日英 README を揃え、先頭に独立実装の特徴が伝わる図、実際の GUI スクリーンショット、速度・メモリ・画質・解像度の比較を載せる。旧 MLX のスクリーンショット・数値を Metal の結果として扱わない。生成作品は既存の内部成果を使い、ソース公開候補へ同梱する範囲は上記既存方針と揃える。GUI の実画面で生成、キャンセル、モデル検証、プリセット切替、latent refine を確認する。API のみの成功と区別する。
-4. **最終整理**: 追跡ファイルと依存の確認、不要なログ・テスト複製の削除、README の再現手順、コミット・private push。公開可能な成果と未対応機能（任意画像・参照画像編集等）を区別して報告。公開設定変更は別途指示があるまで行わない。
+2026-12-07 の公開優先方針に更新。完了条件・順序は本書冒頭の
+v0.1.0 release-first roadmap を正本とする。下記 milestone は技術的な
+検証履歴であり、追加の高速化研究は公開の必須条件としない。
 
 ### 再開の手順
 
