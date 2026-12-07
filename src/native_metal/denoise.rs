@@ -842,7 +842,7 @@ mod tests {
             gpu.q4_cpu = true;
             gpu.half_variant = Some(9);
             gpu.q4_direct = 5;
-            if route != "baseline" {
+            if route != "wide-n" {
                 let opts = CompileOptions::new();
                 opts.set_language_version(MTLLanguageVersion::V3_1);
                 opts.set_fast_math_enabled(false);
@@ -856,20 +856,22 @@ mod tests {
                         &opts,
                     )
                     .map_err(anyhow::Error::msg)?;
-                let name = if route == "fused" {
-                    "gemm_fragment_gate"
-                } else {
-                    "gemm_fragment_packed_wide_n"
-                };
-                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
-                let pipeline = gpu
+                let f = lib
+                    .get_function("gemm_fragment_packed", None)
+                    .map_err(anyhow::Error::msg)?;
+                let baseline = gpu
                     .device
                     .new_compute_pipeline_state_with_function(&f)
                     .map_err(anyhow::Error::msg)?;
+                gpu.set_fragment_reuse_for_test(baseline, 128);
                 if route == "fused" {
+                    let name = "gemm_fragment_gate";
+                    let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                    let pipeline = gpu
+                        .device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)?;
                     gpu.set_fragment_gate_for_test(Some(pipeline));
-                } else {
-                    gpu.set_fragment_reuse_for_test(pipeline, 64);
                 }
             }
             let t = Instant::now();
@@ -1146,6 +1148,7 @@ mod tests {
                 let targets = std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("1");
                 if fragment_gate || targets {
                     gpu.q4_direct = 5;
+                    gpu.set_fragment_reuse_for_test(pipelines[32].clone(), 128);
                 }
                 let mods = modulation(&cp, 0, &emb[0])?;
                 let mut b = gpu.core_block(

@@ -408,12 +408,18 @@ kernel void half_pack64_fragments(device const ushort* x [[buffer(0)]],device ha
     threadgroup uint maxima[8];threadgroup float factor;
     half_pack64_impl<true,true>(x,y,inverse,s,group,tid,lane,sg,maxima,factor);
 }
+// Two SIMD groups own 32x64 output fragments within the same 64x64
+// physical tile. Keep the K8 accumulation and all BF16 rounding exact.
+kernel void gemm_fragment_packed_wide_n(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){
+    threadgroup half a[1],b[1];
+    gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,2,1,true,true,0,0,true>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb);
+}
+
+#ifdef NATIVE_GEMM_TUNING
 kernel void gemm_fragment_packed(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){
     threadgroup half a[1],b[1];
     gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,2,2,true,true,0,0,true>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb);
 }
-
-#ifdef NATIVE_GEMM_TUNING
 // FC1 gate and value are separate 64-column fragment tiles. Reuse A
 // in registers, preserve each dot product's original K8 order and the
 // BF16 boundaries of the standalone projection and SwiGLU kernels.
@@ -486,7 +492,6 @@ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffe
  gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,GM,GN,true,true,PAIR,0,true,WALK>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb); \
 }
 FRAGMENT_REUSE(gemm_fragment_packed_wide_m,1,2,0,false)
-FRAGMENT_REUSE(gemm_fragment_packed_wide_n,2,1,0,false)
 FRAGMENT_REUSE(gemm_fragment_packed_walk,2,2,0,true)
 FRAGMENT_REUSE(gemm_fragment_packed_pair,2,2,4,true)
 // Keep the physical fragment packing and K8 accumulation; change only

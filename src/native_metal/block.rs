@@ -134,7 +134,6 @@ pub(super) struct Pipelines {
     half_tile_targeted: Option<ComputePipelineState>,
     #[cfg(test)]
     fragment_pipelines: Option<[ComputePipelineState; 3]>,
-    #[cfg(test)]
     fragment_threads: u64,
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     fragment_gate: Option<ComputePipelineState>,
@@ -227,7 +226,7 @@ impl Pipelines {
             cpu_half_gemm: p("gemm_prepared_half8")?,
             half_tile_pack: p("half_pack64_tiled8")?,
             half_tile_gemm: p("gemm_half_tile_both8")?,
-            half_fragment_gemm: p("gemm_fragment_packed")?,
+            half_fragment_gemm: p("gemm_fragment_packed_wide_n")?,
             half_fragment_pack: p("half_pack64_fragments")?,
             #[cfg(test)]
             half_tile_geometry: (64, 64, 128),
@@ -235,8 +234,7 @@ impl Pipelines {
             half_tile_targeted: None,
             #[cfg(test)]
             fragment_pipelines: None,
-            #[cfg(test)]
-            fragment_threads: 128,
+            fragment_threads: 64,
             #[cfg(all(test, not(feature = "native-gemm-tuning")))]
             fragment_gate: None,
 
@@ -1882,7 +1880,16 @@ impl Runtime {
             } else {
                 &self.core.half_tile_gemm
             };
-            run(baseline, &reference, 128, false)?;
+            run(
+                baseline,
+                &reference,
+                if direct_fragment {
+                    self.core.fragment_threads
+                } else {
+                    128
+                },
+                false,
+            )?;
             for round in 0..6 {
                 for step in 0..candidates.len() {
                     let i = if round % 2 == 0 {
@@ -1967,7 +1974,11 @@ impl Runtime {
                         &[&h.a, &b.weights[2], &gate, &h.sa, scales],
                         Shape { m, n: 2 * F, k: H },
                         groups(2 * F / 64, m.div_ceil(64)),
-                        128,
+                        if fragment {
+                            self.core.fragment_threads
+                        } else {
+                            128
+                        },
                     );
                     Self::encode(
                         cb,
@@ -3006,10 +3017,7 @@ impl Runtime {
                 groups(s.m.div_ceil(64), 1),
                 256,
             );
-            #[cfg(test)]
             let threads = self.core.fragment_threads;
-            #[cfg(not(test))]
-            let threads = 128;
             Self::encode_offsets(
                 cb,
                 &self.core.half_fragment_gemm,
@@ -4327,7 +4335,7 @@ mod tests {
                 )
                 .map_err(anyhow::Error::msg)?;
             let candidates = [
-                ("gemm_fragment_packed_wide_n", 64),
+                ("gemm_fragment_packed", 128),
                 ("gemm_fragment_packed_stripe1", 128),
                 ("gemm_fragment_packed_stripe8", 128),
                 ("gemm_fragment_packed_stripe16", 128),
@@ -4385,7 +4393,7 @@ mod tests {
                 &[&a, &packed, &expected, &sa, &sb],
                 s,
                 groups(s.n.div_ceil(64), s.m.div_ceil(64)),
-                128,
+                gpu.core.fragment_threads,
             )?;
             for (name, p, threads) in candidates {
                 unsafe {

@@ -506,3 +506,17 @@ measure the actual four 8MP projections with fragment stripe and wide-N
 variants. Preserve exact BF16 outputs. Inspect decoder command boundaries
 for safe interactivity retries. Select only measured improvements,
 keep public presets until qualification.
+
+- Milestone 53: recovered wide-N 4MP exact PNG from saved latent in
+  22.999 s VAE, 0.606 GiB footprint, 0.281 GiB RSS; no known competing
+  renderer sampled. Real 8MP all four projections six trials/route:
+  wide-N consistently ~3% lower GPU time, sum of medians 634.939 ->
+  615.623 ms; stripe1/8/16 indistinguishable from stripe4. All outputs
+  exact. Adopt wide-N as the normal fragment kernel (64 threads instead
+  of 128); baseline retained only for research. No public preset change.
+  Unit tests pass including split-row and stripe tails. New full-render
+  timing still open because Anima resumed during development; previous
+  end-to-end values remain historical. Automatic VAE retry not added:
+  in-place residuals mean naive replay can corrupt output. Next measure
+  new CLI full 4MP/8MP and investigate transactional VAE recovery and
+  larger DiT speed improvements. See existing scheduling evidence.

@@ -15,6 +15,9 @@ M1 Maxで4MPを約191秒。省メモリ設定ではピーク物理メモリ1.71G
 - 推論のビルドにMLX、PyTorch、Python、Node.js、CMakeは不要。モデルのダウンロードにはHugging Face CLIを使用。
 - 実測結果に基づく設定比較をCLIとGUIに搭載。実験的な設定は区別して表示。
 
+
+既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。上記のフル生成時間は更新前の実測値です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+
 ## 実測性能
 
 ![4MP生成の実測](assets/native-performance.ja.svg)

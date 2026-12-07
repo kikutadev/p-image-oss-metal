@@ -826,3 +826,35 @@ This now compares all four actual projections against the direct
 fragment baseline, six alternating trials per route. That sweep
 was not performed because other renderers remained active.
 [Evidence](../assets/independent-metal-fragment-scheduling.json).
+
+### Qualified wide-N production fragment kernel
+
+The saved exact 4MP wide-N latent from the interrupted render was
+recovered with the normal VAE (half8/batch4/overlap64, 117 tiles,
+36 layers). Decoder 22.999 s, external wall 23.06 s; peak footprint
+0.606 GiB, RSS 0.281 GiB. PNG bytes and all 4,046,848 RGB pixels match
+the reference; SSIM 1.0, zero channel error. No other known renderer
+sampled. This is recovery, not a second full denoise measurement.
+
+Actual 8MP 7995-token input, first-layer Q4 weights and activation,
+CPU-packed fragment layout. Six alternating trials per variant, all
+BF16 output words exact. GPU medians (ms), excluding activation packing:
+
+| Projection | Stripe4 baseline | Wide-N | Stripe1 | Stripe8 | Stripe16 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| attn.qkv_proj | 190.493 | 184.587 | 190.510 | 190.495 | 190.498 |
+| attn.out_proj | 63.616 | 61.759 | 63.615 | 63.634 | 63.639 |
+| mlp.fc1 | 253.868 | 246.029 | 253.875 | 253.868 | 253.870 |
+| mlp.fc2 | 126.962 | 123.247 | 126.925 | 126.935 | 126.945 |
+
+Sum of four GPU medians 634.939 -> 615.623 ms (3.04%
+shorter). Not a full layer or full render speed ratio. The combined
+comparison process peaks at 3.713 GiB footprint,
+1.966 GiB RSS; not route-specific.
+No other named renderer sampled. Stripe ordering gives no material
+benefit. Wide-N now replaces the normal fragment kernel: two SIMD
+groups, 32×64 ownership per group, same physical 64×64 tile, K8 order
+and BF16 rounding. Old kernel remains research-only. No new preset,
+weight conversion or runtime dependency. Prior full-render timings
+remain historical; new CLI full-render timing is not yet measured.
+[Evidence](../assets/independent-metal-fragment-scheduling.json).

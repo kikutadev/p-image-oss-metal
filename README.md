@@ -35,6 +35,9 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 
 **8MP Q4:** MLX 516.82 s, Metal 478.27 s (7.5% shorter elapsed time). No other known renderer sampled; SSIM 0.859, with composition differences. [Details](docs/benchmarks.md#8mp-metal-vs-mlx)
 
+
+The default fragment kernel now uses wider-N SIMD ownership: about 3% less GPU projection time at 8MP, exact reference output. The full-generation timings above predate this change. [Details](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)
