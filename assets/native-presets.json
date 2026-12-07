@@ -24,7 +24,7 @@
   {
     "id": "speed",
     "label": "Speed",
-    "description": "Q4 fused CPU tile preparation and automatic exact FP32 shared Attention on M1 Max, no resident blocks. Current 4MP full render 256.29 s / 2.35 GiB, exact Q4 PNG/latent; prior 228.11 s. Matched 8-layer tests 3.85% (4MP) / 6.56% (8MP) shorter. No controlled full-render gain. Supports saved-latent refinement.",
+    "description": "Q4 with barrier-free SIMD fragment GEMM and shared FP32 Attention. No resident cache. 4MP / 8 steps: 189.90 s, 2.38 GiB peak physical footprint; exact Q4 PNG and latent.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
@@ -37,7 +37,7 @@
       "vae_batch": 4,
       "reuse_step": null,
       "reuse_max_rel_l2": null,
-      "q4_preparation": "tiled"
+      "q4_preparation": "fragment"
     },
     "operations": [
       "generate",

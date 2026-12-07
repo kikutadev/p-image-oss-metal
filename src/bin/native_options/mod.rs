@@ -9,7 +9,7 @@ pub const HELP: &str = r#"Usage:
       [--size WIDTHxHEIGHT] [--seed N] [-o FILE.png] [--model-dir DIR]
       [--vae-overlap 32|48|64] [--vae-batch 1..32] [--vae-precision auto|bf16|half8|half32]
       [--attention-staging auto|wide|standard] [--resident-blocks 0..16]
-      [--q4-preparation direct|fused|tiled]
+      [--q4-preparation direct|fused|tiled|fragment]
       [--checked-attention] [--reuse-step 2..7 [--reuse-max-rel-l2 N]]
       [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
   p-image-oss-metal refine GALLERY_ID PROMPT [--steps 1..7] [--scale N | --size WIDTHxHEIGHT]
@@ -223,12 +223,15 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
         "attention staging must be auto, wide or standard"
     );
     ensure!(
-        matches!(q4_preparation.as_str(), "direct" | "fused" | "tiled"),
+        matches!(
+            q4_preparation.as_str(),
+            "direct" | "fused" | "tiled" | "fragment"
+        ),
         "invalid Q4 preparation"
     );
     ensure!(
         q4_preparation == "direct" || model == Model::Q4 && profile == "fast",
-        "fused/tiled Q4 preparation requires Q4 fast profile"
+        "fused/tiled/fragment Q4 preparation requires Q4 fast profile"
     );
     ensure!(resident_blocks <= 16, "resident blocks must be 0..16");
     ensure!(
@@ -352,6 +355,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
             "P_IMAGE_Q4_DIRECT",
             match q4_preparation.as_str() {
                 "tiled" => "4",
+                "fragment" => "5",
                 "fused" => "3",
                 _ => "1",
             }
@@ -454,11 +458,11 @@ mod preset_tests {
         assert_eq!(id.as_deref(), Some("speed"));
         assert!(a.windows(2).any(|x| x == ["--model", "q4"]));
         assert!(a.windows(2).any(|x| x == ["--profile", "fast"]));
-        assert!(a.windows(2).any(|x| x == ["--q4-preparation", "tiled"]));
+        assert!(a.windows(2).any(|x| x == ["--q4-preparation", "fragment"]));
         assert!(a.windows(2).any(|x| x == ["--resident-blocks", "0"]));
         let (a, id) = expand(&["prompt", "--preset", "speed"], true)?;
         assert_eq!(id.as_deref(), Some("speed"));
-        assert!(a.windows(2).any(|x| x == ["--q4-preparation", "tiled"]));
+        assert!(a.windows(2).any(|x| x == ["--q4-preparation", "fragment"]));
         assert!(a.windows(2).any(|x| x == ["--resident-blocks", "0"]));
         let (a, _) = expand(&["prompt", "--preset", "compact"], false)?;
         assert!(a.windows(2).any(|x| x == ["--profile", "balanced"]));

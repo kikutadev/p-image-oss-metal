@@ -1000,6 +1000,7 @@ mod tests {
                 "gemm_lookahead_after",
                 "gemm_lookahead_fragments",
                 "gemm_lookahead_pad0",
+                "gemm_fragment_packed",
             ];
             let pipelines = names
                 .iter()
@@ -1029,7 +1030,10 @@ mod tests {
                 let focused = std::env::var("P_IMAGE_TEST_PAIR_FOCUS").as_deref() == Ok("1");
                 let groups = std::env::var("P_IMAGE_TEST_TILED_GROUPS").as_deref() == Ok("1");
                 let lookahead = std::env::var("P_IMAGE_TEST_LOOKAHEAD").as_deref() == Ok("1");
-                let indices: &[usize] = if lookahead && focused {
+                let fragments = std::env::var("P_IMAGE_TEST_FRAGMENT_PACK").as_deref() == Ok("1");
+                let indices: &[usize] = if fragments {
+                    &[0, 30, 32]
+                } else if lookahead && focused {
                     &[0, 1, 30]
                 } else if lookahead {
                     &[0, 1, 28, 29, 30, 31]
@@ -1070,7 +1074,26 @@ mod tests {
                         .map_err(anyhow::Error::msg)?;
                     return gpu.benchmark_fused_tiled_gate(&b, &pipeline, m);
                 }
-                return gpu.benchmark_paired_projections(&b, &trials, m);
+                let packers = if fragments {
+                    Some(["fragment_pack_a", "fragment_pack_b"].map(|name| {
+                        let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                        gpu.device
+                            .new_compute_pipeline_state_with_function(&f)
+                            .map_err(anyhow::Error::msg)
+                    }))
+                } else {
+                    None
+                };
+                let packers = match packers {
+                    Some([a, b]) => Some((a?, b?)),
+                    None => None,
+                };
+                return gpu.benchmark_paired_projections(
+                    &b,
+                    &trials,
+                    m,
+                    packers.as_ref().map(|(a, b)| (a, b)),
+                );
             }
             let mut expected = None;
             let focused = std::env::var("P_IMAGE_TEST_TILED_FOCUSED").as_deref() == Ok("1");
@@ -1175,6 +1198,19 @@ mod tests {
                 2
             };
             let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
+            let fragment_stack = std::env::var("P_IMAGE_TEST_FRAGMENT_STACK").as_deref() == Ok("1");
+            let fragment_cpu = std::env::var("P_IMAGE_TEST_FRAGMENT_CPU").as_deref() == Ok("1");
+            let fragment_pipelines = if fragment_stack {
+                let [a, b] = ["half_pack64_fragments", "fragment_pack_b"].map(|name| {
+                    let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)
+                });
+                Some([pipelines[32].clone(), a?, b?])
+            } else {
+                None
+            };
             let lookahead_stack =
                 std::env::var("P_IMAGE_TEST_LOOKAHEAD_STACK").as_deref() == Ok("1");
             let targeted = std::env::var("P_IMAGE_TEST_LOOKAHEAD_TARGETED").as_deref() == Ok("1");
@@ -1183,7 +1219,12 @@ mod tests {
                 lookahead_single.is_none() || lookahead_stack,
                 "single lookahead route requires stack mode"
             );
-            let layers = if lookahead_stack {
+            let layers = if fragment_stack {
+                std::env::var("P_IMAGE_TEST_FRAGMENT_LAYERS")
+                    .ok()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(8)
+            } else if lookahead_stack {
                 std::env::var("P_IMAGE_TEST_LOOKAHEAD_LAYERS")
                     .ok()
                     .and_then(|v| v.parse::<usize>().ok())
@@ -1192,7 +1233,11 @@ mod tests {
                 layers
             };
 
-            let order: &[usize] = if let Some(route) = lookahead_single.as_deref() {
+            let order: &[usize] = if fragment_stack && layers == 50 {
+                &[0, 32]
+            } else if fragment_stack {
+                &[0, 32, 32, 0]
+            } else if let Some(route) = lookahead_single.as_deref() {
                 match route {
                     "standard" => &[0],
                     "lookahead" => &[30],
@@ -1233,7 +1278,7 @@ mod tests {
             } else if rect {
                 &[0, 5, 6, 7, 8, 8, 7, 6, 5, 0]
             } else if focused {
-                &[32, 0, 2, 2, 0, 32]
+                &[33, 0, 2, 2, 0, 33]
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };
@@ -1266,7 +1311,13 @@ mod tests {
                     }
                 }
                 let index = if attn || profile || checked { 0 } else { index };
-                gpu.q4_direct = if index == names.len() { 3 } else { 4 };
+                gpu.q4_direct = if fragment_stack && fragment_cpu && index == 32 {
+                    5
+                } else if index == names.len() {
+                    3
+                } else {
+                    4
+                };
                 let route = if checked {
                     match trial {
                         1 => "checked_qk",
@@ -1282,14 +1333,23 @@ mod tests {
                 } else if index == names.len() {
                     "row_major"
                 } else {
-                    if targeted && lookahead_stack && index == 30 {
+                    if fragment_stack && fragment_cpu && index == 32 {
+                        "gemm_fragment_cpu"
+                    } else if targeted && lookahead_stack && index == 30 {
                         "gemm_lookahead_targeted"
                     } else {
                         names[index]
                     }
                 };
                 if index != names.len() {
-                    if targeted && lookahead_stack {
+                    if fragment_stack {
+                        gpu.replace_tiled_gemm_for_test(pipelines[0].clone());
+                        gpu.set_fragment_pipelines_for_test(if index == 32 && !fragment_cpu {
+                            fragment_pipelines.clone()
+                        } else {
+                            None
+                        });
+                    } else if targeted && lookahead_stack {
                         gpu.replace_tiled_gemm_for_test(pipelines[0].clone());
                         gpu.set_targeted_tiled_for_test(if index == 30 {
                             Some(pipelines[30].clone())

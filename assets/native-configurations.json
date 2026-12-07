@@ -6,7 +6,7 @@
       "title": "Curated presets · 4MP",
       "width": 1664,
       "height": 2432,
-      "scope": "4MP full 8-step generation. Speed: current FP32 shared Attention run; previous tiled run 228.11 s. Compact and Quality historical. Draft approximate. One full observation each; no controlled full-render ranking.",
+      "scope": "4MP full 8-step generation. Speed uses SIMD fragment GEMM. Quality and Compact historical. Draft approximate. Separate-session measurements, not a controlled speed ranking.",
       "reference": "SSIM vs original BF16 image; Speed and Compact both use G64 Q4. Checkpoint capacity is not RAM.",
       "rows": [
         {
@@ -49,14 +49,14 @@
             "vae_batch": 4,
             "reuse_step": null,
             "reuse_max_rel_l2": null,
-            "q4_preparation": "tiled"
+            "q4_preparation": "fragment"
           },
-          "seconds": 256.28758375,
-          "footprint_bytes": 2528053288,
-          "rss_bytes": 5320114176,
+          "seconds": 189.902764375,
+          "footprint_bytes": 2556184688,
+          "rss_bytes": 5331910656,
           "ssim": 0.7025700242711873,
-          "source": "independent-metal-attention-stage.json",
-          "note": "Current auto Attention, exact Q4 PNG/latent. Later steps slowed; previous tiled run 228.11 s. Matched 8-layer tests improved, not a controlled full-render speedup.",
+          "source": "independent-metal-simd-fragments.json",
+          "note": "All 400 DiT layers; reference Q4 PNG and latent match SHA-256. Separate-session measurement.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -1412,6 +1412,173 @@
           "samples": 1,
           "source": "independent-metal-projection-lookahead.json",
           "note": "Matching output hash. H3 concurrent; diagnostic only."
+        }
+      ]
+    },
+    {
+      "id": "stack-8mp-simd-fragment",
+      "title": "8MP · SIMD fragment vs shared tiles (8 layers)",
+      "operation": "stack",
+      "width": 3456,
+      "height": 2304,
+      "scope": "Same 7995-token Q4 input, symmetric order, two samples each. No competing named generation sampled at start. Not full image generation.",
+      "reference": "Exact intermediate BF16 output. Combined sweep memory is in raw evidence, not route-specific.",
+      "rows": [
+        {
+          "id": "tiled",
+          "label": "Shared tiles",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "resident_blocks": 0,
+            "q4_preparation": "tiled",
+            "checked_attention": false
+          },
+          "seconds": 8.762448646,
+          "seconds_min": 8.761798958,
+          "seconds_max": 8.763098334,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-simd-fragments.json",
+          "note": "42,981,120 BF16 output words identical. All four projections; weight preparation included."
+        },
+        {
+          "id": "fragment",
+          "label": "SIMD fragments",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "resident_blocks": 0,
+            "q4_preparation": "fragment",
+            "checked_attention": false
+          },
+          "seconds": 7.521167479500001,
+          "seconds_min": 7.514529042,
+          "seconds_max": 7.527805917,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-simd-fragments.json",
+          "note": "42,981,120 BF16 output words identical. All four projections; weight preparation included."
+        }
+      ]
+    },
+    {
+      "id": "generate-4mp-fragment",
+      "title": "4MP · Q4 full generation",
+      "operation": "generate",
+      "width": 1664,
+      "height": 2432,
+      "scope": "Same prompt, seed42, 8 steps and all 400 layers. Separate sessions; not a controlled full-render speed ranking. Earlier shared-tile best 228.11 s.",
+      "reference": "Byte-identical reference Q4 PNG and latent; SSIM vs BF16 shown separately.",
+      "rows": [
+        {
+          "id": "tiled",
+          "label": "Shared tiles",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "tiled"
+          },
+          "seconds": 256.28758375,
+          "footprint_bytes": 2528053288,
+          "rss_bytes": 5320114176,
+          "ssim": 0.7025700242711873,
+          "source": "independent-metal-attention-stage.json",
+          "note": "Earlier full 8-step Q4 render; same image and latent, different system load.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "fragment",
+          "label": "SIMD fragments",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "checked_attention": false,
+            "resident_blocks": 0,
+            "vae_precision": "half8",
+            "vae_overlap": 64,
+            "vae_batch": 4,
+            "reuse_step": null,
+            "reuse_max_rel_l2": null,
+            "q4_preparation": "fragment"
+          },
+          "seconds": 189.902764375,
+          "footprint_bytes": 2556184688,
+          "rss_bytes": 5331910656,
+          "ssim": 0.7025700242711873,
+          "source": "independent-metal-simd-fragments.json",
+          "note": "All 400 DiT layers; reference Q4 PNG and latent match SHA-256. Separate-session measurement.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        }
+      ]
+    },
+    {
+      "id": "stack-8mp-fragment-full50",
+      "title": "8MP · SIMD fragment vs shared tiles (50 layers)",
+      "width": 3456,
+      "height": 2304,
+      "operation": "stack",
+      "scope": "Actual first timestep, same 7995-token Q4 input. One sequential observation each; H3 started 11 s into baseline and continued during candidate. Not a controlled full-render ranking.",
+      "reference": "42,981,120 BF16 output words directly equal. Combined footprint in evidence; no route-specific memory or image SSIM.",
+      "rows": [
+        {
+          "id": "tiled",
+          "label": "Shared tiles",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "resident_blocks": 0,
+            "q4_preparation": "tiled",
+            "checked_attention": false
+          },
+          "seconds": 82.221907375,
+          "samples": 1,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-simd-fragments.json",
+          "note": "All 50 layers; exact intermediate output."
+        },
+        {
+          "id": "fragment",
+          "label": "SIMD fragments",
+          "settings": {
+            "model": "q4",
+            "profile": "fast",
+            "attention_staging": "auto",
+            "resident_blocks": 0,
+            "q4_preparation": "fragment",
+            "checked_attention": false
+          },
+          "seconds": 71.118092417,
+          "samples": 1,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-simd-fragments.json",
+          "note": "All 50 layers; exact intermediate output."
         }
       ]
     }

@@ -1,54 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" role="img">
-<rect width="1000" height="610" rx="20" fill="#10151d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 350" role="img">
+<rect width="1000" height="350" rx="18" fill="#10151d"/>
 <g font-family="Arial, Hiragino Sans, sans-serif" fill="#f2f4f8">
-<text x="38" y="48" font-size="28">4MP生成 · 実測</text>
-<text x="38" y="78" font-size="16" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · seed 42</text>
-<rect x="38" y="100" width="12" height="12" rx="2" fill="#63b3ff"/>
-<text x="59" y="111" font-size="15">Quality · BF16</text>
-<rect x="348" y="100" width="12" height="12" rx="2" fill="#f5bd70"/>
-<text x="369" y="111" font-size="15">Speed · Q4 tiled</text>
-<rect x="658" y="100" width="12" height="12" rx="2" fill="#8ed0a7"/>
-<text x="679" y="111" font-size="15">Compact · GPU Q4</text>
-<text x="38" y="150" font-size="18">生成時間</text>
-<rect x="38" y="166" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="166" width="267.7" height="17" rx="4" fill="#63b3ff"/>
-<text x="358" y="180" font-size="15">351.04 s</text>
-<rect x="38" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="197" width="195.4" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="211" font-size="15">256.29 s</text>
-<rect x="38" y="228" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="228" width="198.5" height="17" rx="4" fill="#8ed0a7"/>
-<text x="358" y="242" font-size="15">260.30 s</text>
-<text x="523" y="150" font-size="18">ピーク物理メモリ</text>
-<rect x="523" y="166" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="166" width="79.0" height="17" rx="4" fill="#63b3ff"/>
-<text x="843" y="180" font-size="15">2.33 GiB</text>
-<rect x="523" y="197" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="197" width="79.8" height="17" rx="4" fill="#f5bd70"/>
-<text x="843" y="211" font-size="15">2.35 GiB</text>
-<rect x="523" y="228" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="228" width="58.0" height="17" rx="4" fill="#8ed0a7"/>
-<text x="843" y="242" font-size="15">1.71 GiB</text>
-<text x="38" y="325" font-size="18">最大RSS</text>
-<rect x="38" y="341" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="341" width="162.0" height="17" rx="4" fill="#63b3ff"/>
-<text x="358" y="355" font-size="15">4.78 GiB</text>
-<rect x="38" y="372" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="372" width="167.9" height="17" rx="4" fill="#f5bd70"/>
-<text x="358" y="386" font-size="15">4.95 GiB</text>
-<rect x="38" y="403" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="38" y="403" width="167.7" height="17" rx="4" fill="#8ed0a7"/>
-<text x="358" y="417" font-size="15">4.95 GiB</text>
-<text x="523" y="325" font-size="18">DiT重み容量</text>
-<rect x="523" y="341" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="341" width="287.4" height="17" rx="4" fill="#63b3ff"/>
-<text x="843" y="355" font-size="15">37.69 GiB</text>
-<rect x="523" y="372" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="372" width="82.8" height="17" rx="4" fill="#f5bd70"/>
-<text x="843" y="386" font-size="15">10.86 GiB</text>
-<rect x="523" y="403" width="305" height="17" rx="4" fill="#283342"/>
-<rect x="523" y="403" width="82.8" height="17" rx="4" fill="#8ed0a7"/>
-<text x="843" y="417" font-size="15">10.86 GiB</text>
-<text x="38" y="535" font-size="16">Q4の両方式は基準PNG・latentと完全一致。BF16との輝度SSIM 0.703。</text>
-<text x="38" y="564" font-size="15" fill="#aeb9ca">Speedは今回の全生成。Compact・Qualityは過去測定。</text>
+<text x="32" y="43" font-size="27" font-weight="600">4MP 生成 · 実測</text>
+<text x="32" y="70" font-size="15" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · seed 42</text>
+<text x="222" y="105" font-size="15" fill="#b6c1d2">生成時間</text>
+<text x="418" y="105" font-size="15" fill="#b6c1d2">ピーク物理メモリ</text>
+<text x="614" y="105" font-size="15" fill="#b6c1d2">ピークRSS</text>
+<text x="810" y="105" font-size="15" fill="#b6c1d2">DiT重み</text>
+<circle cx="39" cy="137" r="5" fill="#76b9ff"/><text x="52" y="142" font-size="17" font-weight="600">Quality · BF16</text>
+<text x="222" y="142" font-size="17">351.04秒</text>
+<rect x="222" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="222" y="151" width="135.2" height="7" rx="3.5" fill="#76b9ff"/>
+<text x="418" y="142" font-size="17">2.33 GiB</text>
+<rect x="418" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="418" y="151" width="119.6" height="7" rx="3.5" fill="#76b9ff"/>
+<text x="614" y="142" font-size="17">4.78 GiB</text>
+<rect x="614" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="614" y="151" width="122.7" height="7" rx="3.5" fill="#76b9ff"/>
+<text x="810" y="142" font-size="17">37.69 GiB</text>
+<rect x="810" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="810" y="151" width="145.1" height="7" rx="3.5" fill="#76b9ff"/>
+<circle cx="39" cy="190" r="5" fill="#f1bc74"/><text x="52" y="195" font-size="17" font-weight="600">Speed · Q4</text>
+<text x="222" y="195" font-size="17">189.90秒</text>
+<rect x="222" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="222" y="204" width="73.1" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="418" y="195" font-size="17">2.38 GiB</text>
+<rect x="418" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="418" y="204" width="122.2" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="614" y="195" font-size="17">4.97 GiB</text>
+<rect x="614" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="614" y="204" width="127.5" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="810" y="195" font-size="17">10.86 GiB</text>
+<rect x="810" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="810" y="204" width="41.8" height="7" rx="3.5" fill="#f1bc74"/>
+<circle cx="39" cy="243" r="5" fill="#83cda5"/><text x="52" y="248" font-size="17" font-weight="600">Compact · Q4</text>
+<text x="222" y="248" font-size="17">260.30秒</text>
+<rect x="222" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="222" y="257" width="100.2" height="7" rx="3.5" fill="#83cda5"/>
+<text x="418" y="248" font-size="17">1.71 GiB</text>
+<rect x="418" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="418" y="257" width="87.8" height="7" rx="3.5" fill="#83cda5"/>
+<text x="614" y="248" font-size="17">4.95 GiB</text>
+<rect x="614" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="614" y="257" width="127.1" height="7" rx="3.5" fill="#83cda5"/>
+<text x="810" y="248" font-size="17">10.86 GiB</text>
+<rect x="810" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="810" y="257" width="41.8" height="7" rx="3.5" fill="#83cda5"/>
+<text x="32" y="309" font-size="14">Q4同士の基準PNG・latentは完全一致。BF16との輝度SSIM 0.703。</text>
+<text x="32" y="332" font-size="13" fill="#aeb9ca">各設定は別セッションの実測。メモリはプロセス単体。</text>
 </g></svg>

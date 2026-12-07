@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0,bool FragmentPacked=false>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -194,9 +194,19 @@ inline void gemm(device const X* x,device const W* w,
         #pragma clang loop unroll(full)
         for(uint k=0;k<BK;k+=8) {
             simdgroup_matrix<M,8,8> a[TM],b[TN];
+            uint4 ap=uint4(0),bp=uint4(0);
+            if constexpr(FragmentPacked){
+                static_assert(BM==64 && BN==64 && BK==8 && GM==2 && GN==2 && Direct==3 && TM==4 && TN==4);
+                uint tile=kk/8;
+                ap=reinterpret_cast<device const uint4*>(x)[(group.y*(s.k/8)+tile)*64+(sg/2)*32+lane];
+                bp=reinterpret_cast<device const uint4*>(w)[(group.x*(s.k/8)+tile)*64+(sg%2)*32+lane];
+            }
+
             #pragma clang loop unroll(full)
             for(uint i=0;i<TM;i++) {
-                if constexpr(Direct&1){
+                if constexpr(FragmentPacked){
+                    half2 z=as_type<half2>(ap[i]);a[i].thread_elements()[0]=z.x;a[i].thread_elements()[1]=z.y;
+                }else if constexpr(Direct&1){
                     uint row=r0+rm+i*stride_m;
                     uint ai=Packed8?((row/64)*(s.k/8)+(kk+k)/8)*512+(row%64)*8+fn:row*s.k+kk+k+fn;
                     vec<X,2> z=row<s.m?*reinterpret_cast<device const vec<X,2>*>(x+ai):vec<X,2>(0);
@@ -215,7 +225,9 @@ inline void gemm(device const X* x,device const W* w,
             }
             #pragma clang loop unroll(full)
             for(uint j=0;j<TN;j++) {
-                if constexpr(Direct&2){
+                if constexpr(FragmentPacked){
+                    half2 z=as_type<half2>(bp[j]);b[j].thread_elements()[0]=z.x;b[j].thread_elements()[1]=z.y;
+                }else if constexpr(Direct&2){
                     uint row=c0+cn+j*stride_n;
                     uint wi=Packed8?((row/64)*(s.k/8)+(kk+k)/8)*512+(row%64)*8+fm:row*s.k+kk+k+fm;
                     b[j].thread_elements()[0]=row<s.n?input_float(w[wi]):0;
@@ -304,7 +316,7 @@ GEMM_VARIANT(gemm_64_64_8_s4,64,64,8,4,true)
 // Convert each 64-row group once. Power-of-two scaling keeps the largest
 // finite BF16 value in FP16 normal range; tiny values may round to zero.
 // No model weights are modified on disk.
-template<bool Tile>
+template<bool Tile,bool Fragment=false>
 inline void half_pack64_impl(device const ushort* x,device half* y,device float* inverse,constant Shape& s,uint group,uint tid,uint lane,uint sg,threadgroup uint* maxima,threadgroup float& factor) {
     uint first=group*64*s.k/4, count=min(64U,s.m-group*64)*s.k/4;
     device const ushort4* src=reinterpret_cast<device const ushort4*>(x)+first;
@@ -322,6 +334,22 @@ inline void half_pack64_impl(device const ushort* x,device half* y,device float*
         inverse[group]=as_type<float>(uint(127-shift)<<23);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
+    if constexpr(Fragment){
+        uint count_rows=min(64U,s.m-group*64);
+        for(uint id=tid;id<(s.k/8)*64;id+=256){
+            uint lane=id%32,side=(id/32)%2,k8=id/64;
+            uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
+            uint4 out;
+            #pragma clang loop unroll(full)
+            for(uint i=0;i<4;i++){
+                uint r=side*8+fm+i*16;
+                ushort2 z=r<count_rows?*reinterpret_cast<device const ushort2*>(x+(group*64+r)*s.k+k8*8+fn):ushort2(0);
+                out[i]=as_type<uint>(half2(as_type<float2>(uint2(z)<<16)*factor));
+            }
+            reinterpret_cast<device uint4*>(y)[group*(s.k/8)*64+id]=out;
+        }
+        return;
+    }
     for(uint i=tid;i<count;i+=256){
         uint row=i/(s.k/4),col=i%(s.k/4);
         uint dest=Tile?((col/2)*64+row)*2+col%2:i;
@@ -363,6 +391,15 @@ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffe
 }
 GEMM_HALF_TILE(gemm_half_tile_both8,8,true)
 
+kernel void half_pack64_fragments(device const ushort* x [[buffer(0)]],device half* y [[buffer(1)]],device float* inverse [[buffer(2)]],constant Shape& s [[buffer(3)]],uint group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]]) {
+    threadgroup uint maxima[8];threadgroup float factor;
+    half_pack64_impl<true,true>(x,y,inverse,s,group,tid,lane,sg,maxima,factor);
+}
+kernel void gemm_fragment_packed(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){
+    threadgroup half a[1],b[1];
+    gemm<64,64,8,half,ushort,false,4,true,false,0,half,half,half,1,half,true,false,false,false,true,3,true,false,false,false,2,2,true,true,0,0,true>(x,w,y,nullptr,s,group,tid,sg,lane,a,b,sa,sb);
+}
+
 #ifdef NATIVE_GEMM_TUNING
 // Physical layout remains the qualified 8-element tile; consume more
 // than one reduction tile per shared-memory staging iteration.
@@ -379,6 +416,27 @@ GEMM_TILE8_STAGE(gemm_tile8_stage16,16,false)
 GEMM_TILE8_STAGE(gemm_tile8_stage16_ping,16,true)
 GEMM_TILE8_STAGE(gemm_tile8_stage32,32,false)
 
+// Reorder a physical 64x8 packed tile into 64 lane-major vectors.
+// Each half2 word is exactly one of the four MMA operand fragments
+// used by that lane. No replication in memory; no arithmetic change.
+template<bool B>
+inline void fragment_pack(device const half* src,device uint4* dst,constant Shape& s,uint id){
+    uint count=((s.m+63)/64)*(s.k/8)*64;
+    if(id>=count)return;
+    uint lane=id%32,side=(id/32)%2,tile=id/64;
+    uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
+    device const half* data=src+tile*512;
+    uint4 out;
+    #pragma clang loop unroll(full)
+    for(uint i=0;i<4;i++){
+        uint r=side*8+(B?fn:fm)+i*16;
+        half2 z=B?half2(data[r*8+fm],data[(r+1)*8+fm]):*reinterpret_cast<device const half2*>(data+r*8+fn);
+        out[i]=as_type<uint>(z);
+    }
+    dst[id]=out;
+}
+kernel void fragment_pack_a(device const half* src [[buffer(0)]],device uint4* dst [[buffer(1)]],constant Shape& s [[buffer(2)]],uint id [[thread_position_in_grid]]){fragment_pack<false>(src,dst,s,id);}
+kernel void fragment_pack_b(device const half* src [[buffer(0)]],device uint4* dst [[buffer(1)]],constant Shape& s [[buffer(2)]],uint id [[thread_position_in_grid]]){fragment_pack<true>(src,dst,s,id);}
 // Register lookahead with one barrier per K8, alternating shared banks.
 #define GEMM_LOOKAHEAD(NAME,WHEN,PAD) \
  kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \

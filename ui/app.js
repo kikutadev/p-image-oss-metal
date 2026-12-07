@@ -253,9 +253,12 @@ function refreshConfiguration(){
 async function openBenchmarks(){
   if(!state.benchmarkData)state.benchmarkData=await api("/api/benchmarks");
   const select=$("#benchmark-group");select.replaceChildren();
+  const research=document.createElement("optgroup");research.label="Research measurements";
   for(const group of state.benchmarkData.groups){
-    const o=document.createElement("option");o.value=group.id;o.textContent=group.title;select.append(o);
+    const o=document.createElement("option");o.value=group.id;o.textContent=group.title;
+    (group.diagnostic?research:select).append(o);
   }
+  if(research.children.length)select.append(research);
   const [w,h]=nativeSize(),op=state.draft.operation;
   const groups=state.benchmarkData.groups, settings=currentNativeSettings();
   const matching=g=>g.width===w && g.height===h && g.operation===op &&

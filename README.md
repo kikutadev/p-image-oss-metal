@@ -4,7 +4,7 @@ Independent Rust / Metal text-to-image inference on Apple silicon.
 
 [日本語](README.ja.md)
 
-Independent source release candidate. Model weights and generated sample images are not distributed.
+Model weights are downloaded separately.
 
 ## Why Metal?
 
@@ -22,31 +22,17 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Quality (BF16) | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Speed (tiled Q4, shared FP32 Attention) | 1664 × 2432 | 256.29 s | 2.35 GiB | 4.95 GiB | 10.86 GiB |
+| Speed (Q4 SIMD fragments) | 1664 × 2432 | 189.90 s | 2.38 GiB | 4.97 GiB | 10.86 GiB |
 | Compact (GPU-prefetched Q4) | 1664 × 2432 | 260.30 s | 1.71 GiB | 4.95 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-The previous tiled Speed writes Q4 weights directly into a GPU-friendly tile layout during CPU preparation, and packs activations into the same layout. Matched 4 MP 20-layer measurements are 3.36% shorter with identical output hashes. A full tiled render completed in 228.11 s at 2.37 GiB footprint with exact Q4 PNG and latent. Previous Speed (241.65 s, 8.10 GiB) and Compact are separate-session full measurements, not a controlled ranking. Q4 versus BF16 luminance SSIM is 0.703, not an aesthetic rating. Quality and the 8 MP image are historical pre-extraction measurements. Process memory is not total system memory; DiT weight size excludes other components.
-
-[Detailed evidence and limitations](docs/benchmarks.md)
-
-The standalone GUI also completed Quality at 4 MP / 8 steps, matching the previous BF16 PNG and latent exactly: 655.37 s, 2.34 GiB footprint, 4.78 GiB RSS under concurrent H3/Anima work. The 351.04 s row remains a historical reference. The 8 MP Speed attempt was cancelled due to memory contention; no completed timing is claimed.
-
-For decoder-only 2304 × 3360 reconstruction (same latent, 36 layers, overlap64), Half8 batch4/8 took 98.70/47.02 s in sequential low-load observations (one each), with byte-identical PNGs and peak footprint 0.817/0.920 GiB. Compare in Custom and Benchmarks; curated presets retain batch4 for GPU interactivity. [Details](docs/benchmarks.md)
-
-Speed now supports saved-latent refinement. Actual GUI 4MP→2304 × 3360, one step/50 layers: 480.13 s, 3.038 GiB footprint, 3.541 GiB RSS under competing generators. Final PNG and latent match row-major Q4 exactly. Separate low-load 8MP two-layer comparison: 2.913→2.716 s (6.78% shorter, exact intermediate output). Neither is a full eight-step 8MP render. [Details](docs/benchmarks.md)
-
-Current Speed shares the exact FP32 K/V conversion across SIMD groups and skips identity rescaling on M1 Max high-resolution tiled Q4. Matched eight-layer tests: 4MP 4.480→4.308 s; 8MP 10.022→9.365 s, exact intermediate words. A fresh 4MP eight-step run completed in 256.29 s, footprint 2.35 GiB, RSS 4.95 GiB; PNG and latent match the old Q4 reference byte-for-byte. Steps slowed from 25.30 s to around 30 s in the second half; no controlled full-render improvement over the historical 228.11 s best. Custom Attention Standard selects the prior path. [Evidence](assets/independent-metal-attention-stage.json).
-
-Experimental FC1/QKV register lookahead: actual 7995-row 8MP projections, FC1 462.52→438.31 ms and QKV 350.70→335.15 ms (six samples each, exact output). Targeted eight-layer comparisons: 4MP 5.358→5.322 s; 8MP 16.300→13.333 s, repeat 20.009→18.457 s. Variable GPU load prevents a full-render speed claim. Read-only comparisons are available in Benchmarks; presets remain unchanged. [Evidence](assets/independent-metal-projection-lookahead.json).
-
-Separate-process 8MP 50-layer measurements: current 69.76 s / 3.062 GiB footprint / 2.231 GiB RSS; lookahead 100.30 s / 3.058 GiB / 1.991 GiB. Matching output hashes. H3 started at the end of the baseline and competed during the lookahead run; this is not a controlled ranking or full image generation time.
+4MP rows use the same input; Quality and Compact are historical measurements, Speed is a current implementation measurement. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is per-process; DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
 
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)
 
-Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results. This screenshot is from a previous measurement in the independent Metal UI and contains no generated artwork.
+Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint capacity for each workload, then apply a configuration. Only measured conditions have numerical results. Screenshot from an earlier measurement.
 
 ## Install
 
@@ -64,7 +50,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --size 1664x2432 --
 
 Read both model licenses before passing `--accept-license`. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
 
-**Q4:** convert the publisher BF16 weights locally with `p-image-oss-metal setup --model q4 --accept-license`. The original checkpoint is retained. Compatible existing G64 checkpoints can also be reused. No weights are bundled. A full native conversion from the local publisher BF16 took 167.98 s and reproduced all 947 reference tensors byte-for-byte (dtype, shape and payload). Peak physical footprint 0.82 GiB, RSS 10.38 GiB; file-backed pages account for much of RSS. [Evidence](assets/independent-metal-q4-conversion.json).
+**Q4:** convert the publisher BF16 weights locally with `p-image-oss-metal setup --model q4 --accept-license`. The original checkpoint is retained. Compatible existing G64 checkpoints can also be reused. No weights are bundled. [Conversion measurements](docs/benchmarks.md).
 
 ## Local UI and CLI
 
@@ -82,7 +68,7 @@ p-image-oss-metal generate "A snowy forest" --preset quality --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset quality --scale 2 --steps 1
 ```
 
-Quality uses BF16, Speed uses fused tiled CPU Q4 preparation with no resident cache (generation and saved-latent refinement), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. The previous eight-resident route and cache sizes 0/4/8/16 remain available in Custom and Benchmarks. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
+Quality uses BF16, Speed uses barrier-free SIMD fragment GEMM with no resident cache (generation and saved-latent refinement), and Compact uses lower-footprint GPU-prefetched Q4. Both Q4 routes reproduce the same reference. Custom exposes the individual performance controls. Draft is experimental and changes output. Arbitrary-image editing and reference-image encoding are not supported by this release candidate.
 
 ## License
 

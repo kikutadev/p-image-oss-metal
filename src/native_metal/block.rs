@@ -122,10 +122,15 @@ pub(super) struct Pipelines {
     cpu_half_gemm: ComputePipelineState,
     half_tile_pack: ComputePipelineState,
     half_tile_gemm: ComputePipelineState,
+    half_fragment_gemm: ComputePipelineState,
+    half_fragment_pack: ComputePipelineState,
     #[cfg(test)]
     half_tile_geometry: (u32, u32, u64),
     #[cfg(test)]
     half_tile_targeted: Option<ComputePipelineState>,
+    #[cfg(test)]
+    fragment_pipelines: Option<[ComputePipelineState; 3]>,
+
     #[cfg(feature = "native-gemm-tuning")]
     pack_weight: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
@@ -210,10 +215,15 @@ impl Pipelines {
             cpu_half_gemm: p("gemm_prepared_half8")?,
             half_tile_pack: p("half_pack64_tiled8")?,
             half_tile_gemm: p("gemm_half_tile_both8")?,
+            half_fragment_gemm: p("gemm_fragment_packed")?,
+            half_fragment_pack: p("half_pack64_fragments")?,
             #[cfg(test)]
             half_tile_geometry: (64, 64, 128),
             #[cfg(test)]
             half_tile_targeted: None,
+            #[cfg(test)]
+            fragment_pipelines: None,
+
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,
             #[cfg(feature = "native-gemm-tuning")]
@@ -289,6 +299,8 @@ const NORMS: [(&str, u32); 4] = [
 
 pub struct HalfWorkspace {
     a: Buffer,
+    #[cfg(test)]
+    fragment_weight: Option<Buffer>,
     #[cfg(feature = "native-gemm-tuning")]
     b: Buffer,
     sa: Buffer,
@@ -697,6 +709,57 @@ fn expand_q4_half_cpu_order<const TILED: bool, const BLOCKED: bool>(
     }
 }
 
+// Transform one 64-row K8-tiled stripe into the lane-major B operands.
+// Each pair of rows is interleaved, then four pairs transpose into
+// 128-bit vectors. No replication and no change to half bits.
+#[cfg(target_arch = "aarch64")]
+fn fragment_weight_cpu(src: &[u16], dst: &mut [u16]) -> Result<()> {
+    use std::arch::aarch64::*;
+    ensure!(
+        src.len() == dst.len() && src.len().is_multiple_of(512),
+        "invalid fragment stripe"
+    );
+    unsafe {
+        for (src, dst) in src.chunks_exact(512).zip(dst.chunks_exact_mut(512)) {
+            for side in 0..2 {
+                for fn_ in (0..8).step_by(2) {
+                    let row = side * 8 + fn_;
+                    let pairs = std::array::from_fn::<_, 4, _>(|i| {
+                        let a = vld1q_u16(src.as_ptr().add((row + i * 16) * 8));
+                        let b = vld1q_u16(src.as_ptr().add((row + i * 16 + 1) * 8));
+                        [
+                            vreinterpretq_u32_u16(vzip1q_u16(a, b)),
+                            vreinterpretq_u32_u16(vzip2q_u16(a, b)),
+                        ]
+                    });
+                    for half in 0..2 {
+                        let [a, b, c, d] = pairs.map(|p| p[half]);
+                        let ab0 = vzip1q_u32(a, b);
+                        let ab1 = vzip2q_u32(a, b);
+                        let cd0 = vzip1q_u32(c, d);
+                        let cd1 = vzip2q_u32(c, d);
+                        let v = [
+                            vzip1q_u64(vreinterpretq_u64_u32(ab0), vreinterpretq_u64_u32(cd0)),
+                            vzip2q_u64(vreinterpretq_u64_u32(ab0), vreinterpretq_u64_u32(cd0)),
+                            vzip1q_u64(vreinterpretq_u64_u32(ab1), vreinterpretq_u64_u32(cd1)),
+                            vzip2q_u64(vreinterpretq_u64_u32(ab1), vreinterpretq_u64_u32(cd1)),
+                        ];
+                        for (j, z) in v.into_iter().enumerate() {
+                            let fm = half * 4 + j;
+                            let lane = (fm & 4) * 4 + (fm & 3) * 2 + (fn_ & 4) * 2 + (fn_ & 2) / 2;
+                            vst1q_u16(
+                                dst.as_mut_ptr().add((side * 32 + lane) * 8),
+                                vreinterpretq_u16_u64(z),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Runtime {
     fn allocate_half_scales(&self) -> Result<[Buffer; 4]> {
         PROJECTIONS
@@ -1037,10 +1100,15 @@ impl Runtime {
                             }
                             return Ok(());
                         }
-                        if matches!(self.q4_direct, 1 | 3 | 4) {
+                        if matches!(self.q4_direct, 1 | 3 | 4 | 5) {
                             // Four workers each own a bounded staging chunk.
                             // Read 512 rows at a time, then convert each
                             // 64-row scale group while it is cache-local.
+                            let mut fragment_scratch = if self.q4_direct == 5 {
+                                vec![0u16; 64 * k as usize]
+                            } else {
+                                Vec::new()
+                            };
                             let chunk = 512 * k as usize;
                             let mut packed = vec![0u8; chunk / 2];
                             let mut a = vec![0u8; chunk / 32];
@@ -1073,10 +1141,20 @@ impl Runtime {
                                         &a[off / 32..(off + len) / 32],
                                         &b[off / 32..(off + len) / 32],
                                     );
-                                    if matches!(self.q4_direct, 3 | 4)
+                                    if matches!(self.q4_direct, 3 | 4 | 5)
                                         && let Some(factors) = factors.as_deref_mut()
                                     {
-                                        factors[i * 8 + j] = if self.q4_direct == 4 {
+                                        factors[i * 8 + j] = if self.q4_direct == 5 {
+                                            let scale = expand_q4_half_cpu::<true>(
+                                                p,
+                                                a,
+                                                b,
+                                                &mut fragment_scratch,
+                                                k as usize,
+                                            )?;
+                                            fragment_weight_cpu(&fragment_scratch, stripe)?;
+                                            scale
+                                        } else if self.q4_direct == 4 {
                                             expand_q4_half_cpu::<true>(p, a, b, stripe, k as usize)?
                                         } else {
                                             expand_q4_half_cpu::<false>(
@@ -1614,6 +1692,13 @@ impl Runtime {
         std::mem::replace(&mut self.core.half_tile_gemm, candidate)
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_fragment_pipelines_for_test(
+        &mut self,
+        value: Option<[ComputePipelineState; 3]>,
+    ) {
+        self.core.fragment_pipelines = value;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn set_targeted_tiled_for_test(&mut self, candidate: Option<ComputePipelineState>) {
         self.core.half_tile_targeted = candidate;
     }
@@ -1650,6 +1735,7 @@ impl Runtime {
         b: &CoreBlock,
         candidates: &[(&str, &ComputePipelineState, u64)],
         m: u32,
+        fragment_pack: Option<(&ComputePipelineState, &ComputePipelineState)>,
     ) -> Result<()> {
         ensure!(
             b.ready && !b.compact && m <= b.tokens,
@@ -1670,26 +1756,53 @@ impl Runtime {
                 groups(m.div_ceil(64), 1),
                 256,
             )?;
+            let fragments = if let Some((pa, pb)) = fragment_pack {
+                let a = self.buffer((m.div_ceil(64) * 64 * k * 2) as usize)?;
+                let w = self.buffer((n * k * 2) as usize)?;
+                for (operand, pipeline, src, dst, rows) in [
+                    ("activation", pa, &workspace.a, &a, m),
+                    ("weight", pb, &b.weights[index], &w, n),
+                ] {
+                    let mut samples = Vec::new();
+                    for _ in 0..4 {
+                        samples.push(self.dispatch(
+                            pipeline,
+                            &[src, dst],
+                            Shape { m: rows, n: 0, k },
+                            groups((rows.div_ceil(64) * k * 8).div_ceil(128), 1),
+                            128,
+                        )?);
+                    }
+                    println!(
+                        "{}",
+                        serde_json::json!({"fragment_pack":operand,"projection":name,"rows":rows,"wall_ms":samples,"bytes":dst.length()})
+                    );
+                }
+                Some((a, w))
+            } else {
+                None
+            };
             let reference = self.buffer((m * n * 2) as usize)?;
             let output = self.buffer((m * n * 2) as usize)?;
             let run = |pipeline: &ComputePipelineState,
                        output: &BufferRef,
-                       threads: u64|
+                       threads: u64,
+                       packed: bool|
              -> Result<(f64, f64)> {
                 objc::rc::autoreleasepool(|| {
                     use objc::{msg_send, sel, sel_impl};
                     let t = Instant::now();
                     let cb = self.queue.new_command_buffer();
+                    let (a, w) = if packed {
+                        let (a, w) = fragments.as_ref().expect("fragment operands");
+                        (a, w)
+                    } else {
+                        (&workspace.a, &b.weights[index])
+                    };
                     Self::encode(
                         cb,
                         pipeline,
-                        &[
-                            &workspace.a,
-                            &b.weights[index],
-                            output,
-                            &workspace.sa,
-                            &scales[index],
-                        ],
+                        &[a, w, output, &workspace.sa, &scales[index]],
                         shape,
                         groups(n / 64, m.div_ceil(64)),
                         threads,
@@ -1708,7 +1821,7 @@ impl Runtime {
                     Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
                 })
             };
-            run(&self.core.half_tile_gemm, &reference, 128)?;
+            run(&self.core.half_tile_gemm, &reference, 128, false)?;
             for round in 0..6 {
                 for step in 0..candidates.len() {
                     let i = if round % 2 == 0 {
@@ -1717,7 +1830,12 @@ impl Runtime {
                         candidates.len() - 1 - step
                     };
                     let (route, pipeline, threads) = candidates[i];
-                    let (gpu_ms, wall_ms) = run(pipeline, &output, threads)?;
+                    let (gpu_ms, wall_ms) = run(
+                        pipeline,
+                        &output,
+                        threads,
+                        route.starts_with("gemm_fragment_packed"),
+                    )?;
                     ensure!(
                         read_words(&reference) == read_words(&output),
                         "{name} {route} changed output"
@@ -2738,8 +2856,14 @@ impl Runtime {
 
     pub fn half_workspace(&self, b: &CoreBlock) -> Result<HalfWorkspace> {
         Ok(HalfWorkspace {
+            #[cfg(test)]
+            fragment_weight: if self.core.fragment_pipelines.is_some() {
+                Some(self.buffer((2 * F * H * 2) as usize)?)
+            } else {
+                None
+            },
             a: self.buffer(
-                ((if self.q4_direct == 4 {
+                ((if matches!(self.q4_direct, 4 | 5) {
                     b.tokens.div_ceil(64) * 64
                 } else {
                     b.tokens
@@ -2789,14 +2913,88 @@ impl Runtime {
         &self,
         cb: &CommandBufferRef,
         operands: (&BufferRef, &BufferRef, &BufferRef),
-        workspace: (&BufferRef, &BufferRef, &BufferRef),
+        workspace: (&HalfWorkspace, &BufferRef),
         s: Shape,
         first: u32,
         tiled: bool,
     ) {
         debug_assert_eq!(first % 64, 0);
         let (x, w, y) = operands;
-        let (a, sa, sb) = workspace;
+        let (workspace, sb) = workspace;
+        let (a, sa) = (&workspace.a, &workspace.sa);
+        if tiled && self.q4_direct == 5 {
+            Self::encode_offsets(
+                cb,
+                &self.core.half_fragment_pack,
+                (&[x, a, sa], &[u64::from(first) * u64::from(s.k) * 2, 0, 0]),
+                Shape {
+                    m: s.m,
+                    n: 0,
+                    k: s.k,
+                },
+                groups(s.m.div_ceil(64), 1),
+                256,
+            );
+            Self::encode_offsets(
+                cb,
+                &self.core.half_fragment_gemm,
+                (
+                    &[a, w, y, sa, sb],
+                    &[0, 0, u64::from(first) * u64::from(s.n) * 2, 0, 0],
+                ),
+                s,
+                groups(s.n.div_ceil(64), s.m.div_ceil(64)),
+                128,
+            );
+            return;
+        }
+        #[cfg(test)]
+        if tiled && let Some([gemm, pack_a, pack_b]) = &self.core.fragment_pipelines {
+            Self::encode_offsets(
+                cb,
+                pack_a,
+                (&[x, a, sa], &[u64::from(first) * u64::from(s.k) * 2, 0, 0]),
+                Shape {
+                    m: s.m,
+                    n: 0,
+                    k: s.k,
+                },
+                groups(s.m.div_ceil(64), 1),
+                256,
+            );
+            let weight: &BufferRef = {
+                let weight = workspace
+                    .fragment_weight
+                    .as_ref()
+                    .expect("fragment workspace");
+                Self::encode(
+                    cb,
+                    pack_b,
+                    &[w, weight],
+                    Shape {
+                        m: s.n,
+                        n: 0,
+                        k: s.k,
+                    },
+                    groups((s.n.div_ceil(64) * s.k * 8).div_ceil(128), 1),
+                    128,
+                );
+                weight
+            };
+            Self::encode_offsets(
+                cb,
+                gemm,
+                (
+                    &[a, weight, y, sa, sb],
+                    &[0, 0, u64::from(first) * u64::from(s.n) * 2, 0, 0],
+                ),
+                s,
+                groups(s.n.div_ceil(64), s.m.div_ceil(64)),
+                128,
+            );
+            return;
+        }
+
         // Only the input and destination are offset. Scratch is local to
         // this slice, including its per-64-row scale indices.
         Self::encode_offsets(
@@ -2868,7 +3066,7 @@ impl Runtime {
         }
         let m = b.tokens;
         let shape = |n, k| Shape { m, n, k };
-        let tiled = self.q4_direct == 4
+        let tiled = matches!(self.q4_direct, 4 | 5)
             && b.format == (Format::AffineQ4 { group: 64 })
             && b.weight_scales.is_some();
         let h = shape(H, 0);
@@ -2888,7 +3086,7 @@ impl Runtime {
                         self.encode_half_projection_slice(
                             cb,
                             (x, w, y),
-                            (&h.a, &h.sa, scales),
+                            (h, scales),
                             s,
                             first,
                             tiled,
@@ -2923,7 +3121,7 @@ impl Runtime {
                             self.encode_half_projection_slice(
                                 cb,
                                 (x, w, y),
-                                (&h.a, &h.sa, scales),
+                                (h, scales),
                                 s,
                                 0,
                                 true,
@@ -3938,7 +4136,7 @@ mod tests {
     #[test]
     fn half_projection_row_slices_match_original() -> Result<()> {
         objc::rc::autoreleasepool(|| {
-            let gpu = Runtime::new()?;
+            let mut gpu = Runtime::new()?;
             // Real 8MP token count and partial final group. Narrow synthetic
             // projection tests exact recovery arithmetic, not throughput.
             let s = Shape {
@@ -3952,6 +4150,15 @@ mod tests {
             let w = gpu.upload(words_as_bytes(&w))?;
             let a = gpu.buffer((s.m.div_ceil(64) * 64 * s.k * 2) as usize)?;
             let sa = gpu.buffer((s.m.div_ceil(64) * 4) as usize)?;
+            let workspace = HalfWorkspace {
+                a,
+                sa,
+                fragment_weight: None,
+                #[cfg(feature = "native-gemm-tuning")]
+                b: gpu.buffer(2)?,
+                #[cfg(feature = "native-gemm-tuning")]
+                sb: gpu.buffer(4)?,
+            };
             let wh = gpu.buffer((s.n * s.k * 2) as usize)?;
             let sb = gpu.buffer((s.n.div_ceil(64) * 4) as usize)?;
             let full = gpu.buffer((s.m * s.n * 2) as usize)?;
@@ -3968,7 +4175,14 @@ mod tests {
                 256,
             )?;
             gpu.submit(|cb| {
-                gpu.encode_half_projection_slice(cb, (&x, &wh, &full), (&a, &sa, &sb), s, 0, false)
+                gpu.encode_half_projection_slice(
+                    cb,
+                    (&x, &wh, &full),
+                    (&workspace, &sb),
+                    s,
+                    0,
+                    false,
+                )
             })?;
             let tw = gpu.buffer((s.n * s.k * 2) as usize)?;
             let ts = gpu.buffer((s.n.div_ceil(64) * 4) as usize)?;
@@ -3984,8 +4198,21 @@ mod tests {
                 256,
             )?;
             assert_eq!(read_words(&sb), read_words(&ts));
-            for tiled in [false, true] {
-                let (weights, scales) = if tiled { (&tw, &ts) } else { (&wh, &sb) };
+            let fragment = {
+                let data = read_words(&tw);
+                let mut words = vec![0; data.len()];
+                #[cfg(target_arch = "aarch64")]
+                fragment_weight_cpu(data, &mut words)?;
+                gpu.upload(words_as_bytes(&words))?
+            };
+            for mode in [0, 4, 5] {
+                gpu.q4_direct = mode;
+                let tiled = mode != 0;
+                let (weights, scales) = match mode {
+                    5 => (&fragment, &ts),
+                    4 => (&tw, &ts),
+                    _ => (&wh, &sb),
+                };
                 for chunk in [512u32, 64] {
                     for first in (0..s.m).step_by(chunk as usize) {
                         let sub = Shape {
@@ -3996,7 +4223,7 @@ mod tests {
                             gpu.encode_half_projection_slice(
                                 cb,
                                 (&x, weights, &sliced),
-                                (&a, &sa, scales),
+                                (&workspace, scales),
                                 sub,
                                 first,
                                 tiled,

@@ -246,12 +246,12 @@ impl GenerationRequest {
         }
         if let Some(v) = self.q4_preparation {
             ensure!(
-                matches!(v.as_str(), "direct" | "fused" | "tiled"),
+                matches!(v.as_str(), "direct" | "fused" | "tiled" | "fragment"),
                 "invalid Q4 preparation"
             );
             ensure!(
                 v == "direct" || self.model == Model::Q4 && self.profile == "fast",
-                "fused/tiled Q4 preparation requires Q4 fast profile"
+                "fused/tiled/fragment Q4 preparation requires Q4 fast profile"
             );
             args.extend(["--q4-preparation".into(), v]);
         }
@@ -570,6 +570,12 @@ mod tests {
         );
         let fused = request(r#","q4_preparation":"fused""#)?.arguments(&gallery, true)?;
         assert!(fused.windows(2).any(|x| x == ["--q4-preparation", "fused"]));
+        let fragment = request(r#","q4_preparation":"fragment""#)?.arguments(&gallery, true)?;
+        assert!(
+            fragment
+                .windows(2)
+                .any(|x| x == ["--q4-preparation", "fragment"])
+        );
         assert!(
             request(r#","q4_preparation":"bad""#)?
                 .arguments(&gallery, true)

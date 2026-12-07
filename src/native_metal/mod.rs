@@ -198,6 +198,7 @@ impl Runtime {
             Ok("2") => 2,
             Ok("3") => 3,
             Ok("4") => 4,
+            Ok("5") => 5,
             Err(std::env::VarError::NotPresent) => {
                 if cfg!(feature = "native-gemm-tuning") {
                     0
@@ -205,10 +206,10 @@ impl Runtime {
                     1
                 }
             }
-            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1, 3 or 4 (0 and 2 are tuning-only)"),
+            _ => anyhow::bail!("P_IMAGE_Q4_DIRECT requires 1, 3, 4 or 5 (0 and 2 are tuning-only)"),
         };
         ensure!(
-            q4_direct != 4 || (q4_cpu && half_variant == Some(9)),
+            !matches!(q4_direct, 4 | 5) || (q4_cpu && half_variant == Some(9)),
             "tiled preparation requires CPU-prepared Q4 half weights"
         );
         let device = Device::system_default().context("Metal GPU unavailable")?;

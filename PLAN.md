@@ -257,3 +257,17 @@ accumulation and BF16 rounding. Measure real QKV/FC1 including layout
 conversion cost before promotion. Keep README focused on qualified
 product features, curated presets and reproducible full renders;
 research history belongs in docs/benchmarks.md and raw evidence.
+
+- Milestone 45: barrier-free SIMD fragment GEMM, CPU NEON weight
+  layout and direct activation packing. Actual 7995-row FC1/QKV
+  19.03%/18.92% shorter; exact output. All four projections integrated:
+  matched 8MP 8 layers 8.762→7.521 s; 50 layers 82.222→71.118 s,
+  exact output, H3 concurrent during long test. Full 4MP 400 layers
+  189.903 s, 2.381 GiB footprint, 4.966 GiB RSS, reference PNG/latent
+  SHA-256 identical. Promote to Speed, retain tiled Custom; no new
+  preset. [Evidence](assets/independent-metal-simd-fragments.json).
+  Curated README shortened; diagnostic history stays in benchmarks.
+  Next: qualify Speed fragment refine and full 8MP generation,
+  profile new bottleneck, then reduce fragment fetch/Attention cost.
+  README should show only useful qualified product metrics, not
+  experimental history or failed variants.

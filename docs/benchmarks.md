@@ -457,3 +457,58 @@ in CLI benchmarks and GUI, no selectable experimental preset. The
 candidate allocates no additional device buffer, but doubles shared
 operand staging from 4 to 8 KiB per workgroup and retains one 16-byte
 operand per lane. Keep production unchanged.
+
+## Barrier-free SIMD fragment projection
+
+[Raw evidence](../assets/independent-metal-simd-fragments.json).
+Both A and B use a lane-major physical layout: each K8 step is two
+128-bit loads per SIMD lane (four half2 fragments per operand).
+GEMM does not stage operands in threadgroup memory or synchronize
+between K8 steps. FP32 accumulation order and BF16 stores are unchanged.
+The CPU mode transposes a bounded 64-row stripe with NEON immediately
+after G64 expansion, and the activation pack writes the new layout
+directly. No extra full-size GPU weight or activation buffer; four CPU
+workers need only a stripe each. The diagnostic GPU repack path uses
+a reusable 308,281,344-byte weight buffer instead.
+
+| Rows | Projection | Shared tiles | SIMD fragments | Reduction |
+|---:|---|---:|---:|---:|
+| 2048 | QKV | 62.189 ms | 49.783 ms | 19.95% |
+| 2048 | FC1 | 82.600 ms | 66.317 ms | 19.71% |
+| 7995 | QKV | 234.570 ms | 190.191 ms | 18.92% |
+| 7995 | FC1 | 313.015 ms | 253.457 ms | 19.03% |
+
+Six samples each; all output words exact. These are projection-only
+timings after packing. At 7995 rows the additional diagnostic GPU
+layout conversion was measured separately (warm activation ~0.7 ms,
+weight ~1.5/1.9 ms; first-use allocation/page costs higher).
+Actual 8MP eight-layer stack with all four projections and CPU prefetch:
+shared tiles 8.762 s vs CPU fragments 7.521 s, 14.2% shorter, exact
+42,981,120 output words, symmetric two observations each. GPU repack
+comparison 8.789→7.590 s. Combined process peak footprint 3.297 GiB
+(CPU route sweep), 4.623 GiB (GPU repack sweep); not a per-route peak
+comparison. Existing MLX Steel `mma.h` reviewed, no new source imported.
+
+Public CLI `--model q4 --profile fast --q4-preparation fragment` full
+1664×2432 seed42 / 8 steps / all 400 DiT layers: 189.903 s, DiT 164.895 s,
+VAE 23.192 s, physical footprint 2.381 GiB, RSS 4.966 GiB. All steps
+20.57–20.72 s. SHA-256 matches earlier Q4 PNG and latent exactly.
+Historical tiled best 228.108 s and recent 256.288 s used the same
+input but separate sessions; 16.75% and 25.90% shorter observations,
+not a controlled full-render ranking. No named competing generator
+sampled at start. No 8MP full eight-step image timing claimed.
+
+Actual 8MP / 50-layer first-timestep sequential comparison: shared
+82.222 s, CPU fragment 71.118 s (13.5% shorter); all 42,981,120
+BF16 words directly equal. Combined footprint 3.143 GiB, RSS 2.093
+GiB. H3 started 11 s into baseline and ran throughout the candidate;
+no fixed-load full-render claim. Promote CPU fragment preparation
+(mode 5) to Speed based on reproducible isolated and 8-layer timing,
+50-layer equality and full 4MP PNG/latent equality. The prior tiled
+route remains Custom. Separate fragment refine end-to-end and full
+8MP eight-step generation are not qualified in this milestone.
+Reproduce projection sweeps with ignored `q4_tiled_staging_real`,
+`P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_FRAGMENT_PACK=1`,
+`P_IMAGE_TEST_PAIR_ROWS=7995`. Stack comparison with
+`P_IMAGE_TEST_FRAGMENT_STACK=1 P_IMAGE_TEST_FRAGMENT_CPU=1`, and
+`P_IMAGE_TEST_FRAGMENT_LAYERS=50` for the two-run full-layer pair.
