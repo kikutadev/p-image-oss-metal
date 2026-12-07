@@ -463,3 +463,15 @@ memory, use the same preset settings, avoid overlapping known renderers.
 Consider the two routes separately, not a combined speed attribution.
 Reference research: existing ggml/MLX clones, SwiGLU epilogue and MMA
 blocking. Retain production defaults until measured qualification.
+
+- Milestone 51: full 4MP original fused candidate completed, exact PNG
+  and latent, all 400 layers. Fixed test-only fusion interception of
+  short text-refiner blocks; require high-resolution compact Q4 mode5.
+  Wall 191.24 -> 209.78 s, footprint 2.395 -> 2.202 GiB; separate
+  sessions, VAE varied, no verified speed gain. 8MP FC1 recheck
+  separate/original fused 255.678/244.751 ms; split-M 362.200/543.759 ms
+  (different sessions), exact 114,616,320 words. Reject split-M.
+  Existing ggml and metal-benchmarks clones reviewed. Production
+  unchanged. Next: full wide-N quiet-load comparison and 8MP fused
+  qualification only if speed/quality remain competitive; investigate
+  upstream MLX fidelity and larger projection improvements.

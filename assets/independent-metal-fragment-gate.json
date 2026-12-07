@@ -354,7 +354,7 @@
     "observed_footprint_reduction_percent": 10.466413417248887
   },
   "promoted": false,
-  "limitations": "Full first timestep qualified, not a full PNG generation. H3 contention prevents reliable full-timestep speed ranking; no route-specific memory for combined trials.",
+  "limitations": "4MP full fused render passed exact PNG and latent, but no verified wall speed improvement. 8MP full fused and wide-N full render remain unqualified. Keep production unchanged.",
   "qualification": {
     "scope": "4MP actual 4171 tokens, all 50 layers of first timestep, three routes in sequence. H3 began during baseline and overlapped later trials; no controlled speed comparison. Exact all BF16 output words.",
     "trials": [
@@ -506,5 +506,306 @@
       "System-wide memory free percentage: 81%",
       "44416       01:56 target/release/deps/p_image_oss_metal-ca972b7302b2deca"
     ]
+  },
+  "full_4mp": {
+    "scope": "Same prompt, 1664x2432, seed42, same Q4 weights and preset settings (half8 VAE, batch4 overlap64), 400 layers. Test-only candidate compiles extra tuning shaders; historical CLI baseline is a separate session, not matched-load AB. No other known renderer sampled, system free memory varied. Full render used original fused kernel before row-split template refactor; refactored kernel rechecked on real 8MP FC1.",
+    "first_attempt": "Failed: test-only fusion erroneously intercepted short text-refiner core. Fixed by requiring compact high-resolution G64 Q4 fragment weights and half workspace; second run completed.",
+    "baseline": {
+      "condition_seconds": 2.18542875,
+      "decode_seconds": 23.04033125,
+      "denoise_seconds": 165.036614875,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 2217263104,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 687390720,
+          "peak_footprint_bytes": 1026114976
+        },
+        "decode": {
+          "max_rss_bytes": 2217263104,
+          "peak_footprint_bytes": 2571749440
+        },
+        "denoise": {
+          "max_rss_bytes": 2217263104,
+          "peak_footprint_bytes": 2527155792
+        }
+      },
+      "peak_footprint_bytes": 2571749440,
+      "prepare_seconds": 0.142773542,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 190.807004,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        20.64997025,
+        20.637922042,
+        20.585690917,
+        20.594350125,
+        20.599318625,
+        20.602012833,
+        20.614093959,
+        20.600931625
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 191.24
+    },
+    "fused": {
+      "condition_seconds": 1.5250079589999999,
+      "decode_seconds": 38.739417583,
+      "denoise_seconds": 169.113748791,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "prepare_seconds": 0.143254208,
+      "request_seconds": 209.465977875,
+      "route": "fused",
+      "seed": 42,
+      "steps": 8,
+      "steps_seconds": [
+        20.387547708,
+        20.318303667,
+        20.315351375,
+        20.341473917,
+        20.472103458,
+        25.680188167,
+        21.033227333,
+        20.4133755
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 209.78,
+      "max_rss_bytes": 2221309952,
+      "peak_footprint_bytes": 2364229720,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "png_and_latent_byte_identical": true,
+    "free_memory_percent_min": 29,
+    "free_memory_percent_max": 89,
+    "sample_count": 42,
+    "footprint_reduction_percent": 8.069204440071731,
+    "wall_change_percent": 9.694624555532316,
+    "promoted": false
+  },
+  "row_split": {
+    "scope": "Real 8MP FC1 7995 rows, 4 trials each, matched baseline within each process, separate sessions between original and split-M. Eight SIMD groups instead of four, split accumulator along M with 32 rather than 64 FP32 accumulator values per lane. Same K8 order and BF16 boundaries. Higher duplicated B operand loads; no direct spill count. No known concurrent renderer sampled at boundaries.",
+    "reference": {
+      "repo": "https://github.com/philipturner/metal-benchmarks",
+      "revision": "dc2adc640a1588246f4471d415aa6873cb6e3499",
+      "reviewed": "README occupancy, register pressure and ALU utilization"
+    },
+    "ggml_reference": {
+      "repo": "https://github.com/ggml-org/llama.cpp",
+      "revision": "8e821c7292c94a291e9b8e8ae4b4bf0debcb0e5b",
+      "reviewed": "ggml/src/ggml-metal/kernels/unary.metal kernel_swiglu; separate gate/value reads. Preserve project BF16 intermediate rounding instead of importing fused arithmetic."
+    },
+    "runs": {
+      "original": {
+        "trials": [
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 255.66550018265843,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 263.88483299999996
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 244.76012540981174,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 245.577709
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 244.74187521263957,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 245.575209
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 255.69920847192407,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 256.484875
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 255.67250000312924,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 256.433625
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 244.7362500242889,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 245.582541
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 244.77341677993536,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate",
+            "rows": 7995,
+            "wall_ms": 245.581459
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 255.6832917034626,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 256.514291
+          }
+        ],
+        "median_gpu_ms": {
+          "fused_fragment_gate": 244.75100031122565,
+          "separate_fragment": 255.67789585329592
+        },
+        "context": [
+          "Tue Dec  8 00:52:45 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 79%",
+          "Tue Dec  8 00:52:52 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 85%"
+        ],
+        "peak_footprint_bytes": 3995814384,
+        "max_rss_bytes": 1662042112
+      },
+      "split-m": {
+        "trials": [
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 359.3410002067685,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 368.648333
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 531.8407914601266,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate_split_m",
+            "rows": 7995,
+            "wall_ms": 532.303458
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 571.0874167270958,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate_split_m",
+            "rows": 7995,
+            "wall_ms": 571.4705
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 352.62258304283023,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 358.742541
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 367.56637459620833,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 367.978542
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 552.0808747969568,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate_split_m",
+            "rows": 7995,
+            "wall_ms": 552.477416
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 535.4378749616444,
+            "intermediate_bytes_avoided": 458465280,
+            "projection": "mlp.fc1+swiglu",
+            "route": "fused_fragment_gate_split_m",
+            "rows": 7995,
+            "wall_ms": 535.804791
+          },
+          {
+            "exact_words": 114616320,
+            "gpu_ms": 365.0588751770556,
+            "intermediate_bytes_avoided": 0,
+            "projection": "mlp.fc1+swiglu",
+            "route": "separate_fragment",
+            "rows": 7995,
+            "wall_ms": 365.435916
+          }
+        ],
+        "median_gpu_ms": {
+          "fused_fragment_gate_split_m": 543.7593748793006,
+          "separate_fragment": 362.19993769191206
+        },
+        "context": [
+          "Tue Dec  8 00:52:11 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 84%",
+          "Tue Dec  8 00:52:23 JST 2026",
+          "The system has 34359738368 (2097152 pages with a page size of 16384).",
+          "System-wide memory free percentage: 78%"
+        ],
+        "peak_footprint_bytes": 3986524608,
+        "max_rss_bytes": 1650180096
+      }
+    },
+    "promoted": false
   }
 }

@@ -859,8 +859,14 @@ impl Runtime {
         #[cfg(not(feature = "native-gemm-tuning"))]
         let gate_compact = false;
         #[cfg(all(test, not(feature = "native-gemm-tuning")))]
-        let gate_compact =
-            gate_compact || (compact && self.q4_direct == 5 && self.core.fragment_gate.is_some());
+        let gate_compact = gate_compact
+            || (compact
+                && input.tokens >= 2048
+                && cp.format == (Format::AffineQ4 { group: 64 })
+                && self.q4_cpu
+                && self.half_variant == Some(9)
+                && self.q4_direct == 5
+                && self.core.fragment_gate.is_some());
         self.core_block_prefix(cp, "blocks.0", input, compact, gate_compact)
     }
     fn core_block_prefix(
@@ -1897,6 +1903,7 @@ impl Runtime {
         pipeline: &ComputePipelineState,
         m: u32,
         fragment: bool,
+        split_m: bool,
     ) -> Result<()> {
         ensure!(
             b.ready && !b.compact && m <= b.tokens,
@@ -1933,7 +1940,7 @@ impl Runtime {
                         &[&h.a, &b.weights[2], out, &self.silu_table, &h.sa, scales],
                         Shape { m, n: F, k: H },
                         groups(F / if fragment { 64 } else { 32 }, m.div_ceil(64)),
-                        128,
+                        if split_m { 256 } else { 128 },
                     );
                 } else {
                     Self::encode(
@@ -1980,7 +1987,7 @@ impl Runtime {
             );
             println!(
                 "{}",
-                serde_json::json!({"projection":"mlp.fc1+swiglu","route":if fused {if fragment {"fused_fragment_gate"} else {"fused_tiled_gate"}} else {if fragment {"separate_fragment"} else {"separate"}},"rows":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*F as usize,"intermediate_bytes_avoided":if fused{m as u64*2*F as u64*2}else{0}})
+                serde_json::json!({"projection":"mlp.fc1+swiglu","route":if fused {if split_m {"fused_fragment_gate_split_m"} else if fragment {"fused_fragment_gate"} else {"fused_tiled_gate"}} else {if fragment {"separate_fragment"} else {"separate"}},"rows":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as usize*F as usize,"intermediate_bytes_avoided":if fused{m as u64*2*F as u64*2}else{0}})
             );
         }
         Ok(())
@@ -3628,10 +3635,11 @@ impl Runtime {
             #[cfg(not(feature = "native-gemm-tuning"))]
             let fuse_gate = false;
             #[cfg(all(test, not(feature = "native-gemm-tuning")))]
-            let fuse_gate = fuse_gate || self.core.fragment_gate.is_some();
+            let fuse_gate = fuse_gate || (b.gate_compact && self.core.fragment_gate.is_some());
             if mask & 8 != 0 {
                 #[cfg(all(test, not(feature = "native-gemm-tuning")))]
-                if let Some(pipeline) = &self.core.fragment_gate {
+                if let Some(pipeline) = self.core.fragment_gate.as_ref().filter(|_| b.gate_compact)
+                {
                     let (workspace, _) = half.expect("fragment gate requires half workspace");
                     let (first, count) = row_slice.unwrap_or((0, m));
                     let scales = &b.weight_scales.as_ref().expect("fragment scales")[2];

@@ -812,6 +812,129 @@ mod tests {
         })
     }
 
+    // Full prompt-to-PNG qualification, deliberately test-only. The CLI
+    // preset and public environment variables remain unchanged.
+    #[cfg(not(feature = "native-gemm-tuning"))]
+    #[test]
+    #[ignore = "requires installed Q4 weights and full high-resolution render"]
+    fn q4_fragment_full_render() -> Result<()> {
+        objc::rc::autoreleasepool(|| {
+            use std::io::{BufWriter, Write};
+            use std::path::PathBuf;
+            let root = PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+            let checkpoint = PathBuf::from(std::env::var("P_IMAGE_TEST_CHECKPOINT")?);
+            let output = PathBuf::from(std::env::var("P_IMAGE_TEST_OUTPUT")?);
+            let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+            let route = std::env::var("P_IMAGE_TEST_FULL_FRAGMENT")?;
+            let large = std::env::var("P_IMAGE_TEST_FULL_8MP").as_deref() == Ok("1");
+            let (w, h, seed) = if large {
+                (3456, 2304, 173)
+            } else {
+                (1664, 2432, 42)
+            };
+            ensure!(
+                matches!(route.as_str(), "baseline" | "fused" | "wide-n"),
+                "unknown fragment route"
+            );
+            std::fs::create_dir(&output)?;
+            let start = Instant::now();
+            let mut gpu = Runtime::new()?;
+            gpu.q4_cpu = true;
+            gpu.half_variant = Some(9);
+            gpu.q4_direct = 5;
+            if route != "baseline" {
+                let opts = CompileOptions::new();
+                opts.set_language_version(MTLLanguageVersion::V3_1);
+                opts.set_fast_math_enabled(false);
+                let lib = gpu
+                    .device
+                    .new_library_with_source(
+                        concat!(
+                            "#define NATIVE_GEMM_TUNING 1\n",
+                            include_str!("projection.metal")
+                        ),
+                        &opts,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                let name = if route == "fused" {
+                    "gemm_fragment_gate"
+                } else {
+                    "gemm_fragment_packed_wide_n"
+                };
+                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let pipeline = gpu
+                    .device
+                    .new_compute_pipeline_state_with_function(&f)
+                    .map_err(anyhow::Error::msg)?;
+                if route == "fused" {
+                    gpu.set_fragment_gate_for_test(Some(pipeline));
+                } else {
+                    gpu.set_fragment_reuse_for_test(pipeline, 64);
+                }
+            }
+            let t = Instant::now();
+            let cp = Checkpoint::open(&checkpoint)?;
+            ensure!(cp.format == (Format::AffineQ4 { group: 64 }), "Q4 required");
+            let ids = Runtime::tokenize_text(&root, &prompt)?;
+            let cond = gpu
+                .condition_text(&root, &ids, |_| {})?
+                .into_iter()
+                .map(bf16)
+                .collect::<Vec<_>>();
+            let text = gpu.refine_text(&cp, &cond)?;
+            drop(cond);
+            let condition_seconds = t.elapsed().as_secs_f64();
+            let t = Instant::now();
+            let (video, audio) = gpu.initial_noise(h / 16, w / 16, seed)?;
+            let result = gpu.denoise_text(
+                &cp,
+                DenoiseInput {
+                    text: &text,
+                    video: &video,
+                    audio: &audio,
+                    height: h / 16,
+                    width: w / 16,
+                    resident_blocks: 0,
+                    sigmas: &SIGMAS,
+                },
+                |i, s| eprintln!("denoise {i}/8: {s:.3}s"),
+            )?;
+            let denoise_seconds = t.elapsed().as_secs_f64();
+            ensure!(result.evaluated_layers == 400, "expected all 400 layers");
+            drop(cp);
+            drop(text);
+            drop(video);
+            drop(audio);
+            let mut writer = BufWriter::new(std::fs::File::create(output.join("latent.f32"))?);
+            for v in &result.video {
+                writer.write_all(&v.to_le_bytes())?;
+            }
+            writer.flush()?;
+            drop(writer);
+            let vae = root.join("vae");
+            let decoded = gpu.decode_image(
+                &vae.join("diffusion_pytorch_model.safetensors"),
+                &vae.join("config.json"),
+                &result.video,
+                h as usize / 16,
+                w as usize / 16,
+                |i| {
+                    if i % 12 == 0 {
+                        eprintln!("VAE {i}/36");
+                    }
+                },
+            )?;
+            let mut writer = BufWriter::new(std::fs::File::create(output.join("output.png"))?);
+            decoded.rgb.write_to(&mut writer, image::ImageFormat::Png)?;
+            writer.flush()?;
+            println!(
+                "{}",
+                serde_json::json!({"route":route,"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":8,"evaluated_layers":result.evaluated_layers,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decoded.seconds,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"prepare_seconds":result.prepare_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision})
+            );
+            Ok(())
+        })
+    }
+
     // Uses the same production kernels and activation reuse as public generation.
     // No tuning-only build, fixture from another runtime, or reduced image size.
     #[cfg(not(feature = "native-gemm-tuning"))]
@@ -1016,8 +1139,10 @@ mod tests {
                 })
                 .collect::<Result<Vec<_>>>()?;
             if std::env::var("P_IMAGE_TEST_PAIR_PROJECTIONS").as_deref() == Ok("1") {
-                let fragment_gate =
-                    std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").as_deref() == Ok("1");
+                let fragment_gate_mode =
+                    std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").unwrap_or_default();
+                let fragment_gate = matches!(fragment_gate_mode.as_str(), "1" | "split-m");
+                let split_m = fragment_gate_mode == "split-m";
                 if fragment_gate {
                     gpu.q4_direct = 5;
                 }
@@ -1080,7 +1205,9 @@ mod tests {
                 if fragment_gate || std::env::var("P_IMAGE_TEST_GATE_TILED").as_deref() == Ok("1") {
                     let f = lib
                         .get_function(
-                            if fragment_gate {
+                            if split_m {
+                                "gemm_fragment_gate_split_m"
+                            } else if fragment_gate {
                                 "gemm_fragment_gate"
                             } else {
                                 "gemm_gate_tiled_half"
@@ -1092,7 +1219,13 @@ mod tests {
                         .device
                         .new_compute_pipeline_state_with_function(&f)
                         .map_err(anyhow::Error::msg)?;
-                    return gpu.benchmark_fused_tiled_gate(&b, &pipeline, m, fragment_gate);
+                    return gpu.benchmark_fused_tiled_gate(
+                        &b,
+                        &pipeline,
+                        m,
+                        fragment_gate,
+                        split_m,
+                    );
                 }
                 let packers = if fragments {
                     Some(["fragment_pack_a", "fragment_pack_b"].map(|name| {

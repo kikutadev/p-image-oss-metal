@@ -773,3 +773,31 @@ BF16 words across baseline, wider-N and fused routes. Observed wall
 seconds: fragment_gate_baseline: 27.454, fragment_wide_n: 59.174, fragment_gate_fused: 26.413.
 H3 started during the baseline, so these timings do not rank speed.
 Full PNG generation remains unqualified.
+
+### Full 4MP fused fragment qualification
+
+Same 1664×2432, seed42, Q4 Fast, 8 steps and 400 layers as the prior
+CLI reference; test-only kernel selection. Both PNG and latent match
+byte-for-byte. The initial test incorrectly applied fusion to the text
+refiner; now guard on compact G64 Q4 fragment weights and high-resolution
+DiT only. This does not change public runtime behavior.
+
+| Route | External wall | DiT | VAE | Footprint | RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous CLI | 191.24 s | 165.04 s | 23.04 s | 2.395 GiB | 2.065 GiB |
+| Fused test | 209.78 s | 169.11 s | 38.74 s | 2.202 GiB | 2.069 GiB |
+
+Physical footprint fell 8.07%, but wall time rose
+9.69%. Different sessions; test additionally compiles research
+shaders, VAE timings varied, no known competing render sampled. Do not
+attribute all wall change to fusion.
+
+8MP FC1 projection recheck: separate vs original fused 255.678 vs
+244.751 ms median (four trials, exact 114,616,320 words). A new row-split
+variant halves the accumulators per SIMD lane by using eight groups,
+but separate vs split-M was 362.200 vs 543.759 ms. The extra repeated
+weight loads may explain the regression; no spill counter measured.
+Both preserve the rounding boundaries. Existing metal-benchmarks and
+ggml clones inspected. Split-M rejected; original fusion remains a
+research candidate, full 8MP and wide-N qualification open.
+[Evidence](../assets/independent-metal-fragment-gate.json).
