@@ -17,6 +17,16 @@ Upscale, Scale, Refinement Steps, VAE Precision, Tile Overlap,
 Tile Batch Size, Attention Optimization, Weight Cache. Keep technical
 parameters accessible; do not imply artistic quality rankings.
 
+1000-star target (2026-12-07): make the first public source release
+competitive and easy to understand. Prioritize a same-workload comparison
+with the existing Rust/MLX implementation, record current 4MP evidence,
+then qualify a Python/Diffusers MPS baseline and newer full high-resolution
+runs when resources permit. Do not substitute an unrelated model or claim
+an isolated speedup from historical timings. Make README lead with measured
+benefits and a short install-to-UI path, and set repository metadata. Keep
+source-only distribution and approved UI terminology; no extra branches or
+unnecessary options. Public visibility stays gated on final approval.
+
 Release gates, in order:
 1. **Current-build qualification.** From a fresh source checkout/build,
    verify CLI install, model status/verify, fixed seed 4MP full renders
