@@ -248,3 +248,12 @@ real FC1/QKV outputs and measured time; test full layers if faster.
   Next: isolate a matched full 50-layer pair and try persistent
   fragment reuse / fewer synchronization points across multiple
   reduction tiles; avoid another broad sweep of tile dimensions.
+
+## Milestone 45: barrier-free fragment layout
+Investigate a physical SIMD-fragment layout of both operands: each
+lane loads four half2 fragments in one aligned 128-bit vector, with
+no threadgroup staging or synchronization in GEMM. Preserve FP32
+accumulation and BF16 rounding. Measure real QKV/FC1 including layout
+conversion cost before promotion. Keep README focused on qualified
+product features, curated presets and reproducible full renders;
+research history belongs in docs/benchmarks.md and raw evidence.
