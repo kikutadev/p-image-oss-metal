@@ -38,6 +38,10 @@ Speed now supports saved-latent refinement. Actual GUI 4MP→2304 × 3360, one s
 
 Current Speed shares the exact FP32 K/V conversion across SIMD groups and skips identity rescaling on M1 Max high-resolution tiled Q4. Matched eight-layer tests: 4MP 4.480→4.308 s; 8MP 10.022→9.365 s, exact intermediate words. A fresh 4MP eight-step run completed in 256.29 s, footprint 2.35 GiB, RSS 4.95 GiB; PNG and latent match the old Q4 reference byte-for-byte. Steps slowed from 25.30 s to around 30 s in the second half; no controlled full-render improvement over the historical 228.11 s best. Custom Attention Standard selects the prior path. [Evidence](assets/independent-metal-attention-stage.json).
 
+Experimental FC1/QKV register lookahead: actual 7995-row 8MP projections, FC1 462.52→438.31 ms and QKV 350.70→335.15 ms (six samples each, exact output). Targeted eight-layer comparisons: 4MP 5.358→5.322 s; 8MP 16.300→13.333 s, repeat 20.009→18.457 s. Variable GPU load prevents a full-render speed claim. Read-only comparisons are available in Benchmarks; presets remain unchanged. [Evidence](assets/independent-metal-projection-lookahead.json).
+
+Separate-process 8MP 50-layer measurements: current 69.76 s / 3.062 GiB footprint / 2.231 GiB RSS; lookahead 100.30 s / 3.058 GiB / 1.991 GiB. Matching output hashes. H3 started at the end of the baseline and competed during the lookahead run; this is not a controlled ranking or full image generation time.
+
 ## Actual performance comparison
 
 ![Metal runtime benchmark UI](assets/native-gui-benchmarks.png)

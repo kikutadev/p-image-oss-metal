@@ -235,3 +235,16 @@ Replace the synchronous packed GEMM staging loop with register
 lookahead of the next reduction tile, overlapping global loads with
 MMA while preserving the original accumulation order. Compare exact
 real FC1/QKV outputs and measured time; test full layers if faster.
+
+- Milestone 44: four packed GEMM register-lookahead variants; all
+  exact. On real 7995-row QKV/FC1, best 350.695 -> 335.149 ms and
+  462.524 -> 438.307 ms. Targeted FC1/QKV 8-layer comparisons
+  improve 8MP medians (18.2%, 7.76%) but barely change 4MP (0.67%).
+  Separate 50-layer tests completed, matching output hashes;
+  69.758 vs 100.296 s with H3 concurrent only during candidate.
+  Footprints 3.062/3.058 GiB. No controlled end-to-end gain; no
+  production change. Read-only CLI/GUI comparison and README updated.
+  [Evidence](assets/independent-metal-projection-lookahead.json).
+  Next: isolate a matched full 50-layer pair and try persistent
+  fragment reuse / fewer synchronization points across multiple
+  reduction tiles; avoid another broad sweep of tile dimensions.

@@ -396,3 +396,64 @@ omit the route selector. For checked trials use
 `P_IMAGE_TEST_Q4_CHECKED_VARIANT=1` or `P_IMAGE_TEST_Q4_CHECKED_SPLIT=1`.
 For group tests use `P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_TILED_GROUPS=1`,
 `P_IMAGE_TEST_PAIR_ROWS=7995 P_IMAGE_TEST_PAIR_FOCUS=1` for full 8MP rows.
+
+## Packed K8 projection register lookahead
+
+[Raw measurements](../assets/independent-metal-projection-lookahead.json).
+Existing tiled GEMM loads each packed operand into shared memory before
+MMA. New tuning variants retain one 128-bit next operand per lane,
+advance a vector pointer by 64 per K8 step, and alternate shared banks.
+A barrier protects each bank before its use; each accumulator retains
+the original K order. Four placements/stride variants were measured,
+including existing ping-pong (without register lookahead) as a control.
+Actual Q4 FC1/QKV, six samples per route:
+
+| Rows | Projection | Current | Register lookahead (after fragment loads) |
+|---:|---|---:|---:|
+| 2048 | FC1 | 132.005 ms | 108.484 ms |
+| 2048 | QKV | 82.949 ms | 80.643 ms |
+| 7995 | FC1 | 462.524 ms | 438.307 ms |
+| 7995 | QKV | 350.695 ms | 335.149 ms |
+
+Exact output on all variants; at 7995 rows, 401,157,120 BF16 words
+across both projections. The all-projection route improves one 8MP
+8-layer comparison but regresses at 4MP. Restrict lookahead to FC1
+and QKV and keep the other two projections unchanged:
+
+| Resolution | Current | Targeted lookahead | Reduction |
+|---|---:|---:|---:|
+| 1664x2432 | 5.358 s | 5.322 s | 0.67% |
+| 3456x2304 | 16.300 s | 13.333 s | 18.20% |
+| 3456x2304 repeat | 20.009 s | 18.457 s | 7.76% |
+
+All eight-layer outputs word-for-word exact. Two observations per
+route per sweep, changing H3/Anima/system GPU load. Peak memory in
+these sweeps is process-wide, not per route; no extra device operand
+buffer needed. Existing MLX Steel loader and metal-benchmarks clones
+reviewed; no source copied or new dependency. Keep tuning-only until
+longer matched workloads establish a reliable improvement.
+Reproduce with ignored `q4_tiled_staging_real`,
+`P_IMAGE_TEST_PAIR_PROJECTIONS=1 P_IMAGE_TEST_LOOKAHEAD=1` and
+`P_IMAGE_TEST_PAIR_ROWS=7995 P_IMAGE_TEST_PAIR_FOCUS=1` for full rows;
+`P_IMAGE_TEST_LOOKAHEAD_STACK=1 P_IMAGE_TEST_LOOKAHEAD_TARGETED=1`
+for eight-layer symmetric comparison. Optional `P_IMAGE_TEST_TILED_4MP=1`.
+For separate 50-layer runs, additionally set
+`P_IMAGE_TEST_LOOKAHEAD_LAYERS=50` and `P_IMAGE_TEST_LOOKAHEAD_ROUTE=standard`
+or `lookahead`. Compare fixed little-endian FNV-1a output hashes.
+
+Full 50-layer first-timestep 8MP test completed with separate process
+logs and lifetime memory peaks (one observation per route):
+
+| Route | DiT time | Physical footprint | RSS |
+|---|---:|---:|---:|
+| Current | 69.758 s | 3.062 GiB | 2.231 GiB |
+| FC1/QKV lookahead | 100.296 s | 3.058 GiB | 1.991 GiB |
+
+Fixed output hash 66bd6a78b441b3da in both cases (not direct byte
+comparison). H3 started at the end of the baseline and continued
+through the candidate run. No controlled speed improvement or memory
+saving claim. No VAE or eight-step generation. Read-only comparison
+in CLI benchmarks and GUI, no selectable experimental preset. The
+candidate allocates no additional device buffer, but doubles shared
+operand staging from 4 to 8 KiB per workgroup and retains one 16-byte
+operand per lane. Keep production unchanged.

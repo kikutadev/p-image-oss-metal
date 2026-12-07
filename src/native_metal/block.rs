@@ -124,6 +124,8 @@ pub(super) struct Pipelines {
     half_tile_gemm: ComputePipelineState,
     #[cfg(test)]
     half_tile_geometry: (u32, u32, u64),
+    #[cfg(test)]
+    half_tile_targeted: Option<ComputePipelineState>,
     #[cfg(feature = "native-gemm-tuning")]
     pack_weight: ComputePipelineState,
     #[cfg(feature = "native-gemm-tuning")]
@@ -210,6 +212,8 @@ impl Pipelines {
             half_tile_gemm: p("gemm_half_tile_both8")?,
             #[cfg(test)]
             half_tile_geometry: (64, 64, 128),
+            #[cfg(test)]
+            half_tile_targeted: None,
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,
             #[cfg(feature = "native-gemm-tuning")]
@@ -1610,6 +1614,10 @@ impl Runtime {
         std::mem::replace(&mut self.core.half_tile_gemm, candidate)
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(super) fn set_targeted_tiled_for_test(&mut self, candidate: Option<ComputePipelineState>) {
+        self.core.half_tile_targeted = candidate;
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(super) fn set_tiled_geometry_for_test(&mut self, geometry: (u32, u32, u64)) {
         self.core.half_tile_geometry = geometry;
     }
@@ -2814,13 +2822,20 @@ impl Runtime {
         } else {
             (bm, bn, threads)
         };
+        let pipeline = if tiled {
+            &self.core.half_tile_gemm
+        } else {
+            &self.core.cpu_half_gemm
+        };
+        #[cfg(test)]
+        let pipeline = if tiled && s.k == H && (s.n == 3 * A || s.n == 2 * F) {
+            self.core.half_tile_targeted.as_ref().unwrap_or(pipeline)
+        } else {
+            pipeline
+        };
         Self::encode_offsets(
             cb,
-            if tiled {
-                &self.core.half_tile_gemm
-            } else {
-                &self.core.cpu_half_gemm
-            },
+            pipeline,
             (
                 &[a, w, y, sa, sb],
                 &[0, 0, u64::from(first) * u64::from(s.n) * 2, 0, 0],

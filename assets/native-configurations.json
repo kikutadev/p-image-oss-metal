@@ -1258,6 +1258,162 @@
           "note": "Exact 42,981,120 intermediate BF16 words. Auto uses this route for tiled Q4 on M1 Max. Combined sweep memory only in evidence."
         }
       ]
+    },
+    {
+      "id": "diagnostic-lookahead-target4",
+      "title": "4MP · FC1/QKV lookahead (8 layers)",
+      "width": 1664,
+      "height": 2432,
+      "operation": "stack",
+      "diagnostic": true,
+      "scope": "Actual 8-layer Q4 comparison, two samples per route in symmetric order. Variable GPU load. Not a full generation prediction.",
+      "reference": "Exact BF16 output. Process-wide sweep memory only in raw evidence; no per-route footprint/RSS or image SSIM.",
+      "rows": [
+        {
+          "id": "standard",
+          "label": "Current Speed GEMM",
+          "settings": {},
+          "seconds": 5.3579596665,
+          "seconds_min": 5.342659375,
+          "seconds_max": 5.373259958,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Exact 22,423,296 BF16 output words. Current tiled kernel."
+        },
+        {
+          "id": "lookahead",
+          "label": "FC1/QKV register lookahead",
+          "settings": {},
+          "seconds": 5.321978312500001,
+          "seconds_min": 5.274552625,
+          "seconds_max": 5.369404,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Exact 22,423,296 BF16 output words. Diagnostic kernel, not selectable."
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-lookahead-target8",
+      "title": "8MP · FC1/QKV lookahead (8 layers)",
+      "width": 3456,
+      "height": 2304,
+      "operation": "stack",
+      "diagnostic": true,
+      "scope": "Actual 8-layer Q4 comparison, two samples per route in symmetric order. Variable GPU load. Not a full generation prediction.",
+      "reference": "Exact BF16 output. Process-wide sweep memory only in raw evidence; no per-route footprint/RSS or image SSIM.",
+      "rows": [
+        {
+          "id": "standard",
+          "label": "Current Speed GEMM",
+          "settings": {},
+          "seconds": 16.299549083000002,
+          "seconds_min": 16.09513175,
+          "seconds_max": 16.503966416,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Exact 42,981,120 BF16 output words. Current tiled kernel."
+        },
+        {
+          "id": "lookahead",
+          "label": "FC1/QKV register lookahead",
+          "settings": {},
+          "seconds": 13.332569625000001,
+          "seconds_min": 13.279094875,
+          "seconds_max": 13.386044375,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Exact 42,981,120 BF16 output words. Diagnostic kernel, not selectable."
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-lookahead-target8-repeat",
+      "title": "8MP · FC1/QKV lookahead (repeat, 8 layers)",
+      "width": 3456,
+      "height": 2304,
+      "operation": "stack",
+      "diagnostic": true,
+      "scope": "Actual 8-layer Q4 comparison, two samples per route in symmetric order. Variable GPU load. Not a full generation prediction.",
+      "reference": "Exact BF16 output. Process-wide sweep memory only in raw evidence; no per-route footprint/RSS or image SSIM.",
+      "rows": [
+        {
+          "id": "standard",
+          "label": "Current Speed GEMM",
+          "settings": {},
+          "seconds": 20.0089936045,
+          "seconds_min": 15.858910167,
+          "seconds_max": 24.159077042,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Exact 42,981,120 BF16 output words. Current tiled kernel."
+        },
+        {
+          "id": "lookahead",
+          "label": "FC1/QKV register lookahead",
+          "settings": {},
+          "seconds": 18.4568268755,
+          "seconds_min": 18.204041084,
+          "seconds_max": 18.709612667000002,
+          "samples": 2,
+          "footprint_bytes": null,
+          "rss_bytes": null,
+          "ssim": null,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Exact 42,981,120 BF16 output words. Diagnostic kernel, not selectable."
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-lookahead-50",
+      "title": "8MP · FC1/QKV lookahead (50 layers)",
+      "width": 3456,
+      "height": 2304,
+      "operation": "stack",
+      "diagnostic": true,
+      "scope": "Actual 50-layer first timestep; one separate-process sample per route. H3 started at baseline end and ran during lookahead; not a controlled speed ranking or full image generation.",
+      "reference": "Matching FNV-1a output hashes, not direct byte comparison. Per-process peak footprint and RSS. No image SSIM.",
+      "rows": [
+        {
+          "id": "standard",
+          "label": "Current Speed GEMM",
+          "settings": {},
+          "seconds": 69.758292833,
+          "footprint_bytes": 3287373440,
+          "rss_bytes": 2395914240,
+          "ssim": null,
+          "samples": 1,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Matching output hash. H3 started at end."
+        },
+        {
+          "id": "lookahead",
+          "label": "FC1/QKV register lookahead",
+          "settings": {},
+          "seconds": 100.295618583,
+          "footprint_bytes": 3283719760,
+          "rss_bytes": 2138161152,
+          "ssim": null,
+          "samples": 1,
+          "source": "independent-metal-projection-lookahead.json",
+          "note": "Matching output hash. H3 concurrent; diagnostic only."
+        }
+      ]
     }
   ]
 }

@@ -57,7 +57,7 @@ inline void stage4(threadgroup ushort* dst,ushort4 x){*reinterpret_cast<threadgr
 inline void stage4(threadgroup half* dst,half4 x){*reinterpret_cast<threadgroup half4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,float4 x){*reinterpret_cast<threadgroup float4*>(dst)=x;}
 inline void stage4(threadgroup float* dst,ushort4 x){stage4(dst,as_type<float4>(uint4(x)<<16));}
-template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0>
+template<uint BM,uint BN,uint BK,typename X,typename Y,bool Bias,uint Stripe=1,bool Snake=false,bool Contiguous=false,uint Pad=8,typename SA=X,typename SB=ushort,typename M=float,uint Scale=1,typename W=ushort,bool Rescale=false,bool Inline=false,bool NativeLoad=false,bool PingPong=false,bool PackedW=false,uint Direct=0,bool WideLoad=false,bool GateFusion=false,bool Q4=false,bool Q4Lut=false,uint GM=2,uint GN=2,bool PackedA=false,bool Packed8=false,uint Pair=0,uint Lookahead=0>
 inline void gemm(device const X* x,device const W* w,
     device Y* y,device const ushort* bias,constant Shape& s,uint2 group,uint tid,uint sg,uint lane,
     threadgroup SA* a_storage,threadgroup SB* b_storage,device const float* sa=nullptr,device const float* sb=nullptr,device ushort* gate_trace=nullptr,device const ushort* silu=nullptr,device const uint* packed=nullptr,device const ushort* qs=nullptr,device const ushort* qb=nullptr) {
@@ -86,6 +86,18 @@ inline void gemm(device const X* x,device const W* w,
             acc[i][j].thread_elements()[1]=0.0f;
         }
     }
+    // One vector per lane; keep the next packed K8 operand in registers.
+    // Both addresses advance by 64 vectors per reduction tile.
+    uint4 next_operand=uint4(0);
+    device const uint4* cursor=nullptr;
+    bool valid_operand=false;
+    if constexpr(Lookahead){
+        static_assert(BM==64 && BN==64 && BK==8 && THREADS==128 && PackedA && PackedW && PingPong && WideLoad);
+        uint row=tid%64;
+        valid_operand=tid<64 ? r0+row<s.m : c0+row<s.n;
+        cursor=tid<64 ? reinterpret_cast<device const uint4*>(x)+group.y*(s.k/8)*64+row : reinterpret_cast<device const uint4*>(w)+group.x*(s.k/8)*64+row;
+        if(valid_operand) next_operand=*cursor;
+    }
     for(uint kk=0;kk<s.k;kk+=BK) {
         // With alternating storage, the previous iteration's readers
         // cannot race the current writes. The following barrier protects
@@ -94,7 +106,15 @@ inline void gemm(device const X* x,device const W* w,
         threadgroup SA* a_tile=a_storage+((Direct&1)?0:bank*BM*LD);
         threadgroup SB* b_tile=b_storage+((Direct&2)?0:bank*BN*LD);
         if constexpr(!PingPong && Direct!=3) threadgroup_barrier(mem_flags::mem_threadgroup);
-        if constexpr(WideLoad){
+        if constexpr(Lookahead){
+            uint r=tid%64;
+            if(tid<64) *reinterpret_cast<threadgroup uint4*>(a_tile+r*LD)=next_operand;
+            else *reinterpret_cast<threadgroup uint4*>(b_tile+r*LD)=next_operand;
+            if constexpr(Lookahead==1){
+                cursor+=64;
+                if(valid_operand && kk+8<s.k) next_operand=*cursor;
+            }
+        }else if constexpr(WideLoad){
             // 128-bit contiguous loads. Each lane owns a full 8-element
             // reduction fragment; tail rows are zero-filled before MMA.
             for(uint p=tid;p<(BM+BN)*BK/8;p+=THREADS){
@@ -166,6 +186,11 @@ inline void gemm(device const X* x,device const W* w,
         }
         }
         if constexpr(Direct!=3) threadgroup_barrier(mem_flags::mem_threadgroup);
+        if constexpr(Lookahead==2){
+            cursor+=64;
+            if(valid_operand && kk+8<s.k) next_operand=*cursor;
+        }
+
         #pragma clang loop unroll(full)
         for(uint k=0;k<BK;k+=8) {
             simdgroup_matrix<M,8,8> a[TM],b[TN];
@@ -206,6 +231,10 @@ inline void gemm(device const X* x,device const W* w,
                 b[j].thread_elements()[0]=input_float(b_tile[(cn+j*stride_n)*LD+k+fm]);
                 b[j].thread_elements()[1]=input_float(b_tile[(cn+j*stride_n+1)*LD+k+fm]);}
                 }
+            }
+            if constexpr(Lookahead==3){
+                cursor+=64;
+                if(valid_operand && kk+8<s.k) next_operand=*cursor;
             }
             #pragma clang loop unroll(full)
             for(uint i=0;i<TM;i++) {
@@ -349,6 +378,20 @@ GEMM_TILE8_STAGE(gemm_tile8_stage8_ping,8,true)
 GEMM_TILE8_STAGE(gemm_tile8_stage16,16,false)
 GEMM_TILE8_STAGE(gemm_tile8_stage16_ping,16,true)
 GEMM_TILE8_STAGE(gemm_tile8_stage32,32,false)
+
+// Register lookahead with one barrier per K8, alternating shared banks.
+#define GEMM_LOOKAHEAD(NAME,WHEN,PAD) \
+ kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]], \
+ device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]], \
+ constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]], \
+ uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup uint4 av[2*64*(8+PAD)/8],bv[2*64*(8+PAD)/8]; \
+ gemm<64,64,8,half,ushort,false,4,true,false,PAD,half,half,half,1,half,true,false,false,true,true,0,true,false,false,false,2,2,true,true,0,WHEN>(x,w,y,nullptr,s,group,tid,sg,lane,reinterpret_cast<threadgroup half*>(av),reinterpret_cast<threadgroup half*>(bv),sa,sb); \
+ }
+GEMM_LOOKAHEAD(gemm_lookahead_before,1,8)
+GEMM_LOOKAHEAD(gemm_lookahead_after,2,8)
+GEMM_LOOKAHEAD(gemm_lookahead_fragments,3,8)
+GEMM_LOOKAHEAD(gemm_lookahead_pad0,2,0)
 
 // Larger output workgroups reuse the existing physical 64-row tiles.
 #define GEMM_TILE8_RECT(NAME,BM,BN,GM,GN,STRIPE) \

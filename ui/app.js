@@ -268,6 +268,7 @@ async function openBenchmarks(){
   renderBenchmarks();$("#benchmarks-dialog").showModal();
 }
 function applyBenchmark(group,row){
+  if(group.diagnostic)return;
   if($("#composer").hidden)compose("generate");
   if(group.id==="presets"){
     const preset=(state.presets||[]).find(p=>p.id===row.id);
@@ -330,6 +331,10 @@ function renderBenchmarks(){
       (group.operation==="stack" && active && op==="refine");
     if(group.operation==="refine" && !button.disabled)button.title="Applies model and options; current size is retained.";
     if(group.operation==="decode")button.title="Applies decoder arithmetic, overlap and batch; current model, DiT profile and size are retained.";
+    if(group.diagnostic){
+      button.disabled=true;button.textContent="Diagnostic only";
+      button.title="Measured research kernel; not a selectable renderer setting.";
+    }
     button.onclick=()=>applyBenchmark(group,row);td.append(button);tr.append(td);body.append(tr);
   }
 }

@@ -996,6 +996,10 @@ mod tests {
                 "gemm_tile8_g4_m",
                 "gemm_tile8_g4_n",
                 "gemm_tile8_g16",
+                "gemm_lookahead_before",
+                "gemm_lookahead_after",
+                "gemm_lookahead_fragments",
+                "gemm_lookahead_pad0",
             ];
             let pipelines = names
                 .iter()
@@ -1024,7 +1028,12 @@ mod tests {
                 gpu.run_core_block(&mut b)?;
                 let focused = std::env::var("P_IMAGE_TEST_PAIR_FOCUS").as_deref() == Ok("1");
                 let groups = std::env::var("P_IMAGE_TEST_TILED_GROUPS").as_deref() == Ok("1");
-                let indices: &[usize] = if groups && focused {
+                let lookahead = std::env::var("P_IMAGE_TEST_LOOKAHEAD").as_deref() == Ok("1");
+                let indices: &[usize] = if lookahead && focused {
+                    &[0, 1, 30]
+                } else if lookahead {
+                    &[0, 1, 28, 29, 30, 31]
+                } else if groups && focused {
                     &[0, 25, 26]
                 } else if groups {
                     &[0, 23, 24, 25, 26, 27]
@@ -1166,7 +1175,32 @@ mod tests {
                 2
             };
             let pair = std::env::var("P_IMAGE_TEST_PAIR").as_deref() == Ok("1");
-            let order: &[usize] = if let Some(route) = single_attention.as_deref() {
+            let lookahead_stack =
+                std::env::var("P_IMAGE_TEST_LOOKAHEAD_STACK").as_deref() == Ok("1");
+            let targeted = std::env::var("P_IMAGE_TEST_LOOKAHEAD_TARGETED").as_deref() == Ok("1");
+            let lookahead_single = std::env::var("P_IMAGE_TEST_LOOKAHEAD_ROUTE").ok();
+            ensure!(
+                lookahead_single.is_none() || lookahead_stack,
+                "single lookahead route requires stack mode"
+            );
+            let layers = if lookahead_stack {
+                std::env::var("P_IMAGE_TEST_LOOKAHEAD_LAYERS")
+                    .ok()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(8)
+            } else {
+                layers
+            };
+
+            let order: &[usize] = if let Some(route) = lookahead_single.as_deref() {
+                match route {
+                    "standard" => &[0],
+                    "lookahead" => &[30],
+                    _ => anyhow::bail!("unknown lookahead route"),
+                }
+            } else if lookahead_stack {
+                &[0, 30, 30, 0]
+            } else if let Some(route) = single_attention.as_deref() {
                 match route {
                     "standard" => &[0],
                     "float_stage" => &[4],
@@ -1199,7 +1233,7 @@ mod tests {
             } else if rect {
                 &[0, 5, 6, 7, 8, 8, 7, 6, 5, 0]
             } else if focused {
-                &[28, 0, 2, 2, 0, 28]
+                &[32, 0, 2, 2, 0, 32]
             } else {
                 &[0, 1, 2, 3, 4, 4, 3, 2, 1, 0]
             };
@@ -1248,10 +1282,23 @@ mod tests {
                 } else if index == names.len() {
                     "row_major"
                 } else {
-                    names[index]
+                    if targeted && lookahead_stack && index == 30 {
+                        "gemm_lookahead_targeted"
+                    } else {
+                        names[index]
+                    }
                 };
                 if index != names.len() {
-                    gpu.replace_tiled_gemm_for_test(pipelines[index].clone());
+                    if targeted && lookahead_stack {
+                        gpu.replace_tiled_gemm_for_test(pipelines[0].clone());
+                        gpu.set_targeted_tiled_for_test(if index == 30 {
+                            Some(pipelines[30].clone())
+                        } else {
+                            None
+                        });
+                    } else {
+                        gpu.replace_tiled_gemm_for_test(pipelines[index].clone());
+                    }
                     gpu.set_tiled_geometry_for_test(match index {
                         5 => (128, 64, 256),
                         6 => (64, 128, 256),
@@ -1305,7 +1352,7 @@ mod tests {
                 }
                 println!(
                     "{}",
-                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some(){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
+                    serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some() || lookahead_single.is_some(){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
                 );
             }
             Ok(())
