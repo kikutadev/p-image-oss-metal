@@ -254,6 +254,70 @@ impl Runtime {
         Ok(())
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(in crate::native_metal) fn benchmark_attention_staging(
+        &self,
+        b: &CoreBlock,
+        candidates: &[(&str, &ComputePipelineState, u32)],
+    ) -> Result<()> {
+        ensure!(b.ready && !b.compact, "retained real QKV required");
+        let m = b.tokens;
+        for (name, p, g) in candidates {
+            ensure!(
+                p.max_total_threads_per_threadgroup() >= u64::from(*g * 32),
+                "{name} exceeds device threadgroup limit"
+            );
+        }
+        let shape = Shape { m, n: HEADS, k: D };
+        let reference = self.buffer((m * A * 2) as usize)?;
+        let output = self.buffer((m * A * 2) as usize)?;
+        let run = |p: &ComputePipelineState, out: &Buffer, groups_count: u32| -> Result<f64> {
+            objc::rc::autoreleasepool(|| {
+                let cb = self
+                    .queue
+                    .new_command_buffer()
+                    .context("Metal command buffer allocation failed")?;
+                Self::encode(
+                    &cb,
+                    p,
+                    &[&b.q, &b.k, &b.v, out],
+                    shape,
+                    groups(m.div_ceil(groups_count * 8), HEADS),
+                    u64::from(groups_count * 32),
+                );
+                cb.commit();
+                cb.wait_until_completed();
+                ensure!(
+                    cb.status() == MTLCommandBufferStatus::Completed,
+                    "Attention benchmark: {}",
+                    Self::command_error(&cb)
+                );
+                let (a, z) = cb.gpu_times();
+                Ok((z - a) * 1000.)
+            })
+        };
+        run(&self.core.attention_float_stage, &reference, 8)?;
+        for round in 0..6 {
+            for step in 0..candidates.len() {
+                let index = if round % 2 == 0 {
+                    step
+                } else {
+                    candidates.len() - 1 - step
+                };
+                let (name, p, g) = candidates[index];
+                let gpu_ms = run(p, &output, g)?;
+                ensure!(
+                    read_words(&reference) == read_words(&output),
+                    "Attention {name} changed output"
+                );
+                println!(
+                    "{}",
+                    serde_json::json!({"route":name,"tokens":m,"gpu_ms":gpu_ms,"exact_words":m as usize*A as usize})
+                );
+            }
+        }
+        Ok(())
+    }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(in crate::native_metal) fn benchmark_fused_tiled_gate(
         &self,
         b: &CoreBlock,
@@ -1232,5 +1296,12 @@ impl Runtime {
         Ok(
             serde_json::json!({"tokens":m,"heads":HEADS,"elements":read_words(&a).len(),"names":variants.iter().map(|v|v.0).collect::<Vec<_>>(),"exact":exact,"times_ms":times,"median_ms":medians}),
         )
+    }
+}
+
+#[cfg(all(test, not(feature = "native-gemm-tuning")))]
+impl CoreBlock {
+    pub(in crate::native_metal) fn gate_compact_for_test(&self) -> bool {
+        self.gate_compact
     }
 }

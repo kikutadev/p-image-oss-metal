@@ -930,7 +930,7 @@ fn lane_attention_preserves_padded_keys_and_batches() -> Result<()> {
                 .map_err(anyhow::Error::msg)
         };
         let pack = p("attention_pack_lane")?;
-        let trials: [(ComputePipelineState, u32, u32, bool); 8] = [
+        let trials: [(ComputePipelineState, u32, u32, bool); 12] = [
             (p("attention_lane8")?, 8, 64, false),
             (p("attention_lane4")?, 4, 32, false),
             (p("attention_global_lane8")?, 8, 64, true),
@@ -939,6 +939,10 @@ fn lane_attention_preserves_padded_keys_and_batches() -> Result<()> {
             (p("attention_direct_lane4")?, 4, 32, true),
             (p("attention_query_pair4")?, 4, 64, false),
             (p("attention_query_pair8")?, 8, 128, false),
+            (p("attention_reuse_stage8")?, 8, 64, false),
+            (p("attention_reuse_stage4")?, 4, 32, false),
+            (p("attention_float_stage12_skip")?, 12, 96, false),
+            (p("attention_float_stage16_skip")?, 16, 128, false),
         ];
         for m in [1u32, 15, 16, 17, 31, 33, 65, 129] {
             let heads = 2;
@@ -977,6 +981,9 @@ fn lane_attention_preserves_padded_keys_and_batches() -> Result<()> {
                 )
             })?;
             for (p, g, queries, global) in &trials {
+                if p.max_total_threads_per_threadgroup() < u64::from(g * 32) {
+                    continue;
+                }
                 if *global {
                     gpu.submit(|cb| {
                         Runtime::encode_offsets(

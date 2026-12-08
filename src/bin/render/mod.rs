@@ -183,6 +183,10 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         drop(text);
         drop(video);
         drop(audio);
+        // The completed latent is useful even when the VAE fails.
+        if let Some(path) = &latent_output {
+            io::publish(io::stage_f32(path, &result.video)?, path)?;
+        }
         let vae = root.join("vae");
         let decoded = gpu.decode_image(
             &vae.join("diffusion_pytorch_model.safetensors"),
@@ -198,15 +202,11 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         )?;
         let decode_seconds = decoded.seconds;
         let after_decode = native_options::memory_metrics();
-        // Stage both complete outputs before publishing either. The PNG is the
-        // completion marker; a later PNG publication collision leaves a valid
-        // latent available for recovery, never a partial final image.
+        // Publish the PNG only after encoding completes. Any requested
+        // latent has already been saved for VAE-error recovery.
         let png = io::stage(&output, |w| {
             Ok(decoded.rgb.write_to(w, image::ImageFormat::Png)?)
         })?;
-        if let Some(path) = &latent_output {
-            io::publish(io::stage_f32(path, &result.video)?, path)?;
-        }
         io::publish(png, &output)?;
         let mut metrics = serde_json::json!({"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decode_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"resident_blocks":result.resident_blocks,"q4_prefetch":result.q4_prefetch,"q4_cpu_mode":result.q4_cpu_mode,"prepare_seconds":result.prepare_seconds});
         // These are cumulative lifetime peaks, not independent phase peaks.

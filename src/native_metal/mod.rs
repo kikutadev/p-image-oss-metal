@@ -25,6 +25,7 @@ macro_rules! projection_source {
             "gemm.metal",
             "gemm_entries.metal",
             "half_preparation.metal",
+            "fragment_gate.metal",
             "fragment_research.metal",
             "gemm_research.metal",
             "dense_prepared.metal",

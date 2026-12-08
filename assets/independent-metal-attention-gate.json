@@ -1,0 +1,456 @@
+{
+  "date": "2026-12-08",
+  "machine": "Apple M1 Max 32 GiB",
+  "base_commit": "d62b7fc",
+  "reference": {
+    "repository": "https://github.com/philipturner/metal-flash-attention",
+    "revision": "8671cddc38f19a6eadb804dee6a3ca2954b8bf32",
+    "reviewed": "Caching and OuterProduct source; register caching and shared storage reuse. No source copied or dependency added."
+  },
+  "attention_serial_stage": {
+    "scope": "Actual Q/K/V from retained noncompact first block, 7995 tokens, 56 heads, 6 alternating trials per route; all 57,308,160 BF16 words equal. Shared tile capacities 17408 to 8704 bytes, excluding dummy storage. Two extra barriers per 16 keys. Reject for speed.",
+    "trials": [
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 299.79837499558926,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 315.31608337536454,
+        "route": "attention_reuse_stage8",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 369.7759583592415,
+        "route": "attention_reuse_stage4",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 369.02674986049533,
+        "route": "attention_reuse_stage4",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 315.9492500126362,
+        "route": "attention_reuse_stage8",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 302.8081664815545,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 302.25791689008474,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 316.7785000987351,
+        "route": "attention_reuse_stage8",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 368.91087517142296,
+        "route": "attention_reuse_stage4",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 365.56475004181266,
+        "route": "attention_reuse_stage4",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 313.32720862701535,
+        "route": "attention_reuse_stage8",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 304.3337916024029,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 301.41254141926765,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 315.8833747729659,
+        "route": "attention_reuse_stage8",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 367.9978749714792,
+        "route": "attention_reuse_stage4",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 368.14150027930737,
+        "route": "attention_reuse_stage4",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 316.54149992391467,
+        "route": "attention_reuse_stage8",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 303.4977917559445,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      }
+    ],
+    "medians": {
+      "attention_float_stage8_skip": 302.5330416858196,
+      "attention_reuse_stage8": 315.91631239280105,
+      "attention_reuse_stage4": 368.52618772536516
+    },
+    "combined_process_memory": {
+      "wall_seconds": 10.2,
+      "peak_footprint_bytes": 3074836880,
+      "max_rss_bytes": 1433026560
+    }
+  },
+  "attention_wider": {
+    "scope": "Same actual input, 8/12/16 SIMD groups, 64/96/128 queries, same FP32 arithmetic and 16-key order. All words exact; no clear speed advantage. Direct comparative run.",
+    "trials": [
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 302.33687488362193,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 384.9431248381734,
+        "route": "attention_float_stage12_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 303.98500012233853,
+        "route": "attention_float_stage16_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 297.3154168576002,
+        "route": "attention_float_stage16_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 386.08312513679266,
+        "route": "attention_float_stage12_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 303.5992500372231,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 301.6737084835768,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 385.76412480324507,
+        "route": "attention_float_stage12_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 301.61091638728976,
+        "route": "attention_float_stage16_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 301.00875021889806,
+        "route": "attention_float_stage16_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 390.1661247946322,
+        "route": "attention_float_stage12_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 300.35649985074997,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 304.4141251593828,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 387.99245841801167,
+        "route": "attention_float_stage12_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 297.37725015729666,
+        "route": "attention_float_stage16_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 300.25399988517165,
+        "route": "attention_float_stage16_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 390.3411249630153,
+        "route": "attention_float_stage12_skip",
+        "tokens": 7995
+      },
+      {
+        "exact_words": 57308160,
+        "gpu_ms": 302.19908291473985,
+        "route": "attention_float_stage8_skip",
+        "tokens": 7995
+      }
+    ],
+    "medians": {
+      "attention_float_stage8_skip": 302.2679788991809,
+      "attention_float_stage12_skip": 387.03779177740216,
+      "attention_float_stage16_skip": 300.63137505203485
+    },
+    "combined_process_memory": {
+      "wall_seconds": 12.6,
+      "peak_footprint_bytes": 3063974216,
+      "max_rss_bytes": 1419902976
+    }
+  },
+  "fc1_gate": {
+    "scope": "Actual 7995-row FC1 input, production Wide-N baseline, 4 alternating samples per route, GPU timings exclude input packing. Exact BF16 hidden output. Avoid 458465280 intermediate write bytes per layer; nominal compact activation capacity reduction 343848960 bytes at 7995 tokens.",
+    "trials": [
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 267.01758336275816,
+        "intermediate_bytes_avoided": 0,
+        "projection": "mlp.fc1+swiglu",
+        "route": "separate_fragment",
+        "rows": 7995,
+        "wall_ms": 281.551583
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 261.7459581233561,
+        "intermediate_bytes_avoided": 458465280,
+        "projection": "mlp.fc1+swiglu",
+        "route": "fused_fragment_gate",
+        "rows": 7995,
+        "wall_ms": 262.5365
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 262.6460832543671,
+        "intermediate_bytes_avoided": 458465280,
+        "projection": "mlp.fc1+swiglu",
+        "route": "fused_fragment_gate",
+        "rows": 7995,
+        "wall_ms": 263.44854200000003
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 265.387374907732,
+        "intermediate_bytes_avoided": 0,
+        "projection": "mlp.fc1+swiglu",
+        "route": "separate_fragment",
+        "rows": 7995,
+        "wall_ms": 265.802375
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 265.5341252684593,
+        "intermediate_bytes_avoided": 0,
+        "projection": "mlp.fc1+swiglu",
+        "route": "separate_fragment",
+        "rows": 7995,
+        "wall_ms": 265.949541
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 268.0419166572392,
+        "intermediate_bytes_avoided": 458465280,
+        "projection": "mlp.fc1+swiglu",
+        "route": "fused_fragment_gate",
+        "rows": 7995,
+        "wall_ms": 268.943209
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 262.95941695570946,
+        "intermediate_bytes_avoided": 458465280,
+        "projection": "mlp.fc1+swiglu",
+        "route": "fused_fragment_gate",
+        "rows": 7995,
+        "wall_ms": 263.629958
+      },
+      {
+        "exact_words": 114616320,
+        "gpu_ms": 263.82608339190483,
+        "intermediate_bytes_avoided": 0,
+        "projection": "mlp.fc1+swiglu",
+        "route": "separate_fragment",
+        "rows": 7995,
+        "wall_ms": 264.381375
+      }
+    ],
+    "medians": {
+      "separate_fragment": 265.46075008809566,
+      "fused_fragment_gate": 262.8027501050383
+    },
+    "combined_process_memory": {
+      "wall_seconds": 5.48,
+      "peak_footprint_bytes": 3992521224,
+      "max_rss_bytes": 1660108800
+    }
+  },
+  "eight_layer_pair": {
+    "scope": "Actual 8MP, 8 layers, two ABBA observations per route, all other projections Wide-N, exact final output. Neutral timing.",
+    "trials": [
+      {
+        "exact_words": 42981120,
+        "height": 2304,
+        "layers": 8,
+        "output_hash": "b2b4f87b28cb7b43",
+        "route": "wide_n_baseline",
+        "seconds": 7.93713975,
+        "tokens": 7995,
+        "width": 3456
+      },
+      {
+        "exact_words": 42981120,
+        "height": 2304,
+        "layers": 8,
+        "output_hash": "b2b4f87b28cb7b43",
+        "route": "wide_n_fused",
+        "seconds": 7.939615542,
+        "tokens": 7995,
+        "width": 3456
+      },
+      {
+        "exact_words": 42981120,
+        "height": 2304,
+        "layers": 8,
+        "output_hash": "b2b4f87b28cb7b43",
+        "route": "wide_n_fused",
+        "seconds": 7.948902167,
+        "tokens": 7995,
+        "width": 3456
+      },
+      {
+        "exact_words": 42981120,
+        "height": 2304,
+        "layers": 8,
+        "output_hash": "b2b4f87b28cb7b43",
+        "route": "wide_n_baseline",
+        "seconds": 7.934787042,
+        "tokens": 7995,
+        "width": 3456
+      }
+    ],
+    "medians": {
+      "wide_n_baseline": 7.935963396,
+      "wide_n_fused": 7.9442588545
+    },
+    "combined_process_memory": {
+      "wall_seconds": 34.6,
+      "peak_footprint_bytes": 4197847048,
+      "max_rss_bytes": 3314810880
+    }
+  },
+  "full_4mp_candidate": {
+    "scope": "Test-only fused gate + production Wide-N, all 400 layers, identical reference PNG and latent. Concurrent workload and tests; no matched-load speed claim. This preceded automatic gate selection.",
+    "condition_seconds": 2.15622925,
+    "decode_seconds": 24.4992525,
+    "denoise_seconds": 228.970915167,
+    "evaluated_layers": 400,
+    "height": 2432,
+    "prepare_seconds": 0.084338625,
+    "request_seconds": 256.064780208,
+    "route": "fused-wide-n",
+    "seed": 42,
+    "steps": 8,
+    "steps_seconds": [
+      21.483862792,
+      21.490199959,
+      21.559391833,
+      30.808032333,
+      28.357852625,
+      46.177595875,
+      36.762815875,
+      22.238130334
+    ],
+    "tokens": 83,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 117,
+    "width": 1664,
+    "wall_seconds": 256.39,
+    "peak_footprint_bytes": 2367309936,
+    "max_rss_bytes": 2224586752,
+    "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+    "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+  },
+  "native_8mp_stack": {
+    "scope": "Separate processes, 8 actual layers, newly compiled production kernel and automatic M1 Max selection versus disabled gate; exact historical output hash. One run each, process-wide memory, not controlled speed ranking. Comparative direct execution.",
+    "runs": [
+      {
+        "compact_gate": false,
+        "layers": 8,
+        "output_hash": "b2b4f87b28cb7b43",
+        "seconds": 7.946524042,
+        "tokens": 7995,
+        "wall_seconds": 10.27,
+        "peak_footprint_bytes": 3191278856,
+        "max_rss_bytes": 2020933632
+      },
+      {
+        "compact_gate": true,
+        "layers": 8,
+        "output_hash": "b2b4f87b28cb7b43",
+        "seconds": 7.908766292,
+        "tokens": 7995,
+        "wall_seconds": 9.91,
+        "peak_footprint_bytes": 2853227760,
+        "max_rss_bytes": 2027110400
+      }
+    ]
+  },
+  "decision": "Enable exact compact fusion for M1 Max G64 Q4 CPU fragment route with compact activations and >=2048 tokens. Other devices, small inputs, other presets and tuning builds unchanged. Keep attention candidates research-only. No material speedup established. Full 8MP candidate prompt-to-PNG and full production CLI retest not performed."
+}

@@ -137,6 +137,10 @@ kernel void attention_pack_lane(device const ushort* k [[buffer(0)]],device cons
 #endif
 #ifdef NATIVE_GEMM_TUNING
 ATTENTION_FLOAT_STAGE(attention_float_stage8,8,8,false,false)
+// Keep per-SIMD register pressure unchanged while sharing K/V across
+// more independent query tiles. The shared K/V allocation is constant.
+ATTENTION_FLOAT_STAGE(attention_float_stage12_skip,12,8,false,true)
+ATTENTION_FLOAT_STAGE(attention_float_stage16_skip,16,8,false,true)
 ATTENTION_FLOAT_STAGE(attention_float_stage4,4,8,false,false)
 ATTENTION_FLOAT_STAGE(attention_float_stage8_pad0,8,0,false,false)
 ATTENTION_FLOAT_STAGE_IMPL(attention_float_native8,8,8,false,true,false,true)
@@ -144,3 +148,16 @@ ATTENTION_FLOAT_STAGE_IMPL(attention_float_tile8,8,0,false,true,true,false)
 ATTENTION_FLOAT_STAGE_IMPL(attention_float_tile_native8,8,0,false,true,true,true)
 #endif
 
+
+#ifdef NATIVE_GEMM_TUNING
+// One FP32 tile is reused after QK. Preserves the 16-key softmax order.
+#define ATTENTION_REUSE_STAGE(NAME,GROUPS) \
+kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]],device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],constant Shape& s [[buffer(4)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
+ threadgroup float dummy[1]; \
+ threadgroup float4 tile[16*136/4]; \
+ attention_shared<128,16,true,true,8,GROUPS,false,1,false,float,float,1,1,1,false,true,float,false,false,float,false,false,false,true>(q,k,v,out,s,group,lane,sg,tid,dummy,dummy,dummy,tile,tile); \
+}
+ATTENTION_REUSE_STAGE(attention_reuse_stage8,8)
+ATTENTION_REUSE_STAGE(attention_reuse_stage4,4)
+#undef ATTENTION_REUSE_STAGE
+#endif

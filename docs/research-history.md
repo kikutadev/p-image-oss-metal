@@ -960,3 +960,24 @@ All 96 projection results and the synthetic tail fixture match exactly.
 The candidate was slower in both aggregate measurements, so production
 is unchanged. No full candidate render; load was not fully controlled.
 [Raw evidence](../assets/independent-metal-wide-specialized.json).
+
+## Current Wide-N FC1 fusion and Attention staging
+
+[Raw evidence](../assets/independent-metal-attention-gate.json). Actual
+8MP, 7995 tokens. Six alternating GPU samples per Attention route,
+all 57,308,160 BF16 output words exact. Reuse one FP32 K/V tile:
+302.533 → 315.916 ms (8 groups) / 368.526 ms (4 groups). Halves
+K/V shared storage from 17,408 to 8,704 bytes but adds two barriers
+per 16-key tile. More query groups: 302.268 ms (8), 387.038 ms (12),
+300.631 ms (16). No reproducible gain; retain current Attention.
+
+FC1/SwiGLU against current Wide-N: 265.461 → 262.803 ms, four
+paired samples each, all 114,616,320 hidden words exact. Eight
+actual layers: 7.936 → 7.944 s paired medians, exact output. Full
+4MP fused + Wide-N test: 256.065 s request, 400 layers, exact PNG
+and latent; variable host load. Native production automatic selection
+8MP/8-layer separate processes: 7.947 → 7.909 s, footprint
+2.972 → 2.657 GiB, output hash equal. Nominal activation capacity
+reduction 327.92 MiB. Promote exact memory reduction only; no
+material throughput gain claimed. Full 8MP candidate render remains
+untested. Other configurations unchanged.

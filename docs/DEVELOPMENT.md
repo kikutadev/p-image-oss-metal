@@ -39,7 +39,9 @@ Block and denoiser tests live beside their production modules. The
 shader layout and dispatch dimensions are coupled: fragment weights
 and activations must use the same 64-row scale groups, K8 order and
 lane mapping. Do not switch layouts between stages without explicit
-conversion. Compact blocks reuse activation buffers; the ordered phase
+conversion. Compact M1 Max Q4 fragment blocks use `shaders/fragment_gate.metal`
+to fuse FC1/SwiGLU and reuse dead QKV storage. Other routes retain
+separate FC1 and activation kernels. Compact blocks reuse activation buffers; the ordered phase
 list in `block/execution.rs` is also the split/retry and profiling order.
 The decoder preserves committed input and only swaps tentative output
 on successful layer completion. A failed GPU command may have written
@@ -59,7 +61,7 @@ cargo build --release --locked
 
 The `ui_http` integration test starts the actual loopback server with an isolated empty model directory and gallery. It checks the model catalog, preset/benchmark responses, image import, unsupported operations and origin/Host enforcement; no model download or GPU is needed.
 
-The `latent_cli` integration test exercises invalid dimensions, truncated and nonfinite inputs, and no-clobber output publication before model/GPU work. Latent files contain little-endian FP32 values in 2×2 patch order. Each completed file is staged in its destination directory before no-clobber publication; the PNG is published after the optional latent. This is not a two-file transaction or a power-loss durability guarantee. If PNG publication fails after the latent is published, the complete latent can still be used. Forced process termination during file writing can leave a hidden `.p-image-*` temporary file.
+The `latent_cli` integration test exercises invalid dimensions, truncated and nonfinite inputs, and no-clobber output publication before model/GPU work. Latent files contain little-endian FP32 values in 2×2 patch order. Each completed file is staged in its destination directory before no-clobber publication; the optional latent is published before VAE decoding so it remains available if decoding fails; the PNG is published only after encoding. This is not a two-file transaction or a power-loss durability guarantee. If PNG publication fails after the latent is published, the complete latent can still be used. Forced process termination during file writing can leave a hidden `.p-image-*` temporary file.
 
 To compare the previous planar resampling path and direct patch resampling (CPU only):
 
@@ -97,3 +99,17 @@ where applicable. MLX Steel separates load/MMA/epilogue responsibilities;
 ggml Metal centralizes fusion legality. This engine keeps a model-specific
 ordered execution path rather than importing a general graph runtime.
 See [source notices](../third-party/NOTICE.md).
+
+To reproduce the direct real Attention and native gate diagnostics with
+the component/checkpoint/prompt environment above:
+
+```sh
+cargo test --release --locked --lib q4_attention_stage_real -- --ignored --nocapture --test-threads=1
+P_IMAGE_TEST_ATTENTION_WIDER=1 cargo test --release --locked --lib q4_attention_stage_real -- --ignored --nocapture --test-threads=1
+P_IMAGE_TEST_GATE_BASELINE=1 cargo test --release --locked --lib q4_native_gate_stack_real -- --ignored --nocapture --test-threads=1
+cargo test --release --locked --lib q4_native_gate_stack_real -- --ignored --nocapture --test-threads=1
+```
+
+The last two commands compare separate processes and eight actual 8MP
+layers; they do not measure full generation. Gate selection requires
+M1 Max and compact activations.

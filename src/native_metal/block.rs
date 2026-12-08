@@ -135,7 +135,7 @@ pub(super) struct Pipelines {
     #[cfg(test)]
     fragment_pipelines: Option<[ComputePipelineState; 3]>,
     fragment_threads: u64,
-    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    #[cfg(not(feature = "native-gemm-tuning"))]
     fragment_gate: Option<ComputePipelineState>,
 
     #[cfg(feature = "native-gemm-tuning")]
@@ -235,8 +235,8 @@ impl Pipelines {
             #[cfg(test)]
             fragment_pipelines: None,
             fragment_threads: 64,
-            #[cfg(all(test, not(feature = "native-gemm-tuning")))]
-            fragment_gate: None,
+            #[cfg(not(feature = "native-gemm-tuning"))]
+            fragment_gate: Some(p("gemm_fragment_gate")?),
 
             #[cfg(feature = "native-gemm-tuning")]
             pack_weight: p("pack_weight_tile")?,

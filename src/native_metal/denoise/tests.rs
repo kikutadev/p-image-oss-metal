@@ -129,7 +129,10 @@ fn q4_fragment_full_render() -> Result<()> {
             (1664, 2432, 42)
         };
         ensure!(
-            matches!(route.as_str(), "baseline" | "fused" | "wide-n"),
+            matches!(
+                route.as_str(),
+                "baseline" | "fused" | "wide-n" | "fused-wide-n"
+            ),
             "unknown fragment route"
         );
         std::fs::create_dir(&output)?;
@@ -138,6 +141,7 @@ fn q4_fragment_full_render() -> Result<()> {
         gpu.q4_cpu = true;
         gpu.half_variant = Some(9);
         gpu.q4_direct = 5;
+        gpu.set_fragment_gate_for_test(None);
         if route != "wide-n" {
             let opts = CompileOptions::new();
             opts.set_language_version(MTLLanguageVersion::V3_1);
@@ -156,8 +160,10 @@ fn q4_fragment_full_render() -> Result<()> {
                 .device
                 .new_compute_pipeline_state_with_function(&f)
                 .map_err(anyhow::Error::msg)?;
-            gpu.set_fragment_reuse_for_test(baseline, 128);
-            if route == "fused" {
+            if route != "fused-wide-n" {
+                gpu.set_fragment_reuse_for_test(baseline, 128);
+            }
+            if matches!(route.as_str(), "fused" | "fused-wide-n") {
                 let name = "gemm_fragment_gate";
                 let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                 let pipeline = gpu
@@ -227,6 +233,164 @@ fn q4_fragment_full_render() -> Result<()> {
             serde_json::json!({"route":route,"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":8,"evaluated_layers":result.evaluated_layers,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decoded.seconds,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"prepare_seconds":result.prepare_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision})
         );
         Ok(())
+    })
+}
+
+// Production gate selection, with an optional separate-route control.
+#[cfg(not(feature = "native-gemm-tuning"))]
+#[test]
+#[ignore = "requires actual 8MP Q4 checkpoint"]
+fn q4_native_gate_stack_real() -> Result<()> {
+    objc::rc::autoreleasepool(|| {
+        let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+        let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+        let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+            "P_IMAGE_TEST_CHECKPOINT",
+        )?))?;
+        let mut gpu = Runtime::new()?;
+        gpu.q4_cpu = true;
+        gpu.half_variant = Some(9);
+        gpu.q4_direct = 5;
+        let baseline = std::env::var("P_IMAGE_TEST_GATE_BASELINE").as_deref() == Ok("1");
+        if baseline {
+            gpu.set_fragment_gate_for_test(None);
+        }
+        let NativeFixture {
+            tokens,
+            x,
+            rows,
+            cos,
+            sin,
+        } = native_fixture(&gpu, &cp, &root, &prompt, 3456, 2304, 173)?;
+        let emb = time_embedding(&cp, &SIGMAS)?;
+        let mods = modulation(&cp, 0, &emb[0])?;
+        let mut b = gpu.core_block_render(
+            &cp,
+            BlockInput {
+                tokens,
+                x: &x,
+                rows: &rows,
+                cos: &cos,
+                sin: &sin,
+                modulation: std::array::from_fn(|i| mods[i].as_slice()),
+            },
+        )?;
+        let compact = b.gate_compact_for_test();
+        ensure!(compact != baseline, "expected native M1 Max gate selection");
+        let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+        let start = Instant::now();
+        gpu.run_denoise_layers(
+            &cp,
+            &mut b,
+            &[],
+            &mut None,
+            &mut spare,
+            &mut None,
+            &emb[0],
+            8,
+        )?;
+        let seconds = start.elapsed().as_secs_f64();
+        let hash = read_words(&b.output)
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .fold(0xcbf29ce484222325u64, |h, b| {
+                (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+            });
+        println!(
+            "{}",
+            serde_json::json!({"tokens":tokens,"layers":8,"compact_gate":compact,"seconds":seconds,"output_hash":format!("{hash:016x}")})
+        );
+        Ok(())
+    })
+}
+
+// Dedicated real attention comparison: no unrelated GEMM pipeline sweeps.
+#[cfg(not(feature = "native-gemm-tuning"))]
+#[test]
+#[ignore = "requires actual Q4 checkpoint and high-resolution conditioning"]
+fn q4_attention_stage_real() -> Result<()> {
+    objc::rc::autoreleasepool(|| {
+        let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+        let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+        let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+            "P_IMAGE_TEST_CHECKPOINT",
+        )?))?;
+        let mut gpu = Runtime::new()?;
+        gpu.q4_cpu = true;
+        gpu.half_variant = Some(9);
+        gpu.q4_direct = 5;
+        let (width, height) = if std::env::var("P_IMAGE_TEST_TILED_4MP").as_deref() == Ok("1") {
+            (1664, 2432)
+        } else {
+            (3456, 2304)
+        };
+        let NativeFixture {
+            tokens,
+            x,
+            rows,
+            cos,
+            sin,
+        } = native_fixture(&gpu, &cp, &root, &prompt, width, height, 173)?;
+        let emb = time_embedding(&cp, &SIGMAS)?;
+        let mods = modulation(&cp, 0, &emb[0])?;
+        let mut b = gpu.core_block(
+            &cp,
+            0,
+            BlockInput {
+                tokens,
+                x: &x,
+                rows: &rows,
+                cos: &cos,
+                sin: &sin,
+                modulation: std::array::from_fn(|i| mods[i].as_slice()),
+            },
+        )?;
+        gpu.split_projections = true;
+        gpu.run_core_block(&mut b)?;
+        let opts = CompileOptions::new();
+        opts.set_language_version(MTLLanguageVersion::V3_1);
+        opts.set_fast_math_enabled(false);
+        let l = gpu
+            .device
+            .new_library_with_source(
+                concat!(
+                    "#define NATIVE_GEMM_TUNING 1\n",
+                    projection_source!(),
+                    "\n",
+                    block_source!()
+                ),
+                &opts,
+            )
+            .map_err(anyhow::Error::msg)?;
+        let wider = std::env::var("P_IMAGE_TEST_ATTENTION_WIDER").as_deref() == Ok("1");
+        let specs = if wider {
+            [
+                ("attention_float_stage8_skip", 8),
+                ("attention_float_stage12_skip", 12),
+                ("attention_float_stage16_skip", 16),
+            ]
+        } else {
+            [
+                ("attention_float_stage8_skip", 8),
+                ("attention_reuse_stage8", 8),
+                ("attention_reuse_stage4", 4),
+            ]
+        };
+        let pipelines = specs
+            .iter()
+            .map(|(n, _)| {
+                let f = l.get_function(n).map_err(anyhow::Error::msg)?;
+                gpu.device
+                    .new_compute_pipeline_state_with_function(&f)
+                    .map_err(anyhow::Error::msg)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let trials = specs
+            .iter()
+            .zip(&pipelines)
+            .map(|((n, g), p)| (*n, p, *g))
+            .collect::<Vec<_>>();
+        gpu.benchmark_attention_staging(&b, &trials)
     })
 }
 
@@ -355,6 +519,7 @@ fn q4_tiled_staging_real() -> Result<()> {
         gpu.q4_cpu = true;
         gpu.half_variant = Some(9);
         gpu.q4_direct = 4;
+        gpu.set_fragment_gate_for_test(None);
         let small = std::env::var("P_IMAGE_TEST_TILED_4MP").as_deref() == Ok("1");
         let (width, height) = if small { (1664, 2432) } else { (3456, 2304) };
         let NativeFixture {
@@ -428,9 +593,11 @@ fn q4_tiled_staging_real() -> Result<()> {
             })
             .collect::<Result<Vec<_>>>()?;
         if std::env::var("P_IMAGE_TEST_PAIR_PROJECTIONS").as_deref() == Ok("1") {
+            let current_gate =
+                std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").as_deref() == Ok("current");
             let fragment_gate_mode =
                 std::env::var("P_IMAGE_TEST_GATE_FRAGMENT").unwrap_or_default();
-            let fragment_gate = matches!(fragment_gate_mode.as_str(), "1" | "split-m");
+            let fragment_gate = matches!(fragment_gate_mode.as_str(), "1" | "split-m" | "current");
             let split_m = fragment_gate_mode == "split-m";
             let wide_pipeline =
                 std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("wide-pipeline");
@@ -441,7 +608,7 @@ fn q4_tiled_staging_real() -> Result<()> {
                 || std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("1");
             if fragment_gate || targets {
                 gpu.q4_direct = 5;
-                if !wide_pipeline && !specialized {
+                if !wide_pipeline && !specialized && !current_gate {
                     gpu.set_fragment_reuse_for_test(pipelines[32].clone(), 128);
                 }
             }
@@ -723,7 +890,7 @@ fn q4_tiled_staging_real() -> Result<()> {
         ensure!(
             gate_stack.as_deref().is_none_or(|s| matches!(
                 s,
-                "baseline" | "fused" | "fused-split" | "pair" | "qualification"
+                "baseline" | "fused" | "fused-split" | "pair" | "qualification" | "current-pair"
             )),
             "unknown fragment gate route"
         );
@@ -885,8 +1052,10 @@ fn q4_tiled_staging_real() -> Result<()> {
             };
             let route = if gate_stack.is_some() {
                 match trial {
+                    32 if gate_stack.as_deref() == Some("current-pair") => "wide_n_baseline",
                     32 => "fragment_gate_baseline",
                     33 => "fragment_wide_n",
+                    _ if gate_stack.as_deref() == Some("current-pair") => "wide_n_fused",
                     _ => "fragment_gate_fused",
                 }
             } else if lane_attention {
@@ -945,9 +1114,10 @@ fn q4_tiled_staging_real() -> Result<()> {
                     });
                     gpu.set_phase_profile_for_test(fragment_phase);
                 } else if gate_stack.is_some() {
+                    let wide = trial == 33 || gate_stack.as_deref() == Some("current-pair");
                     gpu.set_fragment_reuse_for_test(
-                        pipelines[if trial == 33 { 34 } else { 32 }].clone(),
-                        if trial == 33 { 64 } else { 128 },
+                        pipelines[if wide { 34 } else { 32 }].clone(),
+                        if wide { 64 } else { 128 },
                     );
                     gpu.set_fragment_gate_for_test(if trial == 34 {
                         gate_pipeline.clone()
@@ -1032,7 +1202,7 @@ fn q4_tiled_staging_real() -> Result<()> {
             }
             println!(
                 "{}",
-                serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some() || lookahead_single.is_some() || gate_stack.as_deref().is_some_and(|x| !matches!(x,"pair"|"qualification")){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
+                serde_json::json!({"route":route,"width":width,"height":height,"tokens":tokens,"layers":layers,"seconds":seconds,"exact_words":if single_attention.is_some() || lookahead_single.is_some() || gate_stack.as_deref().is_some_and(|x| !matches!(x,"pair"|"qualification"|"current-pair")){None}else{Some(tokens as usize*H)},"output_hash":format!("{output_hash:016x}")})
             );
         }
         Ok(())

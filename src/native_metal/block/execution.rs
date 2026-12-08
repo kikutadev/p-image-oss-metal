@@ -136,18 +136,10 @@ impl Runtime {
         );
         #[cfg(not(feature = "native-gemm-tuning"))]
         ensure!(
-            !b.gate_compact || {
-                #[cfg(test)]
-                {
-                    self.core.fragment_gate.is_some()
-                        && self.q4_direct == 5
-                        && half.is_some_and(|(_, v)| v == 9)
-                }
-                #[cfg(not(test))]
-                {
-                    false
-                }
-            },
+            !b.gate_compact
+                || (self.core.fragment_gate.is_some()
+                    && self.q4_direct == 5
+                    && half.is_some_and(|(_, v)| v == 9)),
             "compact gate requires fusion kernel"
         );
         ensure!(tile < TILES.len(), "invalid tile");
@@ -474,11 +466,9 @@ impl Runtime {
                 && m >= 2048
                 && (half.is_none() || half.is_some_and(|(_, v)| v == 9));
             #[cfg(not(feature = "native-gemm-tuning"))]
-            let fuse_gate = false;
-            #[cfg(all(test, not(feature = "native-gemm-tuning")))]
-            let fuse_gate = fuse_gate || (b.gate_compact && self.core.fragment_gate.is_some());
+            let fuse_gate = b.gate_compact;
             if mask & FC1 != 0 {
-                #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+                #[cfg(not(feature = "native-gemm-tuning"))]
                 if let Some(pipeline) = self.core.fragment_gate.as_ref().filter(|_| b.gate_compact)
                 {
                     let (workspace, _) = half.expect("fragment gate requires half workspace");
@@ -524,9 +514,8 @@ impl Runtime {
                 } else if !fuse_gate {
                     gemm(&b.h2, &b.weights[2], &b.gate_value, 2 * F, H);
                 }
-                #[cfg(not(all(test, not(feature = "native-gemm-tuning"))))]
+                #[cfg(feature = "native-gemm-tuning")]
                 if fuse_gate {
-                    #[cfg(feature = "native-gemm-tuning")]
                     if let Some((h, _)) = half {
                         Self::encode(
                             cb,

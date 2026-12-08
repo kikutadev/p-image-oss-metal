@@ -99,7 +99,7 @@ kernel void attention_online(device const ushort* q [[buffer(0)]],
 // reproduce reference rounding; the qualified VAE path retains 32 keys.
 // SIMD fragment mapping and reduction order follow the MLX reference
 // (Copyright 2024 Apple Inc., MIT; see third-party/MLX-LICENSE).
-template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false,typename Stage=ushort,bool StageTile=false,bool NativeStage=false,typename VStage=Stage,bool LaneStage=false,bool GlobalLane=false,bool DirectLane=false>
+template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false,typename Stage=ushort,bool StageTile=false,bool NativeStage=false,typename VStage=Stage,bool LaneStage=false,bool GlobalLane=false,bool DirectLane=false,bool ReuseStage=false>
 inline void attention_shared(device const ushort* q,device const ushort* k,
     device const ushort* v,device ushort* out,constant Shape& s,
     uint2 group,uint lane,uint sg,uint tid,
@@ -159,7 +159,7 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
                 ushort4 vv=chunk+key<s.m?*reinterpret_cast<device const ushort4*>(v+ix):ushort4(0);
                 uint dest=StageTile?((key/8)*(D/8)+d/8)*16+(key%8)*2+(d%8)/4:key*((D+Pad)/4)+d/4;
                 kvec[dest]=as_type<float4>(uint4(kv)<<16);
-                vvec[dest]=as_type<float4>(uint4(vv)<<16);
+                if constexpr(!ReuseStage) vvec[dest]=as_type<float4>(uint4(vv)<<16);
             }
         }else if constexpr(is_same<VStage,float>::value){
             for(uint i=tid;i<LOAD*D/4;i+=Groups*32){
@@ -223,6 +223,17 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
                 simdgroup_multiply_accumulate(score[j],qf[d],kk,score[j]);
             }
         }
+        // QK no longer reads shared storage. Reuse the same tile for V.
+        // The second barrier below prevents PV reading a partially loaded tile.
+        if constexpr(ReuseStage){
+            static_assert(LoadTiles==1 && !Ping && !StageTile && is_same<Stage,float>::value && is_same<VStage,float>::value);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for(uint i=tid;i<BK*D/4;i+=Groups*32){
+                uint key=i/(D/4),d=(i%(D/4))*4,ix=base+(start+key)*D+d;
+                ushort4 vv=start+key<s.m?*reinterpret_cast<device const ushort4*>(v+ix):ushort4(0);
+                vvec[key*((D+Pad)/4)+d/4]=as_type<float4>(uint4(vv)<<16);
+            }
+        }
         float rescale=0.0f;
         if constexpr(Base2){
             // Row reductions on the existing SIMD fragments: pairs of
@@ -275,6 +286,7 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
             if(c==0){alpha[r]=a;denom[r]=rowsum;}
         }
         if constexpr(!RegisterProb) simdgroup_barrier(mem_flags::mem_threadgroup);
+        if constexpr(ReuseStage) threadgroup_barrier(mem_flags::mem_threadgroup);
         float a=RegisterProb?rescale:alpha[fm];
         if(!SkipRescale || !simd_all(a==1.0f)){
         #pragma clang loop unroll(full)

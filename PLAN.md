@@ -145,19 +145,25 @@ RSS, exact reference PNG/latent, concurrent workloads; no speedup claim.
 Remaining: current full BF16, GUI generation/cancellation, release approval.
 [QA evidence](assets/independent-metal-v01-qa.json).
 
-## Current performance experiment
+## Exact FC1 fusion and Attention experiments
 
-Actual 8MP Attention and FC1 dominate the existing GPU phase profile.
-Evaluate exact serial K/V staging in one shared tile to reduce shared
-memory pressure; compare directly against production FP32 staging.
-Re-evaluate compact fused FC1/SwiGLU against production Wide-N, not the
-retired narrow GEMM. Use identical real inputs, paired GPU timings and
-exact output comparison; no default change without qualification.
+M1 Max G64 Q4 Fast compact fragment execution now fuses FC1/SwiGLU.
+Actual 8MP FC1 GPU medians 265.461 → 262.803 ms; paired 8-layer
+times neutral (7.936 → 7.944 s). Full 4MP candidate all 400 layers,
+PNG and latent exact. Automatic production selection on actual 8MP
+8-layer test matched reference hash; separate-process footprint
+2.972 → 2.657 GiB, nominal activation reduction 327.92 MiB.
+Single runs, no material speedup established. Serial K/V shared
+storage reuse and 12/16-group Attention are exact but not faster.
+Keep Attention experiments diagnostic-only. Full 8MP prompt-to-PNG
+qualification remains. [Evidence](assets/independent-metal-attention-gate.json).
 
 ## Next performance work
 
-Prioritize reductions in intermediate memory traffic and major DiT
-projection/Attention work over more minor tile/store sweeps. Retain
+Prioritize major DiT work reduction over further minor tile/store sweeps.
+Evaluate quality-guarded Q4 timestep/residual reuse as a separate opt-in
+experiment with multi-prompt image comparison; never silently approximate
+the exact presets. Retain
 experimental fusion only when exact and measure full render before
 promoting. Improve upstream MLX fidelity via conditioning/noise/DiT
 stage comparisons. Larger images, refinement and model-specific

@@ -82,16 +82,18 @@ impl Runtime {
         #[cfg(feature = "native-gemm-tuning")]
         let gate_compact = compact && self.fusion & 4 != 0;
         #[cfg(not(feature = "native-gemm-tuning"))]
-        let gate_compact = false;
-        #[cfg(all(test, not(feature = "native-gemm-tuning")))]
-        let gate_compact = gate_compact
-            || (compact
-                && input.tokens >= 2048
-                && cp.format == (Format::AffineQ4 { group: 64 })
-                && self.q4_cpu
-                && self.half_variant == Some(9)
-                && self.q4_direct == 5
-                && self.core.fragment_gate.is_some());
+        let gate_compact = compact
+            && self.device_name() == "Apple M1 Max"
+            && input.tokens >= 2048
+            && cp.format == (Format::AffineQ4 { group: 64 })
+            && self.q4_cpu
+            && self.half_variant == Some(9)
+            && self.q4_direct == 5
+            && self
+                .core
+                .fragment_gate
+                .as_ref()
+                .is_some_and(|p| p.max_total_threads_per_threadgroup() >= 128);
         self.core_block_prefix(cp, "blocks.0", input, compact, gate_compact)
     }
     pub(super) fn core_block_prefix(
