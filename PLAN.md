@@ -86,6 +86,10 @@ centralize compilation entry points for tests. Resolve default-build
 Clippy findings without changing numerical operations. Review existing
 MLX Steel GEMM/Attention source organization; no external dependency.
 Qualify both builds and actual reference output before promotion.
+Also evaluate a specialized Wide-N fragment kernel without the generic
+GEMM template; compare real 8MP projections against the current route.
+Keep production unchanged unless the candidate passes exactness and
+throughput qualification.
 
 ## Next performance work
 
