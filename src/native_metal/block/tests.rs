@@ -747,55 +747,80 @@ fn half_projection_row_slices_match_original() -> Result<()> {
 fn publisher_and_quantized_qkv_layouts_are_equivalent() -> Result<()> {
     objc::rc::autoreleasepool(|| {
         let gpu = Runtime::new()?;
-        let (m, heads) = (3u32, 2u32);
-        let interleaved = fixture(m as usize, (heads * 3 * D) as usize);
-        let mut contiguous = vec![0u16; interleaved.len()];
-        for t in 0..m as usize {
-            for h in 0..heads as usize {
-                for qkv in 0..3 {
-                    let src = ((t * heads as usize + h) * 3 + qkv) * D as usize;
-                    let dst = ((t * 3 + qkv) * heads as usize + h) * D as usize;
-                    contiguous[dst..dst + D as usize]
-                        .copy_from_slice(&interleaved[src..src + D as usize]);
+        let opts = CompileOptions::new();
+        opts.set_language_version(MTLLanguageVersion::V3_1);
+        opts.set_fast_math_enabled(false);
+        let lib = gpu
+            .device
+            .new_library_with_source(
+                concat!(
+                    "#define NATIVE_GEMM_TUNING 1\n",
+                    projection_source!(),
+                    block_source!()
+                ),
+                &opts,
+            )
+            .map_err(anyhow::Error::msg)?;
+        let f = lib
+            .get_function("qkv_norm_rope_scalar")
+            .map_err(anyhow::Error::msg)?;
+        let baseline = gpu
+            .device
+            .new_compute_pipeline_state_with_function(&f)
+            .map_err(anyhow::Error::msg)?;
+        for m in [1u32, 3, 4, 9, 17] {
+            let heads = 2u32;
+            let interleaved = fixture(m as usize, (heads * 3 * D) as usize);
+            let mut contiguous = vec![0u16; interleaved.len()];
+            for t in 0..m as usize {
+                for h in 0..heads as usize {
+                    for qkv in 0..3 {
+                        let src = ((t * heads as usize + h) * 3 + qkv) * D as usize;
+                        let dst = ((t * 3 + qkv) * heads as usize + h) * D as usize;
+                        contiguous[dst..dst + D as usize]
+                            .copy_from_slice(&interleaved[src..src + D as usize]);
+                    }
                 }
             }
-        }
-        let norm = gpu.upload(words_as_bytes(&vec![bf16(1.0); D as usize]))?;
-        let cos = gpu.upload(words_as_bytes(&vec![bf16(0.75); (m * 96) as usize]))?;
-        let sin = gpu.upload(words_as_bytes(&vec![bf16(0.5); (m * 96) as usize]))?;
-        let run = |x: &[u16], stride: u32| -> Result<[Vec<u16>; 3]> {
-            let input = gpu.upload(words_as_bytes(x))?;
-            let q = gpu.buffer((m * heads * D * 2) as usize)?;
-            let k = gpu.buffer((m * heads * D * 2) as usize)?;
-            let v = gpu.buffer((m * heads * D * 2) as usize)?;
-            gpu.dispatch(
-                &gpu.core.qkv,
-                &[&input, &norm, &norm, &cos, &sin, &q, &k, &v],
-                Shape {
-                    m,
-                    n: heads,
-                    k: stride,
-                },
-                groups(m, heads),
-                32,
-            )?;
-            Ok([
-                read_words(&q).to_vec(),
-                read_words(&k).to_vec(),
-                read_words(&v).to_vec(),
-            ])
-        };
-        let a = run(&interleaved, D)?;
-        let b = run(&contiguous, heads * D)?;
-        assert_eq!(a, b);
-        for h in 0..heads as usize {
-            for t in 0..m as usize {
-                let src = ((t * heads as usize + h) * 3 + 2) * D as usize;
-                let dst = (h * m as usize + t) * D as usize;
-                assert_eq!(
-                    &a[2][dst..dst + D as usize],
-                    &interleaved[src..src + D as usize]
-                );
+            let norm = gpu.upload(words_as_bytes(&vec![bf16(1.0); D as usize]))?;
+            let cos = gpu.upload(words_as_bytes(&vec![bf16(0.75); (m * 96) as usize]))?;
+            let sin = gpu.upload(words_as_bytes(&vec![bf16(0.5); (m * 96) as usize]))?;
+            let run = |x: &[u16], stride: u32, grouped: bool| -> Result<[Vec<u16>; 3]> {
+                let input = gpu.upload(words_as_bytes(x))?;
+                let q = gpu.buffer((m * heads * D * 2) as usize)?;
+                let k = gpu.buffer((m * heads * D * 2) as usize)?;
+                let v = gpu.buffer((m * heads * D * 2) as usize)?;
+                gpu.dispatch(
+                    if grouped { &gpu.core.qkv } else { &baseline },
+                    &[&input, &norm, &norm, &cos, &sin, &q, &k, &v],
+                    Shape {
+                        m,
+                        n: heads,
+                        k: stride,
+                    },
+                    groups(if grouped { m.div_ceil(4) } else { m }, heads),
+                    if grouped { 128 } else { 32 },
+                )?;
+                Ok([
+                    read_words(&q).to_vec(),
+                    read_words(&k).to_vec(),
+                    read_words(&v).to_vec(),
+                ])
+            };
+            let a = run(&interleaved, D, true)?;
+            let b = run(&contiguous, heads * D, true)?;
+            assert_eq!(a, run(&interleaved, D, false)?);
+            assert_eq!(b, run(&contiguous, heads * D, false)?);
+            assert_eq!(a, b);
+            for h in 0..heads as usize {
+                for t in 0..m as usize {
+                    let src = ((t * heads as usize + h) * 3 + 2) * D as usize;
+                    let dst = (h * m as usize + t) * D as usize;
+                    assert_eq!(
+                        &a[2][dst..dst + D as usize],
+                        &interleaved[src..src + D as usize]
+                    );
+                }
             }
         }
         Ok(())

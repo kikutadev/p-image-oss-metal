@@ -1098,3 +1098,27 @@ Coherent scene with center column absent and changes to instrument
 and floor. Retain test-only; calibrate independently by input.
 First run ended during step4, no final output or underlying cause
 confirmed; retry finished.
+
+## Grouped QKV normalization and rotary reuse
+
+[Evidence](../assets/independent-metal-qkv-rope.json). Real Q4 first
+block, 7995 tokens. Four independent SIMD groups per threadgroup,
+aligned ushort4 loads/stores and a lane shuffle of the already-rounded
+rotary partner. Same FP32 RMS accumulation and BF16 boundaries.
+Six alternating trials per route, actual GPU median 9.648 -> 2.531 ms,
+command wall median 10.327 -> 3.296 ms. All 171,924,480 Q/K/V words
+exact in each comparison. Q4 interleaved and publisher BF16 contiguous
+layouts also match the scalar kernel on 1/3/4/9/17-token fixtures.
+No extra GPU buffer. The initial sweep measured command wall time
+(not GPU timestamps); the final sweep separates both. Group-only and
+eight-group variants are not retained. Production uses four groups;
+scalar and half-QK research entry points remain feature gated.
+Reviewed MLX RoPE at 69b7d54 and Apple's threadgroup guidance.
+No full-render speedup is inferred from kernel timings.
+
+The promoted normal Q4 Fast CLI completed 1664×2432 seed42 at
+209.849 s request / 210.02 s wall, 181.640 s DiT, 26.069 s VAE,
+2.209 GiB footprint / 2.069 GiB RSS. All 400 layers, byte-identical
+PNG and latent to the retained reference. One run, separate load
+from prior 198.71 s run; no end-to-end speed improvement established.
+57 default / 58 tuning / 3 comparator tests passed.

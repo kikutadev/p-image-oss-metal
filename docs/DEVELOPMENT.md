@@ -117,6 +117,7 @@ the component/checkpoint/prompt environment above:
 ```sh
 cargo test --release --locked --lib q4_attention_stage_real -- --ignored --nocapture --test-threads=1
 P_IMAGE_TEST_ATTENTION_WIDER=1 cargo test --release --locked --lib q4_attention_stage_real -- --ignored --nocapture --test-threads=1
+P_IMAGE_TEST_QKV_GROUP=1 cargo test --release --locked --lib q4_attention_stage_real -- --ignored --nocapture --test-threads=1
 P_IMAGE_TEST_GATE_BASELINE=1 cargo test --release --locked --lib q4_native_gate_stack_real -- --ignored --nocapture --test-threads=1
 cargo test --release --locked --lib q4_native_gate_stack_real -- --ignored --nocapture --test-threads=1
 ```

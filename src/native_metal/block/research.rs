@@ -257,7 +257,7 @@ impl Runtime {
     pub(in crate::native_metal) fn benchmark_qkv_rope(
         &self,
         b: &CoreBlock,
-        candidates: &[(&str, &ComputePipelineState, u32)],
+        baseline: &ComputePipelineState,
     ) -> Result<()> {
         ensure!(b.ready && !b.compact, "retained real QKV required");
         let m = b.tokens;
@@ -308,19 +308,14 @@ impl Runtime {
             let (a, z) = cb.gpu_times();
             Ok(((z - a) * 1000., t.elapsed().as_secs_f64() * 1000.))
         };
-        run(&self.core.qkv, 1)?;
+        run(baseline, 1)?;
         let expected = output.each_ref().map(|x| read_words(x).to_vec());
         for round in 0..6 {
-            for j in 0..=candidates.len() {
-                let i = if round % 2 == 0 {
-                    j
+            for j in 0..2 {
+                let (name, p, g) = if (j + round) % 2 == 0 {
+                    ("baseline", baseline, 1)
                 } else {
-                    candidates.len() - j
-                };
-                let (name, p, g) = if i == 0 {
-                    ("baseline", &self.core.qkv, 1)
-                } else {
-                    candidates[i - 1]
+                    ("shuffle4", &self.core.qkv, 4)
                 };
                 let (gpu_ms, wall_ms) = run(p, g)?;
                 for (a, z) in expected.iter().zip(&output) {

@@ -202,9 +202,13 @@ impl Runtime {
                 gemm(&b.h1, &b.weights[0], &b.qkv, 3 * A, H);
             }
             if mask & QKV_ROPE != 0 {
-                let qkv = &self.core.qkv;
+                let (qkv, token_group) = (&self.core.qkv, 4);
                 #[cfg(feature = "native-gemm-tuning")]
-                let qkv = if half_qk { &self.core.qkv_half } else { qkv };
+                let (qkv, token_group) = if half_qk {
+                    (&self.core.qkv_half, 1)
+                } else {
+                    (qkv, token_group)
+                };
                 Self::encode(
                     cb,
                     qkv,
@@ -226,8 +230,8 @@ impl Runtime {
                             D
                         },
                     ),
-                    groups(m, HEADS),
-                    32,
+                    groups(m.div_ceil(token_group), HEADS),
+                    u64::from(token_group * 32),
                 );
             }
             if mask & ATTENTION != 0 {
