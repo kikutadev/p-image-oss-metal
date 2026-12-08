@@ -132,7 +132,7 @@ fn fbytes(x: &[f32]) -> &[u8] {
     // F32 is padding-free, little-endian on the target host.
     unsafe { std::slice::from_raw_parts(x.as_ptr().cast(), x.len() * 4) }
 }
-fn read_floats(b: &BufferRef) -> Vec<f32> {
+fn read_floats(b: &Buffer) -> Vec<f32> {
     // Called only after GPU command completion and before releasing buffer.
     unsafe { std::slice::from_raw_parts(b.contents().cast::<f32>(), b.length() as usize / 4) }
         .to_vec()

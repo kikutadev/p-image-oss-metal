@@ -163,8 +163,8 @@ impl Runtime {
             && b.format == (Format::AffineQ4 { group: 64 })
             && b.weight_scales.is_some();
         let h = shape(H, 0);
-        let encode_phase = |cb: &CommandBufferRef, mask: u16, row_slice: Option<(u32, u32)>| {
-            let gemm = |x: &BufferRef, w: &BufferRef, y: &BufferRef, n, k| {
+        let encode_phase = |cb: &CommandBuffer, mask: u16, row_slice: Option<(u32, u32)>| {
+            let gemm = |x: &Buffer, w: &Buffer, y: &Buffer, n, k| {
                 self.encode_core_projection(
                     cb,
                     b,
@@ -652,21 +652,21 @@ impl Runtime {
             let mut phases = Vec::new();
             for (name, mask) in PHASE_NAMES.into_iter().zip(PHASES) {
                 let (wall_ms, gpu_ms) = objc::rc::autoreleasepool(|| -> Result<_> {
-                    use objc::{msg_send, sel, sel_impl};
                     let t = Instant::now();
-                    let cb = self.queue.new_command_buffer();
-                    encode_phase(cb, mask, None);
+                    let cb = self
+                        .queue
+                        .new_command_buffer()
+                        .context("Metal command buffer allocation failed")?;
+                    encode_phase(&cb, mask, None);
                     cb.commit();
                     cb.wait_until_completed();
                     ensure!(
                         cb.status() == MTLCommandBufferStatus::Completed,
                         "profile phase {name}: {}",
-                        Self::command_error(cb)
+                        Self::command_error(&cb)
                     );
-                    #[allow(unexpected_cfgs)]
-                    let a: f64 = unsafe { msg_send![cb, GPUStartTime] };
-                    #[allow(unexpected_cfgs)]
-                    let z: f64 = unsafe { msg_send![cb, GPUEndTime] };
+
+                    let (a, z) = cb.gpu_times();
                     Ok((t.elapsed().as_secs_f64() * 1000.0, (z - a) * 1000.0))
                 })?;
                 phases.push(serde_json::json!({"phase":name,"wall_ms":wall_ms,"gpu_ms":gpu_ms}));

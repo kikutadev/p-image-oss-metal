@@ -433,7 +433,7 @@ fn groups(x: u32, y: u32) -> MTLSize {
 }
 // Every caller owns the staging/weight buffer and has waited for GPU
 // completion. CPU writes and GPU reads therefore never overlap.
-fn refill(dest: &BufferRef, bytes: &[u8]) -> Result<()> {
+fn refill(dest: &Buffer, bytes: &[u8]) -> Result<()> {
     ensure!(
         bytes.len() as u64 <= dest.length(),
         "staging buffer too small"

@@ -150,7 +150,7 @@ fn q4_fragment_full_render() -> Result<()> {
                 )
                 .map_err(anyhow::Error::msg)?;
             let f = lib
-                .get_function("gemm_fragment_packed", None)
+                .get_function("gemm_fragment_packed")
                 .map_err(anyhow::Error::msg)?;
             let baseline = gpu
                 .device
@@ -159,7 +159,7 @@ fn q4_fragment_full_render() -> Result<()> {
             gpu.set_fragment_reuse_for_test(baseline, 128);
             if route == "fused" {
                 let name = "gemm_fragment_gate";
-                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                 let pipeline = gpu
                     .device
                     .new_compute_pipeline_state_with_function(&f)
@@ -272,7 +272,7 @@ fn q4_wide_attention_native_real() -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
         let f = lib
-            .get_function("gemm_half_shape_wideload8_ping", None)
+            .get_function("gemm_half_shape_wideload8_ping")
             .map_err(anyhow::Error::msg)?;
         let candidate = gpu
             .device
@@ -421,7 +421,7 @@ fn q4_tiled_staging_real() -> Result<()> {
         let pipelines = names
             .iter()
             .map(|name| {
-                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                 gpu.device
                     .new_compute_pipeline_state_with_function(&f)
                     .map_err(anyhow::Error::msg)
@@ -503,16 +503,13 @@ fn q4_tiled_staging_real() -> Result<()> {
                 .unwrap_or(1024);
             if fragment_gate || std::env::var("P_IMAGE_TEST_GATE_TILED").as_deref() == Ok("1") {
                 let f = lib
-                    .get_function(
-                        if split_m {
-                            "gemm_fragment_gate_split_m"
-                        } else if fragment_gate {
-                            "gemm_fragment_gate"
-                        } else {
-                            "gemm_gate_tiled_half"
-                        },
-                        None,
-                    )
+                    .get_function(if split_m {
+                        "gemm_fragment_gate_split_m"
+                    } else if fragment_gate {
+                        "gemm_fragment_gate"
+                    } else {
+                        "gemm_gate_tiled_half"
+                    })
                     .map_err(anyhow::Error::msg)?;
                 let pipeline = gpu
                     .device
@@ -545,7 +542,7 @@ fn q4_tiled_staging_real() -> Result<()> {
                 let candidates = specs
                     .iter()
                     .map(|(name, _)| {
-                        let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                        let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                         gpu.device
                             .new_compute_pipeline_state_with_function(&f)
                             .map_err(anyhow::Error::msg)
@@ -560,7 +557,7 @@ fn q4_tiled_staging_real() -> Result<()> {
             }
             let packers = if fragments {
                 Some(["fragment_pack_a", "fragment_pack_b"].map(|name| {
-                    let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                    let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                     gpu.device
                         .new_compute_pipeline_state_with_function(&f)
                         .map_err(anyhow::Error::msg)
@@ -614,7 +611,7 @@ fn q4_tiled_staging_real() -> Result<()> {
             attn_names
                 .iter()
                 .map(|n| {
-                    let f = l.get_function(n, None).map_err(anyhow::Error::msg)?;
+                    let f = l.get_function(n).map_err(anyhow::Error::msg)?;
                     gpu.device
                         .new_compute_pipeline_state_with_function(&f)
                         .map_err(anyhow::Error::msg)
@@ -650,7 +647,7 @@ fn q4_tiled_staging_real() -> Result<()> {
             ]
             .iter()
             .map(|name| {
-                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                 gpu.device
                     .new_compute_pipeline_state_with_function(&f)
                     .map_err(anyhow::Error::msg)
@@ -713,7 +710,7 @@ fn q4_tiled_staging_real() -> Result<()> {
             ]
             .iter()
             .map(|n| {
-                let f = l.get_function(n, None).map_err(anyhow::Error::msg)?;
+                let f = l.get_function(n).map_err(anyhow::Error::msg)?;
                 gpu.device
                     .new_compute_pipeline_state_with_function(&f)
                     .map_err(anyhow::Error::msg)
@@ -732,7 +729,7 @@ fn q4_tiled_staging_real() -> Result<()> {
         );
         let gate_pipeline = if gate_stack.is_some() {
             let f = lib
-                .get_function("gemm_fragment_gate", None)
+                .get_function("gemm_fragment_gate")
                 .map_err(anyhow::Error::msg)?;
             Some(
                 gpu.device
@@ -751,7 +748,7 @@ fn q4_tiled_staging_real() -> Result<()> {
         let fragment_cpu = std::env::var("P_IMAGE_TEST_FRAGMENT_CPU").as_deref() == Ok("1");
         let fragment_pipelines = if fragment_stack {
             let [a, b] = ["half_pack64_fragments", "fragment_pack_b"].map(|name| {
-                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                 gpu.device
                     .new_compute_pipeline_state_with_function(&f)
                     .map_err(anyhow::Error::msg)

@@ -1307,5 +1307,60 @@
     "comparison_tests": 3,
     "first_party_clippy_warnings": 0,
     "limitations": "Existing dependency block 0.1.6 future-incompatibility warning remains; full BF16 and 8MP latest build and GUI not repeated."
+  },
+  "native_metal_binding": {
+    "date": "2026-12-08",
+    "base_commit": "86df7a4",
+    "scope": "Replace metal-rs with a private Rust binding to the Metal/Foundation SDK, using existing objc. No shader changes or new dependency. Cargo.lock packages 143 to 134, including the root package. Both strict Clippy configurations and normal/tuning builds clean.",
+    "removed_packages": [
+      "metal 0.29.0",
+      "block 0.1.6",
+      "bitflags 1.3.2",
+      "core-foundation 0.9.4",
+      "core-foundation-sys 0.8.7",
+      "core-graphics-types 0.1.3",
+      "foreign-types 0.5.0",
+      "foreign-types-macros 0.2.4",
+      "foreign-types-shared 0.3.1"
+    ],
+    "default_tests_passed": 48,
+    "tuning_tests_passed": 51,
+    "image_compare_tests_passed": 3,
+    "new_api_tests": [
+      "retained_buffer_survives_autorelease_pool",
+      "compiler_error_and_missing_function_are_reported"
+    ],
+    "actual_dit": {
+      "scope": "Fixed real 4MP first timestep, original fragment reference route; output hash equal to historical 50-layer fixture, not a direct word-by-word comparison.",
+      "result": {
+        "exact_words": null,
+        "height": 2432,
+        "layers": 50,
+        "output_hash": "9de63d947d398898",
+        "route": "fragment_gate_baseline",
+        "seconds": 23.890209165999998,
+        "tokens": 4171,
+        "width": 1664,
+        "wall_seconds": 26.72,
+        "peak_footprint_bytes": 2510280224,
+        "peak_rss_bytes": 2261598208
+      }
+    },
+    "actual_vae": {
+      "scope": "Same saved 4MP latent, real GPU decoder, two simulated errors after writes; compared all RGB pixels with prior PNG.",
+      "result": {
+        "batch": 4,
+        "decode_seconds": 25.520855541,
+        "exact_rgb_pixels": 4046848,
+        "injected_failures": 2,
+        "partial_final_batch": true,
+        "precision": "half8",
+        "tiles": 117,
+        "wall_seconds": 25.61,
+        "peak_footprint_bytes": 682640368,
+        "peak_rss_bytes": 320798720
+      }
+    },
+    "limitations": "Full eight-step prompt-to-PNG render on new binding not measured. No speedup claim; no new full-precision render or GUI validation."
   }
 }

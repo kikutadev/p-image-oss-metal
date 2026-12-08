@@ -32,9 +32,9 @@ impl Runtime {
 
     pub(super) fn encode_half_projection_slice(
         &self,
-        cb: &CommandBufferRef,
-        operands: (&BufferRef, &BufferRef, &BufferRef),
-        workspace: (&HalfWorkspace, &BufferRef),
+        cb: &CommandBuffer,
+        operands: (&Buffer, &Buffer, &Buffer),
+        workspace: (&HalfWorkspace, &Buffer),
         s: Shape,
         first: u32,
         tiled: bool,
@@ -84,7 +84,7 @@ impl Runtime {
                 groups(s.m.div_ceil(64), 1),
                 256,
             );
-            let weight: &BufferRef = {
+            let weight: &Buffer = {
                 let weight = workspace
                     .fragment_weight
                     .as_ref()
@@ -171,9 +171,9 @@ impl Runtime {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn encode_core_projection(
         &self,
-        cb: &CommandBufferRef,
+        cb: &CommandBuffer,
         b: &CoreBlock,
-        operands: (&BufferRef, &BufferRef, &BufferRef),
+        operands: (&Buffer, &Buffer, &Buffer),
         s: Shape,
         half: Option<(&HalfWorkspace, usize)>,
         tile: usize,
@@ -284,7 +284,7 @@ impl Runtime {
                     }
                 }
                 let (a, b) = if !(3..6).contains(&variant) {
-                    (&*h.a, &*h.b)
+                    (&h.a, &h.b)
                 } else {
                     (x, w)
                 };

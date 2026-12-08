@@ -90,17 +90,19 @@ Specialized Wide-N kernel is research-only: all 96 actual 8MP projection
 trials exact, but total GPU medians were 1.85% and 4.45% longer in two
 sweeps. Retain production route. [Evidence](assets/independent-metal-wide-specialized.json).
 Next prioritize architectural memory-traffic reduction and latest full
-8MP/BF16 qualification, not more minor register variants. Dependency
-`block` 0.1.6 future-compatibility warning remains.
+8MP/BF16 qualification, not more minor register variants. The legacy `block` dependency and its future-compatibility warning have been removed.
 
-## Current work: remove obsolete Metal binding dependency
+## Metal binding qualification
 
-Replace `metal` 0.29 and its unused callback dependency `block` 0.1.6
-with a private, narrow Rust binding to the Metal SDK, using existing
-Objective-C runtime calls. Preserve shader code, dispatch order, GPU
-buffer ownership and error handling. Verify default and tuning builds,
-strict lints, actual GPU tests and exact reference PNG/latent. Do not
-suppress future-compatibility warnings or patch cached dependencies.
+The renderer now uses a narrow SDK binding (`native_metal/api.rs`)
+through the existing `objc` runtime crate. Removed `metal` and `block`
+plus seven other now-unused packages; no new dependencies. No shader
+changes. Both strict Clippy configurations and default/tuning tests pass
+(48/51 tests); 3 image comparator tests passed. Actual 4MP 50-layer
+DiT output hash matches the previous reference; VAE fault-injection
+recovery also matches all 4,046,848 reference pixels. Full eight-step
+render on this binding remains to be measured. See the
+[binding decision](docs/adr/0001-native-metal-bindings.md).
 
 ## Next performance work
 

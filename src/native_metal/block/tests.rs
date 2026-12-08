@@ -417,7 +417,7 @@ fn fragment_stripes_cover_partial_final_workgroups() -> Result<()> {
         ]
         .into_iter()
         .map(|(name, threads)| {
-            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+            let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
             let p = gpu
                 .device
                 .new_compute_pipeline_state_with_function(&f)
@@ -924,7 +924,7 @@ fn lane_attention_preserves_padded_keys_and_batches() -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
         let p = |name: &str| -> Result<ComputePipelineState> {
-            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+            let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
             gpu.device
                 .new_compute_pipeline_state_with_function(&f)
                 .map_err(anyhow::Error::msg)

@@ -1,11 +1,12 @@
 //! Independent Metal execution path. No MLX arrays, scheduler or allocator.
 use crate::checkpoint::{Checkpoint, Format};
 use anyhow::{Context, Result, ensure};
-use metal::{
-    Buffer, BufferRef, CommandBufferRef, CommandQueue, CompileOptions, ComputePipelineState,
-    Device, MTLCommandBufferStatus, MTLLanguageVersion, MTLResourceOptions, MTLSize,
+mod api;
+use api::{
+    Buffer, CommandBuffer, CommandQueue, CompileOptions, ComputePipelineState, Device,
+    MTLCommandBufferStatus, MTLLanguageVersion, MTLSize,
 };
-use std::{ffi::c_void, time::Instant};
+use std::time::Instant;
 
 // The same compile-time shader assembly is used in runtime and research.
 // Order matters: later kernels depend on earlier declarations.
@@ -286,7 +287,7 @@ impl Runtime {
             .new_library_with_source(source, &opts)
             .map_err(anyhow::Error::msg)?;
         let pipeline = |name: &str| -> Result<ComputePipelineState> {
-            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+            let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
             let p = device
                 .new_compute_pipeline_state_with_function(&f)
                 .map_err(anyhow::Error::msg)?;
@@ -308,8 +309,12 @@ impl Runtime {
         let normal = pipeline("normal_from_bits")?;
         let vae = vae::Pipelines::new(&pipeline)?;
         let text = text::Pipelines::new(&pipeline)?;
-        let queue = device.new_command_queue();
-        let silu_table = device.new_buffer(65536 * 2, MTLResourceOptions::StorageModeShared);
+        let queue = device
+            .new_command_queue()
+            .context("Metal command queue allocation failed")?;
+        let silu_table = device
+            .new_shared_buffer(65536 * 2)
+            .context("SiLU table allocation failed")?;
         ensure!(
             !silu_table.contents().is_null(),
             "SiLU table allocation failed"
@@ -397,7 +402,8 @@ impl Runtime {
         );
         let b = self
             .device
-            .new_buffer(len as u64, MTLResourceOptions::StorageModeShared);
+            .new_shared_buffer(len as u64)
+            .context("Metal allocation failed")?;
         ensure!(!b.contents().is_null(), "Metal allocation failed");
         Ok(b)
     }
@@ -410,9 +416,9 @@ impl Runtime {
         Ok(b)
     }
     fn encode(
-        cb: &CommandBufferRef,
+        cb: &CommandBuffer,
         p: &ComputePipelineState,
-        bufs: &[&BufferRef],
+        bufs: &[&Buffer],
         s: Shape,
         groups: MTLSize,
         threads: u64,
@@ -422,25 +428,26 @@ impl Runtime {
     // The recovery path binds aligned row slices of dense activations.
     // Empty offsets preserve the normal dispatch without extra allocations.
     fn encode_offsets(
-        cb: &CommandBufferRef,
+        cb: &CommandBuffer,
         p: &ComputePipelineState,
-        bindings: (&[&BufferRef], &[u64]),
+        bindings: (&[&Buffer], &[u64]),
         s: Shape,
         groups: MTLSize,
         threads: u64,
     ) {
-        let enc = cb.new_compute_command_encoder();
-        enc.set_compute_pipeline_state(p);
         let (bufs, offsets) = bindings;
-        for (i, b) in bufs.iter().enumerate() {
-            enc.set_buffer(i as u64, Some(b), offsets.get(i).copied().unwrap_or(0));
-        }
-        enc.set_bytes(
-            bufs.len() as u64,
-            std::mem::size_of::<Shape>() as u64,
-            (&s as *const Shape).cast::<c_void>(),
-        );
-        enc.dispatch_thread_groups(
+        // Shape is repr(C), three initialized u32 fields, without padding.
+        let bytes = unsafe {
+            std::slice::from_raw_parts(
+                (&s as *const Shape).cast::<u8>(),
+                std::mem::size_of::<Shape>(),
+            )
+        };
+        cb.encode(
+            p,
+            bufs,
+            offsets,
+            bytes,
             groups,
             MTLSize {
                 width: threads,
@@ -448,42 +455,22 @@ impl Runtime {
                 depth: 1,
             },
         );
-        enc.end_encoding();
     }
-    // metal-rs 0.29 exposes status but not NSError. The error is borrowed
-    // inside the same autorelease pool as the completed command buffer.
-    #[allow(unexpected_cfgs)]
-    fn command_error(cb: &CommandBufferRef) -> String {
-        use objc::{msg_send, runtime::Object, sel, sel_impl};
-        unsafe {
-            let err: *mut Object = msg_send![cb, error];
-            if err.is_null() {
-                return "no NSError".to_string();
-            }
-            let code: isize = msg_send![err, code];
-            let desc: *mut Object = msg_send![err, localizedDescription];
-            if desc.is_null() {
-                return format!("code {code}");
-            }
-            let bytes: *const std::ffi::c_char = msg_send![desc, UTF8String];
-            if bytes.is_null() {
-                return format!("code {code}");
-            }
-            format!(
-                "code {code}: {}",
-                std::ffi::CStr::from_ptr(bytes).to_string_lossy()
-            )
-        }
+    fn command_error(cb: &CommandBuffer) -> String {
+        cb.error_description()
     }
-    fn submit(&self, encode: impl FnOnce(&CommandBufferRef)) -> Result<f64> {
+    fn submit(&self, encode: impl FnOnce(&CommandBuffer)) -> Result<f64> {
         objc::rc::autoreleasepool(|| {
             let t = Instant::now();
-            let cb = self.queue.new_command_buffer();
-            encode(cb);
+            let cb = self
+                .queue
+                .new_command_buffer()
+                .context("Metal command buffer allocation failed")?;
+            encode(&cb);
             cb.commit();
             cb.wait_until_completed();
             if cb.status() != MTLCommandBufferStatus::Completed {
-                let error = Self::command_error(cb);
+                let error = Self::command_error(&cb);
                 if error.contains("GPU Hang") || error.contains("CallbackErrorHang") {
                     anyhow::bail!(
                         "Metal GPU command was aborted. Let other heavy GPU jobs finish, then retry. If it persists, use a smaller image or Q4 Low Memory. Metal command failed: {:?}, {}",
@@ -499,7 +486,7 @@ impl Runtime {
     fn dispatch(
         &self,
         p: &ComputePipelineState,
-        bufs: &[&BufferRef],
+        bufs: &[&Buffer],
         s: Shape,
         groups: MTLSize,
         threads: u64,
@@ -685,7 +672,7 @@ fn words_as_bytes(v: &[u16]) -> &[u8] {
     // u16 has no padding; host is little-endian Apple silicon.
     unsafe { std::slice::from_raw_parts(v.as_ptr().cast(), v.len() * 2) }
 }
-fn read_words(b: &BufferRef) -> &[u16] {
+fn read_words(b: &Buffer) -> &[u16] {
     // Internal callers read only completed, exclusively owned shared buffers.
     unsafe { std::slice::from_raw_parts(b.contents().cast(), b.length() as usize / 2) }
 }
@@ -775,7 +762,7 @@ mod tests {
                 .new_library_with_source(projection_source!(), &opts)
                 .map_err(anyhow::Error::msg)?;
             let pipeline = |name: &str| -> Result<ComputePipelineState> {
-                let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+                let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
                 runtime
                     .device
                     .new_compute_pipeline_state_with_function(&f)
@@ -944,7 +931,7 @@ mod tests {
                 )
                 .map_err(anyhow::Error::msg)?;
             let function = lib
-                .get_function("expand_g64_vector", None)
+                .get_function("expand_g64_vector")
                 .map_err(anyhow::Error::msg)?;
             let vector = gpu
                 .device

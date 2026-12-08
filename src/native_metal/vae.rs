@@ -155,7 +155,7 @@ fn shape(m: usize, n: usize, k: usize) -> Shape {
 fn fbytes(x: &[f32]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(x.as_ptr().cast(), std::mem::size_of_val(x)) }
 }
-fn fwords(b: &BufferRef) -> &[f32] {
+fn fwords(b: &Buffer) -> &[f32] {
     unsafe { std::slice::from_raw_parts(b.contents().cast(), b.length() as usize / 4) }
 }
 // Decoder emits planar 16x16 RGB patches. Walk each patch's three
@@ -368,11 +368,11 @@ impl Runtime {
     }
     fn vae_linear(
         &self,
-        cb: &CommandBufferRef,
+        cb: &CommandBuffer,
         p: &ComputePipelineState,
-        x: &BufferRef,
+        x: &Buffer,
         d: &Dense,
-        y: &BufferRef,
+        y: &Buffer,
         m: usize,
     ) {
         Self::encode(
@@ -585,43 +585,42 @@ impl Runtime {
                     let hs = shape(m, DIM, 0);
                     retry_layer(|phase| {
                         self.submit(|cb| {
-                            let linear_layer =
-                                |index: usize, x: &BufferRef, d: &Dense, y: &BufferRef| {
-                                    if let (Some(variant), Some(scratch), Some(scales)) =
-                                        (half, &half_scratch, &layer_scales)
-                                    {
-                                        Self::encode(
-                                            cb,
-                                            if variant == 2 {
-                                                &self.vae.half_tile_pack
-                                            } else {
-                                                &self.vae.half_pack
-                                            },
-                                            &[x, &scratch.a, &scratch.scales],
-                                            shape(m, 0, d.k),
-                                            groups(m.div_ceil(64), 1),
-                                            256,
-                                        );
-                                        Self::encode(
-                                            cb,
-                                            &self.vae.half_dense[variant],
-                                            &[
-                                                &scratch.a,
-                                                &d.w,
-                                                &d.b,
-                                                y,
-                                                &scratch.scales,
-                                                &scales[index],
-                                            ],
-                                            shape(m, d.n, d.k),
-                                            groups(d.n.div_ceil(64), m.div_ceil(64)),
-                                            128,
-                                        );
-                                        return;
-                                    }
-                                    let _ = index;
-                                    self.vae_linear(cb, dense, x, d, y, m);
-                                };
+                            let linear_layer = |index: usize, x: &Buffer, d: &Dense, y: &Buffer| {
+                                if let (Some(variant), Some(scratch), Some(scales)) =
+                                    (half, &half_scratch, &layer_scales)
+                                {
+                                    Self::encode(
+                                        cb,
+                                        if variant == 2 {
+                                            &self.vae.half_tile_pack
+                                        } else {
+                                            &self.vae.half_pack
+                                        },
+                                        &[x, &scratch.a, &scratch.scales],
+                                        shape(m, 0, d.k),
+                                        groups(m.div_ceil(64), 1),
+                                        256,
+                                    );
+                                    Self::encode(
+                                        cb,
+                                        &self.vae.half_dense[variant],
+                                        &[
+                                            &scratch.a,
+                                            &d.w,
+                                            &d.b,
+                                            y,
+                                            &scratch.scales,
+                                            &scales[index],
+                                        ],
+                                        shape(m, d.n, d.k),
+                                        groups(d.n.div_ceil(64), m.div_ceil(64)),
+                                        128,
+                                    );
+                                    return;
+                                }
+                                let _ = index;
+                                self.vae_linear(cb, dense, x, d, y, m);
+                            };
                             if phase != LayerPhase::Mlp {
                                 Self::encode(
                                     cb,

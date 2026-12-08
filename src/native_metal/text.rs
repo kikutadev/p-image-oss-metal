@@ -189,12 +189,7 @@ impl Runtime {
         let g = alloc(F)?;
         let taps = self.buffer(m * 5 * H * 4)?;
         let inv = self.upload(&INV.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<_>>())?;
-        let gemm = |cb: &CommandBufferRef,
-                    x: &BufferRef,
-                    w: &BufferRef,
-                    y: &BufferRef,
-                    n: usize,
-                    k: usize| {
+        let gemm = |cb: &CommandBuffer, x: &Buffer, w: &Buffer, y: &Buffer, n: usize, k: usize| {
             let s = shape(m, n, k);
             Self::encode(
                 cb,

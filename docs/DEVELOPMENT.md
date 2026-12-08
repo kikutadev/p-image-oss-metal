@@ -1,6 +1,6 @@
 # Development guide
 
-The inference engine is native Rust and Metal. MLX is a numerical and
+The inference engine is native Rust and Metal. The private Metal API binding uses the existing `objc` runtime crate; it requires no `metal` or Objective-C block crate. MLX is a numerical and
 performance reference only, never an inference dependency. The default
 build exposes the supported renderer; `native-gemm-tuning` enables
 additional research routes, not recommended user presets.
@@ -10,6 +10,7 @@ additional research routes, not recommended user presets.
 | Area | Responsibility |
 | --- | --- |
 | `src/native_metal/mod.rs` | Device, command queue, shader loading, shared buffer and submission primitives |
+| `src/native_metal/api.rs` | Model-specific Metal SDK calls, retained GPU objects, synchronous compute submission and error diagnostics |
 | `src/native_metal/block.rs` | DiT model dimensions, pipeline catalog, block state and text refiner |
 | `src/native_metal/block/packing.rs` | CPU/NEON affine expansion, FP16 conversion and SIMD fragment packing |
 | `src/native_metal/block/weights.rs` | Block allocation, weight streaming, cache ownership, prefetch and layer advancement |

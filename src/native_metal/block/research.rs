@@ -161,12 +161,11 @@ impl Runtime {
             let reference = self.buffer((m * n * 2) as usize)?;
             let output = self.buffer((m * n * 2) as usize)?;
             let run = |pipeline: &ComputePipelineState,
-                       output: &BufferRef,
+                       output: &Buffer,
                        threads: u64,
                        packed: bool|
              -> Result<(f64, f64)> {
                 objc::rc::autoreleasepool(|| {
-                    use objc::{msg_send, sel, sel_impl};
                     let t = Instant::now();
                     let (a, w) = if packed {
                         let (a, w) = fragments.as_ref().expect("fragment operands");
@@ -177,9 +176,12 @@ impl Runtime {
                     let mut gpu_ms = 0.0;
                     for first in (0..m).step_by(slice as usize) {
                         let count = slice.min(m - first);
-                        let cb = self.queue.new_command_buffer();
+                        let cb = self
+                            .queue
+                            .new_command_buffer()
+                            .context("Metal command buffer allocation failed")?;
                         Self::encode_offsets(
-                            cb,
+                            &cb,
                             pipeline,
                             (
                                 &[a, w, output, &workspace.sa, &scales[index]],
@@ -200,12 +202,10 @@ impl Runtime {
                         ensure!(
                             cb.status() == MTLCommandBufferStatus::Completed,
                             "projection {name}, row {first}: {}",
-                            Self::command_error(cb)
+                            Self::command_error(&cb)
                         );
-                        #[allow(unexpected_cfgs)]
-                        let start: f64 = unsafe { msg_send![cb, GPUStartTime] };
-                        #[allow(unexpected_cfgs)]
-                        let end: f64 = unsafe { msg_send![cb, GPUEndTime] };
+
+                        let (start, end) = cb.gpu_times();
                         gpu_ms += (end - start) * 1000.0;
                     }
                     Ok((gpu_ms, t.elapsed().as_secs_f64() * 1000.0))
@@ -285,14 +285,16 @@ impl Runtime {
         let gate = self.buffer((m * 2 * F * 2) as usize)?;
         let reference = self.buffer((m * F * 2) as usize)?;
         let output = self.buffer((m * F * 2) as usize)?;
-        let run = |fused: bool, out: &BufferRef| -> Result<(f64, f64)> {
+        let run = |fused: bool, out: &Buffer| -> Result<(f64, f64)> {
             objc::rc::autoreleasepool(|| {
-                use objc::{msg_send, sel, sel_impl};
                 let t = Instant::now();
-                let cb = self.queue.new_command_buffer();
+                let cb = self
+                    .queue
+                    .new_command_buffer()
+                    .context("Metal command buffer allocation failed")?;
                 if fused {
                     Self::encode(
-                        cb,
+                        &cb,
                         pipeline,
                         &[&h.a, &b.weights[2], out, &self.silu_table, &h.sa, scales],
                         Shape { m, n: F, k: H },
@@ -301,7 +303,7 @@ impl Runtime {
                     );
                 } else {
                     Self::encode(
-                        cb,
+                        &cb,
                         if fragment {
                             &self.core.half_fragment_gemm
                         } else {
@@ -317,7 +319,7 @@ impl Runtime {
                         },
                     );
                     Self::encode(
-                        cb,
+                        &cb,
                         &self.swiglu,
                         &[&gate, out, &self.silu_table],
                         Shape { m, n: F, k: 0 },
@@ -330,12 +332,10 @@ impl Runtime {
                 ensure!(
                     cb.status() == MTLCommandBufferStatus::Completed,
                     "gate fusion: {}",
-                    Self::command_error(cb)
+                    Self::command_error(&cb)
                 );
-                #[allow(unexpected_cfgs)]
-                let a: f64 = unsafe { msg_send![cb, GPUStartTime] };
-                #[allow(unexpected_cfgs)]
-                let z: f64 = unsafe { msg_send![cb, GPUEndTime] };
+
+                let (a, z) = cb.gpu_times();
                 Ok(((z - a) * 1000.0, t.elapsed().as_secs_f64() * 1000.0))
             })
         };
@@ -549,7 +549,7 @@ impl Runtime {
             let a = self.buffer(m as usize * n as usize * 2)?;
             let z = self.buffer(m as usize * n as usize * 2)?;
             let sh = Shape { m, n, k };
-            let run = |i: usize, y: &BufferRef| {
+            let run = |i: usize, y: &Buffer| {
                 self.dispatch(&self.gemm[i], &[x, w, y], sh, Self::gemm_groups(sh, i), 128)
             };
             run(4, &a)?;
@@ -695,7 +695,7 @@ impl Runtime {
             )
             .map_err(anyhow::Error::msg)?;
         let pipeline = |name: &str| -> Result<ComputePipelineState> {
-            let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
+            let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
             self.device
                 .new_compute_pipeline_state_with_function(&f)
                 .map_err(anyhow::Error::msg)
@@ -731,7 +731,7 @@ impl Runtime {
                 groups(m.div_ceil(64), 1),
                 256,
             )?;
-            let baseline = |dest: &BufferRef| {
+            let baseline = |dest: &Buffer| {
                 self.dispatch(
                     &self.core.cpu_half_gemm,
                     &[&scratch.a, w, dest, &scratch.sa, sb],
@@ -743,7 +743,7 @@ impl Runtime {
             baseline(&a)?;
             let mut results = Vec::new();
             for (i, (label, bk, both, _)) in variants.iter().enumerate() {
-                let repack = |src: &BufferRef, dest: &BufferRef, rows: u32| {
+                let repack = |src: &Buffer, dest: &Buffer, rows: u32| {
                     self.dispatch(
                         &pack,
                         &[src, dest],
@@ -836,7 +836,7 @@ impl Runtime {
                     );
                 }
             })?;
-            let run = |i: usize, y: &BufferRef| {
+            let run = |i: usize, y: &Buffer| {
                 let (bm, bn, _) = HALF_SHAPES[i];
                 self.dispatch(
                     &self.core.half_shapes[i],
@@ -914,7 +914,7 @@ impl Runtime {
                     );
                 }
             })?;
-            let run = |i: usize, y: &BufferRef| {
+            let run = |i: usize, y: &Buffer| {
                 let (bm, bn, threads, _) = GROUP_TILES[i];
                 self.dispatch(
                     &self.core.group_tiles[i],
@@ -969,7 +969,7 @@ impl Runtime {
         let flags = self.buffer(HEADS as usize * 4)?;
         let nt = (m * 32).div_ceil(4096);
         let tiles = self.buffer((nt * HEADS * 4) as usize)?;
-        let run = |i: usize, y: &BufferRef| {
+        let run = |i: usize, y: &Buffer| {
             self.submit(|cb| {
                 if i == 12 {
                     Self::encode(
@@ -1162,7 +1162,7 @@ impl Runtime {
         self.run_core_block(b)?;
         let m = b.tokens;
         let shape = Shape { m, n: HEADS, k: D };
-        let run = |p: &ComputePipelineState, y: &BufferRef, g: u32| -> Result<f64> {
+        let run = |p: &ComputePipelineState, y: &Buffer, g: u32| -> Result<f64> {
             ensure!(
                 p.max_total_threads_per_threadgroup() >= u64::from(g * 32),
                 "unsupported attention group count"
