@@ -529,7 +529,7 @@ impl Runtime {
         })
     }
 
-    pub(in crate::native_metal) fn spare_bf16_weights(
+    pub(in crate::native_metal) fn spare_cpu_weights(
         &self,
         b: &CoreBlock,
     ) -> Result<SpareCoreWeights> {
@@ -619,9 +619,9 @@ impl Runtime {
         b.cached_weights = false;
     }
 
-    /// Run one BF16 block while a CPU worker fills a separate set of weights
+    /// Run one block while a CPU worker fills a separate set of prepared weights
     /// and computes the next modulation. Join before reassigning any buffer.
-    pub(in crate::native_metal) fn run_bf16_prefetch_next(
+    pub(in crate::native_metal) fn run_cpu_prefetch_next(
         &self,
         cp: &Checkpoint,
         b: &mut CoreBlock,
@@ -634,7 +634,7 @@ impl Runtime {
                 && cp.format == b.format
                 && !b.ready
                 && !b.cached_weights,
-            "invalid BF16 prefetch state"
+            "invalid CPU weight prefetch state"
         );
         let (norms, weights) = (&spare.norms, &spare.weights);
 
@@ -658,7 +658,7 @@ impl Runtime {
             // cannot be released or reused while the worker writes to them.
             let tables = loader
                 .join()
-                .map_err(|_| anyhow::anyhow!("BF16 weight loader panicked"))?;
+                .map_err(|_| anyhow::anyhow!("CPU weight loader panicked"))?;
             result?;
             tables
         })?;

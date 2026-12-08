@@ -18,6 +18,8 @@ additional research routes, not recommended user presets.
 | `src/native_metal/block/execution.rs` | Ordered norm, QKV/RoPE, Attention, projections and residuals; safe replay |
 | `src/native_metal/block/research.rs` | Feature/test-gated profiling and candidate pipeline overrides |
 | `src/native_metal/denoise.rs` | Denoising schedule, noise mixing and layer orchestration |
+| `src/native_metal/denoise/residual.rs` | Request-local residual reuse and guarded fallback |
+| `src/native_metal/denoise/solver_probe.rs` | Test-only calibration from exact FP32 latent trajectories |
 | `src/native_metal/{text,vae,noise}.rs` | Conditioning, decoder and reproducible random noise |
 | `src/native_metal/shaders/` | Shared types, GEMM, packed operand preparation, Attention and feature-gated research kernels |
 | `src/native_metal/{text,vae,noise,denoise}.metal` | Component-specific Metal kernels |
@@ -113,3 +115,34 @@ cargo test --release --locked --lib q4_native_gate_stack_real -- --ignored --noc
 The last two commands compare separate processes and eight actual 8MP
 layers; they do not measure full generation. Gate selection requires
 M1 Max and compact activations.
+
+### Solver and residual research
+
+The normal presets keep their existing schedule. The Q4 residual
+experiment and shortened schedule are test-only, not public settings.
+With the reference 4MP prompt, set the three component/checkpoint/prompt
+environment variables documented above, plus the same VAE half8/batch4
+settings. Use a new output directory per run.
+
+```sh
+P_IMAGE_TEST_FULL_FRAGMENT=native P_IMAGE_TEST_OUTPUT=NEW_DIR \
+P_IMAGE_RESIDUAL_REUSE_STEP=2 P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2=0.20 \
+cargo test --release --locked --lib q4_fragment_full_render -- --ignored --nocapture --test-threads=1
+
+P_IMAGE_TEST_FULL_FRAGMENT=native P_IMAGE_TEST_OUTPUT=ANOTHER_NEW_DIR \
+P_IMAGE_TEST_OMIT_STEP=2 \
+cargo test --release --locked --lib q4_fragment_full_render -- --ignored --nocapture --test-threads=1
+
+P_IMAGE_TEST_REFERENCE_LATENT=REFERENCE.f32 \
+cargo test --release --locked --lib q4_solver_cache_probe_real -- --ignored --nocapture --test-threads=1
+
+cargo run --release --locked --example native_image_compare -- \
+  --raw-latent REFERENCE.f32 CANDIDATE.f32 1664 2432
+```
+
+Use an isolated environment without residual reuse variables for the
+shortened schedule or exact probe. The probe records all exact post-step
+latents in memory, reconstructs effective velocities from FP32 differences,
+and evaluates local next-step errors without additional DiT evaluations.
+Those errors do not predict final-image fidelity or aesthetic quality by
+themselves. Compare complete renders before exposing any new schedule.

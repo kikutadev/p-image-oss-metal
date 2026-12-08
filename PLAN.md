@@ -158,22 +158,29 @@ storage reuse and 12/16-group Attention are exact but not faster.
 Keep Attention experiments diagnostic-only. Full 8MP prompt-to-PNG
 qualification remains. [Evidence](assets/independent-metal-attention-gate.json).
 
-## Current research: reduce evaluated DiT blocks
+## Early-step Q4 reduction and solver calibration
 
-Measure guarded Q4 reuse of the middle 30 blocks (10 head / 10 tail)
-at the second timestep on the real 4MP reference case. Reuse the
-existing residual scheduler, but keep this experiment out of public
-presets until image fidelity and rejected-guard behavior are verified.
-Compare final image and latent against the exact reference; record
-evaluated layers, timings, memory, and quality. The head distance
-is a heuristic, not an error bound. Inspect existing Cache-DiT clone.
+Real 4MP, seed42: guarded middle-30-block reuse at step2, threshold
+0.15 rejects (head L2 0.154925), all 400 layers and reference PNG/latent
+exact. Threshold 0.20 accepts, 370 layers, step2 9.227 s vs median
+22.630 s other full steps, final SSIM 0.8673. Omitting step2 by merging
+the first two Euler intervals: 350 layers, SSIM 0.8336. Both previews
+coherent, but material same-seed detail changes; no multi-prompt
+aesthetic qualification or matched-load full speedup. Keep test-only.
+Exact 8-step solver trace: final latent byte-identical. Local video
+next-latent error for velocity hold at steps 2/3/4/5/6/7:
+2.008/1.084/0.888/1.198/1.652/7.860%. Prior velocity extrapolation
+worse in this case. Step4 is the next screening candidate; local
+error is not final-image fidelity. [Evidence](assets/independent-metal-q4-reuse.json).
 
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
-Evaluate quality-guarded Q4 timestep/residual reuse as a separate opt-in
-experiment with multi-prompt image comparison; never silently approximate
-the exact presets. Retain
+Use the exact trajectory probe to screen Q4 skip schedules. Validate
+step4 omission on the reference and independent prompts/resolutions
+with final PNG/latent and face/detail metrics, then compare matched-load
+full timings before considering an experimental user setting. Do not
+silently approximate the exact presets. Retain
 experimental fusion only when exact and measure full render before
 promoting. Improve upstream MLX fidelity via conditioning/noise/DiT
 stage comparisons. Larger images, refinement and model-specific

@@ -131,7 +131,7 @@ fn q4_fragment_full_render() -> Result<()> {
         ensure!(
             matches!(
                 route.as_str(),
-                "baseline" | "fused" | "wide-n" | "fused-wide-n"
+                "baseline" | "fused" | "wide-n" | "fused-wide-n" | "native"
             ),
             "unknown fragment route"
         );
@@ -141,8 +141,10 @@ fn q4_fragment_full_render() -> Result<()> {
         gpu.q4_cpu = true;
         gpu.half_variant = Some(9);
         gpu.q4_direct = 5;
-        gpu.set_fragment_gate_for_test(None);
-        if route != "wide-n" {
+        if route != "native" {
+            gpu.set_fragment_gate_for_test(None);
+        }
+        if !matches!(route.as_str(), "wide-n" | "native") {
             let opts = CompileOptions::new();
             opts.set_language_version(MTLLanguageVersion::V3_1);
             opts.set_fast_math_enabled(false);
@@ -187,6 +189,20 @@ fn q4_fragment_full_render() -> Result<()> {
         let condition_seconds = t.elapsed().as_secs_f64();
         let t = Instant::now();
         let (video, audio) = gpu.initial_noise(h / 16, w / 16, seed)?;
+        let omit_step = std::env::var("P_IMAGE_TEST_OMIT_STEP")
+            .ok()
+            .map(|v| v.parse::<usize>())
+            .transpose()?;
+        let mut sigmas = SIGMAS.to_vec();
+        if let Some(step) = omit_step {
+            ensure!(
+                (2..=7).contains(&step)
+                    && std::env::var_os("P_IMAGE_RESIDUAL_REUSE_STEP").is_none(),
+                "omit one interior step without residual reuse"
+            );
+            sigmas.remove(step - 1);
+        }
+        let steps = sigmas.len() - 1;
         let result = gpu.denoise_text(
             &cp,
             DenoiseInput {
@@ -196,12 +212,20 @@ fn q4_fragment_full_render() -> Result<()> {
                 height: h / 16,
                 width: w / 16,
                 resident_blocks: 0,
-                sigmas: &SIGMAS,
+                sigmas: &sigmas,
             },
-            |i, s| eprintln!("denoise {i}/8: {s:.3}s"),
+            |i, s| eprintln!("denoise {i}/{steps}: {s:.3}s"),
         )?;
         let denoise_seconds = t.elapsed().as_secs_f64();
-        ensure!(result.evaluated_layers == 400, "expected all 400 layers");
+        let skipped = if result.residual_reuse_step.is_some() {
+            30
+        } else {
+            0
+        };
+        ensure!(
+            result.evaluated_layers == steps * 50 - skipped,
+            "unexpected evaluated layer count"
+        );
         drop(cp);
         drop(text);
         drop(video);
@@ -230,7 +254,7 @@ fn q4_fragment_full_render() -> Result<()> {
         writer.flush()?;
         println!(
             "{}",
-            serde_json::json!({"route":route,"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":8,"evaluated_layers":result.evaluated_layers,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decoded.seconds,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"prepare_seconds":result.prepare_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision})
+            serde_json::json!({"route":route,"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"omitted_step":omit_step,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decoded.seconds,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"prepare_seconds":result.prepare_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision})
         );
         Ok(())
     })
@@ -277,7 +301,7 @@ fn q4_native_gate_stack_real() -> Result<()> {
         )?;
         let compact = b.gate_compact_for_test();
         ensure!(compact != baseline, "expected native M1 Max gate selection");
-        let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+        let mut spare = Some(gpu.spare_cpu_weights(&b)?);
         let start = Instant::now();
         gpu.run_denoise_layers(
             &cp,
@@ -474,7 +498,7 @@ fn q4_wide_attention_native_real() -> Result<()> {
                         modulation: std::array::from_fn(|i| mods[i].as_slice()),
                     },
                 )?;
-                let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+                let mut spare = Some(gpu.spare_cpu_weights(&b)?);
                 let start = Instant::now();
                 gpu.run_denoise_layers(
                     &cp,
@@ -1170,7 +1194,7 @@ fn q4_tiled_staging_real() -> Result<()> {
                         modulation: std::array::from_fn(|i| mods[i].as_slice()),
                     },
                 )?;
-                let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+                let mut spare = Some(gpu.spare_cpu_weights(&b)?);
                 let start = Instant::now();
                 gpu.run_denoise_layers(
                     &cp,
@@ -1293,7 +1317,7 @@ fn q4_resident_native_real() -> Result<()> {
         )?;
         let resident = gpu.cache_core_weights(&cp, &b, count)?;
         let mut streaming = (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
-        let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+        let mut spare = Some(gpu.spare_cpu_weights(&b)?);
         let setup = start.elapsed().as_secs_f64();
         let mut times = Vec::new();
         let mut hashes = Vec::new();
@@ -1394,7 +1418,7 @@ fn q4_prepared_routes_real_4mp() -> Result<()> {
                 let resident = gpu.cache_core_weights(&cp, &b, resident_count)?;
                 let mut streaming =
                     (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
-                let mut spare = Some(gpu.spare_bf16_weights(&b)?);
+                let mut spare = Some(gpu.spare_cpu_weights(&b)?);
                 let setup = start.elapsed().as_secs_f64();
                 let mut times = Vec::new();
                 let mut outputs = Vec::new();
@@ -1502,7 +1526,7 @@ fn resident_real_4mp() -> Result<()> {
             let resident = gpu.cache_core_weights(&cp, &b, resident_count)?;
             let mut streaming = (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
             let mut spare = if b.uses_cpu_weights() {
-                Some(gpu.spare_bf16_weights(&b)?)
+                Some(gpu.spare_cpu_weights(&b)?)
             } else {
                 None
             };
@@ -1757,7 +1781,7 @@ fn weight_prefetch_real_4mp() -> Result<()> {
                 },
             )?;
             let mut spare = if prefetch && b.uses_cpu_weights() {
-                Some(gpu.spare_bf16_weights(&b)?)
+                Some(gpu.spare_cpu_weights(&b)?)
             } else {
                 None
             };

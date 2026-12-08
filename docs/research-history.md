@@ -981,3 +981,42 @@ and latent; variable host load. Native production automatic selection
 reduction 327.92 MiB. Promote exact memory reduction only; no
 material throughput gain claimed. Full 8MP candidate render remains
 untested. Other configurations unchanged.
+
+## Guarded Q4 middle reuse and solver-target screening
+
+[Evidence](../assets/independent-metal-q4-reuse.json). Actual 1664×2432
+G64 Q4 seed42, native fused Wide-N path, same half8 batch4 VAE.
+At step2, preserve ten leading and ten trailing blocks. Head sampled
+relative L2 0.154925; threshold 0.15 rejects, reference PNG/latent
+exact. Threshold 0.20 accepts; 370 rather than 400 layers. The
+accepted step takes 9.227 s vs 22.630 s median of other full steps
+in that render. Omitting sigma 0.984753 merges the first two Euler
+intervals, evaluating 350 layers, no extra snapshots.
+
+| Route | Request s | DiT s | Footprint GiB | RSS GiB | Full SSIM | Face SSIM | Bouquet/hands SSIM |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Guard rejected | 239.34 | 211.68 | 2.280 | 2.154 | 1.000 | 1.000 | 1.000 |
+| Guard accepted | 196.37 | 167.64 | 2.281 | 2.156 | 0.867 | 0.915 | 0.776 |
+| Omit step2 | 201.82 | 170.18 | 2.187 | 1.904 | 0.834 | 0.834 | 0.645 |
+
+Variable host load and compilation; not a controlled speed ranking.
+Both candidates preserve a coherent subject and composition in preview
+but change details and hands. Reference fidelity is not aesthetic
+quality. Keep approximations test-only. Guard is not an error bound.
+
+Inspect Cache-DiT ba3576d and clone AutoTarget e91a428
+([paper](https://arxiv.org/abs/2610.03577)); no code imported. The
+exact 8-step real solver probe reconstructs effective velocity from
+FP32 latent differences, confirms byte-identical final latent, then
+scores local error of three reuse representations without extra DiT
+evaluations. Velocity hold relative next-video-latent error:
+
+| Reused step | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Error % | 2.008 | 1.084 | 0.888 | 1.198 | 1.652 | 7.860 |
+
+At step2, update hold is slightly lower (1.849%); at step4 velocity
+hold is the lowest of all measured image candidates. Audio has its
+own errors in raw evidence. Local errors are screening metrics, not
+rollout or decoded-image measurements. Next: validate step4 omission
+and held-out prompts, not repeat blind parameter sweeps.

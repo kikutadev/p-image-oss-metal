@@ -112,14 +112,20 @@ fn mlx_payload(bytes: &[u8], h: usize, w: usize) -> Result<&[u8]> {
     Ok(&bytes[10 + len..])
 }
 
-fn latent_metrics(mlx: &[u8], metal: &[u8], h: usize, w: usize) -> Result<serde_json::Value> {
+fn latent_metrics(
+    reference: &[u8],
+    metal: &[u8],
+    h: usize,
+    w: usize,
+    planar: bool,
+) -> Result<serde_json::Value> {
     ensure!(
         h > 0 && w > 0 && h.is_multiple_of(2) && w.is_multiple_of(2),
         "invalid latent dimensions"
     );
     let count = 24 * h * w;
     ensure!(
-        mlx.len() == count * 4 && metal.len() == count * 4,
+        reference.len() == count * 4 && metal.len() == count * 4,
         "latent byte count does not match dimensions"
     );
     let at = |bytes: &[u8], index: usize| {
@@ -132,11 +138,9 @@ fn latent_metrics(mlx: &[u8], metal: &[u8], h: usize, w: usize) -> Result<serde_
     for c in 0..24 {
         for y in 0..h {
             for x in 0..w {
-                let a = at(mlx, (c * h + y) * w + x);
-                let b = at(
-                    metal,
-                    (y / 2 * (w / 2) + x / 2) * 96 + c * 4 + (y % 2) * 2 + x % 2,
-                );
+                let patch = (y / 2 * (w / 2) + x / 2) * 96 + c * 4 + (y % 2) * 2 + x % 2;
+                let a = at(reference, if planar { (c * h + y) * w + x } else { patch });
+                let b = at(metal, patch);
                 ensure!(a.is_finite() && b.is_finite(), "nonfinite latent value");
                 let d = (a - b).abs();
                 norm_a += a * a;
@@ -150,24 +154,30 @@ fn latent_metrics(mlx: &[u8], metal: &[u8], h: usize, w: usize) -> Result<serde_
     }
     ensure!(norm_a > 0.0 && norm_b > 0.0, "zero-norm latent");
     Ok(
-        serde_json::json!({"elements":count,"relative_l2":(squared/norm_a).sqrt(),"cosine_similarity":dot/(norm_a*norm_b).sqrt(),"mean_abs":abs/count as f64,"max_abs":max,"layout":"MLX NCTHW vs Metal 2x2 patch-major, compared in NCTHW order"}),
+        serde_json::json!({"elements":count,"relative_l2":(squared/norm_a).sqrt(),"cosine_similarity":dot/(norm_a*norm_b).sqrt(),"mean_abs":abs/count as f64,"max_abs":max,"layout":if planar {"MLX NCTHW vs Metal 2x2 patch-major, compared in NCTHW order"} else {"Metal 2x2 patch-major, compared in NCTHW order"}}),
     )
 }
 
 fn main() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    if args.first().is_some_and(|a| a == "--latent") {
+    if args
+        .first()
+        .is_some_and(|a| matches!(a.as_str(), "--latent" | "--raw-latent"))
+    {
         ensure!(
             args.len() == 5,
-            "usage: native_image_compare --latent MLX.npy METAL.f32 IMAGE_WIDTH IMAGE_HEIGHT"
+            "usage: native_image_compare --latent MLX.npy METAL.f32 IMAGE_WIDTH IMAGE_HEIGHT or --raw-latent REFERENCE.f32 CANDIDATE.f32 IMAGE_WIDTH IMAGE_HEIGHT"
         );
         let (h, w) = latent_dimensions(args[3].parse()?, args[4].parse()?)?;
-        let mlx = std::fs::read(&args[1])?;
+        let reference = std::fs::read(&args[1])?;
         let metal = std::fs::read(&args[2])?;
-        println!(
-            "{}",
-            latent_metrics(mlx_payload(&mlx, h, w)?, &metal, h, w)?
-        );
+        let planar = args[0] == "--latent";
+        let payload = if planar {
+            mlx_payload(&reference, h, w)?
+        } else {
+            &reference
+        };
+        println!("{}", latent_metrics(payload, &metal, h, w, planar)?);
         return Ok(());
     }
     ensure!(
@@ -295,11 +305,22 @@ mod tests {
         npy.extend_from_slice(&(header.len() as u16).to_le_bytes());
         npy.extend_from_slice(header.as_bytes());
         npy.extend_from_slice(&planar);
-        let v = latent_metrics(mlx_payload(&npy, h, w)?, &patch, h, w)?;
+        let v = latent_metrics(mlx_payload(&npy, h, w)?, &patch, h, w, true)?;
         assert_eq!(v["relative_l2"], 0.0);
         assert_eq!(v["cosine_similarity"], 1.0);
+        assert_eq!(
+            latent_metrics(&patch, &patch, h, w, false)?["relative_l2"],
+            0.0
+        );
+        let altered: Vec<u8> = patch
+            .chunks_exact(4)
+            .flat_map(|v| (f32::from_le_bytes(v.try_into().unwrap()) * 2.).to_le_bytes())
+            .collect();
+        let v = latent_metrics(&patch, &altered, h, w, false)?;
+        assert_eq!(v["relative_l2"], 1.0);
+        assert_eq!(v["cosine_similarity"], 1.0);
         assert!(mlx_payload(&npy, w, h).is_err());
-        assert!(latent_metrics(&planar, &patch[..patch.len() - 4], h, w).is_err());
+        assert!(latent_metrics(&planar, &patch[..patch.len() - 4], h, w, true).is_err());
         assert!(latent_dimensions(63, 32).is_err());
         Ok(())
     }

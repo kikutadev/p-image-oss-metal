@@ -2,6 +2,12 @@
 //! FP32 scheduler and heads, BF16 core, no MLX calls.
 use super::*;
 use safetensors::tensor::{Dtype as ST, TensorView};
+mod residual;
+use residual::MiddleCache;
+#[cfg(test)]
+use residual::head_distance;
+#[cfg(test)]
+mod solver_probe;
 const H: usize = 5376;
 pub const SIGMAS: [f64; 9] = [
     1., 0.984753, 0.967905, 0.951688, 0.925372, 0.881923, 0.810083, 0.528718, 0.,
@@ -46,29 +52,6 @@ pub struct DenoiseResult {
     pub residual_reuse_step: Option<usize>,
     pub residual_reuse_requested: Option<usize>,
     pub residual_head_relative_l2: Option<f64>,
-}
-// Request-local cache. No reuse across prompts, requests or seeds.
-struct MiddleCache {
-    snapshots: Option<[Buffer; 2]>,
-    reuse_step: usize, // zero-based
-    head_relative_l2: Option<f64>,
-    max_head_relative_l2: Option<f64>,
-    reused: bool,
-}
-fn head_distance(reference: &[u16], current: &[u16]) -> Result<f64> {
-    ensure!(reference.len() == current.len(), "head shape changed");
-    let (mut norm, mut err) = (0f64, 0f64);
-    for (&a, &b) in reference.iter().zip(current).step_by(97) {
-        let a = from_bf16(a) as f64;
-        let b = from_bf16(b) as f64;
-        norm += a * a;
-        err += (a - b) * (a - b);
-    }
-    ensure!(
-        norm.is_finite() && err.is_finite() && norm > 0.,
-        "invalid cached head"
-    );
-    Ok((err / norm).sqrt())
 }
 /// Mix a clean patchified latent with fresh seed noise, following the
 /// reference FP32 rounding order. Return the first remaining scheduler step.
@@ -299,7 +282,7 @@ impl Runtime {
         }
         if let Some(spare) = spare.as_mut() {
             for i in first_streamed..layers - 1 {
-                self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
+                self.run_cpu_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
                 progress(i);
             }
             self.run_core_block(b)?;
@@ -333,94 +316,22 @@ impl Runtime {
         Ok(())
     }
 
-    // Only the selected source and target steps use this scheduler.
-    // Each prefetch advances both the activation and weight ownership.
-    // During reuse the next loaded weight is block 46, never block 4.
-    fn run_residual_step(
-        &self,
-        cp: &Checkpoint,
-        b: &mut block::CoreBlock,
-        spare: &mut block::SpareCoreWeights,
-        temb: &[f32; 16],
-        cache: &mut MiddleCache,
-        reuse: bool,
-    ) -> Result<bool> {
-        let n = u32::try_from(b.x.length() / 2)?;
-        let [head, tail] = cache
-            .snapshots
-            .as_ref()
-            .context("missing residual snapshots")?;
-        let guarded = reuse && cache.max_head_relative_l2.is_some();
-        for i in 0..4 {
-            if guarded && i == 3 {
-                self.run_core_block(b)?;
-                break;
-            }
-            let next = if reuse && i == 3 { 46 } else { i + 1 };
-            self.run_bf16_prefetch_next(cp, b, spare, next, || modulation(cp, next, temb))?;
-        }
-        let mut use_cache = reuse;
-        if reuse {
-            let current = if guarded { &b.output } else { &b.x };
-            let distance = head_distance(read_words(head), read_words(current))?;
-            cache.head_relative_l2 = Some(distance);
-            if let Some(max) = cache.max_head_relative_l2 {
-                use_cache = distance <= max;
-                let next = if use_cache { 46 } else { 4 };
-                let tables = modulation(cp, next, temb)?;
-                self.advance_core_block(
-                    cp,
-                    next,
-                    b,
-                    std::array::from_fn(|i| tables[i].as_slice()),
-                )?;
-            }
-        }
-        let sh = Shape { m: n, n: 0, k: 0 };
-        if use_cache {
-            self.dispatch(
-                &self.denoiser.apply_delta,
-                &[&b.x, head, tail],
-                sh,
-                groups(n.div_ceil(128)),
-                128,
-            )?;
-        } else {
-            // GPU work completed by prefetch; destination is exclusive.
-            if !reuse {
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        b.x.contents().cast::<u8>(),
-                        head.contents().cast::<u8>(),
-                        b.x.length() as usize,
-                    );
-                }
-            }
-            for i in 4..46 {
-                self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
-            }
-            if !reuse {
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        b.x.contents().cast::<u8>(),
-                        tail.contents().cast::<u8>(),
-                        b.x.length() as usize,
-                    );
-                }
-            }
-        }
-        for i in 46..49 {
-            self.run_bf16_prefetch_next(cp, b, spare, i + 1, || modulation(cp, i + 1, temb))?;
-        }
-        self.run_core_block(b)?;
-        Ok(use_cache)
-    }
-
     pub fn denoise_text(
         &self,
         cp: &Checkpoint,
         input: DenoiseInput<'_>,
         mut on_step: impl FnMut(usize, f64),
+    ) -> Result<DenoiseResult> {
+        self.denoise_text_observe(cp, input, |step, seconds, _, _| on_step(step, seconds))
+    }
+
+    // Internal synchronous observer. Normal inference only reports time;
+    // diagnostics can read the already-completed video/audio buffers.
+    fn denoise_text_observe(
+        &self,
+        cp: &Checkpoint,
+        input: DenoiseInput<'_>,
+        mut on_step: impl FnMut(usize, f64, &Buffer, &Buffer),
     ) -> Result<DenoiseResult> {
         ensure!(
             cp.block_count() == 50
@@ -491,10 +402,10 @@ impl Runtime {
         let final_hidden = self.buffer((nv + 4) * H * 4)?;
         let video = self.upload(fbytes(input.video))?;
         let audio = self.upload(fbytes(input.audio))?;
-        // BF16 reads directly into a spare dense set; optional Q4 prefetch
+        // CPU-prepared weights use a spare dense set; optional GPU Q4 prefetch
         // reads into separate packed staging, then expands on the GPU.
         let mut spare = if b.uses_cpu_weights() {
-            Some(self.spare_bf16_weights(&b)?)
+            Some(self.spare_cpu_weights(&b)?)
         } else {
             None
         };
@@ -519,46 +430,14 @@ impl Runtime {
         };
         let resident = self.cache_core_weights(cp, &b, input.resident_blocks)?;
         let mut streaming = (!resident.is_empty()).then(|| self.retain_streaming_weights(&b));
-        let mut cache = match std::env::var("P_IMAGE_RESIDUAL_REUSE_STEP") {
-            Err(std::env::VarError::NotPresent) => None,
-            Ok(v) => {
-                let step = v.parse::<usize>()?;
-                ensure!(
-                    (2..input.sigmas.len() - 1).contains(&step),
-                    "reuse requires an interior 1-based step"
-                );
-                ensure!(
-                    cp.format == Format::PublisherBf16
-                        && input.resident_blocks == 0
-                        && spare.is_some(),
-                    "residual reuse requires streamed BF16 and no resident cache"
-                );
-                let max_head_relative_l2 = match std::env::var("P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2")
-                {
-                    Ok(v) => {
-                        let value = v.parse::<f64>()?;
-                        ensure!(
-                            value.is_finite() && value >= 0.,
-                            "invalid residual reuse threshold"
-                        );
-                        Some(value)
-                    }
-                    Err(std::env::VarError::NotPresent) => None,
-                    Err(e) => return Err(e.into()),
-                };
-                Some(MiddleCache {
-                    snapshots: Some([
-                        self.buffer(tokens as usize * H * 2)?,
-                        self.buffer(tokens as usize * H * 2)?,
-                    ]),
-                    reuse_step: step - 1,
-                    head_relative_l2: None,
-                    max_head_relative_l2,
-                    reused: false,
-                })
-            }
-            Err(e) => return Err(e.into()),
-        };
+        let mut cache = MiddleCache::from_env(
+            self,
+            cp.format,
+            input.sigmas.len(),
+            input.resident_blocks,
+            spare.is_some(),
+            tokens,
+        )?;
         let mut evaluated_layers = 0;
         let prepare_seconds = start.elapsed().as_secs_f64();
         let mut steps_seconds = Vec::new();
@@ -612,19 +491,24 @@ impl Runtime {
                 let used = self.run_residual_step(
                     cp,
                     &mut b,
-                    spare.as_mut().context("missing BF16 spare")?,
+                    spare.as_mut().context("missing streamed weight spare")?,
                     embedding,
                     c,
                     reuse,
                 )?;
-                evaluated_layers += if used { 8 } else { 50 };
+                let skipped = if used {
+                    c.tail_start - c.head_blocks
+                } else {
+                    0
+                };
+                evaluated_layers += 50 - skipped;
                 if reuse {
                     c.snapshots = None;
                     c.reused = used;
                     eprintln!(
                         "residual reuse step {}: skipped {} middle blocks, head relative L2 {:.6}",
                         step + 1,
-                        if used { 42 } else { 0 },
+                        skipped,
                         c.head_relative_l2.unwrap_or_default()
                     );
                 }
@@ -674,7 +558,7 @@ impl Runtime {
             })?;
             let seconds = start.elapsed().as_secs_f64();
             steps_seconds.push(seconds);
-            on_step(step + 1, seconds);
+            on_step(step + 1, seconds, &video, &audio);
         }
         let video = read_floats(&video);
         let audio = read_floats(&audio);
