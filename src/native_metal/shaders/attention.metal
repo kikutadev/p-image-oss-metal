@@ -99,12 +99,12 @@ kernel void attention_online(device const ushort* q [[buffer(0)]],
 // reproduce reference rounding; the qualified VAE path retains 32 keys.
 // SIMD fragment mapping and reduction order follow the MLX reference
 // (Copyright 2024 Apple Inc., MIT; see third-party/MLX-LICENSE).
-template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false,typename Stage=ushort,bool StageTile=false,bool NativeStage=false,typename VStage=Stage,bool LaneStage=false,bool GlobalLane=false,bool DirectLane=false,bool ReuseStage=false>
+template<uint D,uint BK,bool Base2,bool RegisterProb=false,uint Pad=0,uint Groups=4,bool Ping=false,uint LoadTiles=1,bool Wide=false,typename QType=float,typename VType=float,uint QS=1,uint VS=1,uint PS=1,bool Prepacked=false,bool SkipRescale=false,typename Stage=ushort,bool StageTile=false,bool NativeStage=false,typename VStage=Stage,bool LaneStage=false,bool GlobalLane=false,bool DirectLane=false,bool ReuseStage=false,uint DropBits=0>
 inline void attention_shared(device const ushort* q,device const ushort* k,
     device const ushort* v,device ushort* out,constant Shape& s,
     uint2 group,uint lane,uint sg,uint tid,
     threadgroup float* p,threadgroup float* alpha,threadgroup float* denom,
-    threadgroup vec<Stage,4>* kstorage,threadgroup vec<VStage,4>* vstorage) {
+    threadgroup vec<Stage,4>* kstorage,threadgroup vec<VStage,4>* vstorage,device uint* dropped_tiles=nullptr) {
     constexpr uint NC=BK/8;
     constexpr float scale=(D==128?0.08838834764831845f:0.125f)*(Base2?1.4426950408889634f:1.0f)/float(QS*QS);
     uint h=group.y%s.n,batch=group.y/s.n,t0=group.x*(Groups*8)+sg*8,base=group.y*s.m*D;
@@ -123,6 +123,8 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
     // Each four consecutive lanes handle one softmax row.
     uint r=lane/4, c=lane%4;
     float rowmax=-INFINITY, rowsum=0.0f;
+    uint dropped=0;
+    static_assert(DropBits==0 || (Base2 && RegisterProb && !ReuseStage));
     // Stage several tiles at once but retain the original 16-key
     // softmax and MMA ordering for each subtile.
     constexpr uint LOAD=BK*LoadTiles;
@@ -238,7 +240,7 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
         if constexpr(Base2){
             // Row reductions on the existing SIMD fragments: pairs of
             // adjacent columns, then the other pairs in the same row.
-            float next=rowmax;
+            float next=DropBits? -INFINITY : rowmax;
             for(uint j=0;j<NC;j++){
                 uint col=start+j*8+fn;
                 float a=col<s.m?score[j].thread_elements()[0]*scale:-INFINITY;
@@ -246,6 +248,16 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
                 score[j].thread_elements()[0]=a;score[j].thread_elements()[1]=b;
                 float z=max(a,b);z=max(z,simd_shuffle_xor(z,1));z=max(z,simd_shuffle_xor(z,8));
                 next=max(next,z);
+            }
+            // Research-only: discard a complete 16-key contribution if
+            // every query row already has a much larger running maximum.
+            // All lanes agree; no threadgroup barrier is skipped.
+            if constexpr(DropBits>0){
+                if(simd_all(isfinite(rowmax) && next < rowmax-float(DropBits))){
+                    dropped++;
+                    continue;
+                }
+                next=max(next,rowmax);
             }
             float a=fast::exp2(rowmax-next),sum=0.0f;
             for(uint j=0;j<NC;j++){
@@ -331,6 +343,9 @@ inline void attention_shared(device const ushort* q,device const ushort* k,
         }
         if constexpr(!RegisterProb) simdgroup_barrier(mem_flags::mem_threadgroup);
     }
+    }
+    if constexpr(DropBits>0){
+        if(lane==0) dropped_tiles[(group.y*((s.m+Groups*8-1)/(Groups*8))+group.x)*Groups+sg]=dropped;
     }
     if(t0+fm<s.m){
         float total=(RegisterProb?rowsum:denom[fm])*float(VS*PS);

@@ -1,0 +1,265 @@
+{
+  "date": "2026-12-08",
+  "machine": "Apple M1 Max 32 GiB",
+  "base_commit": "521e5ae",
+  "reference": {
+    "paper": "https://proceedings.mlr.press/v267/zhang25ch.html",
+    "repo": "https://github.com/thu-ml/SpargeAttn",
+    "revision": "ae5b629ebb41e41f86b3ea2ab5a3283f13ac151a",
+    "reviewed": "csrc/qattn/qk_int_sv_f16_cuda_sm80.cuh online max-difference reduction and conditional PV; Triton example. Independent Metal experiment; no code copied."
+  },
+  "scope": "Real first block 7995-token Q4 8MP input, noncompact retained Q/K/V. Four alternating samples per route. FP32 QK unchanged; omit a complete 16-key contribution only when all eight SIMD query rows have running max above tile max by threshold in log2 score space. Skipped mass not added to denominator; approximate. Stats counts include padded tail query groups. Timing includes diagnostic counter, not host comparison. Variable GPU load, no controlled speed ranking.",
+  "trials": [
+    {
+      "bits": 0,
+      "changed_words": 0,
+      "dropped_tiles": 0,
+      "gpu_ms": 305.7193332351744,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "route": "baseline",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 8,
+      "changed_words": 8181225,
+      "dropped_tiles": 2104894,
+      "gpu_ms": 435.10837526991963,
+      "max_abs": 3.75,
+      "relative_l2": 0.04618862823412775,
+      "route": "attention_drop8",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 12,
+      "changed_words": 443168,
+      "dropped_tiles": 424709,
+      "gpu_ms": 440.20387530326843,
+      "max_abs": 0.109375,
+      "relative_l2": 0.00028854573032795016,
+      "route": "attention_drop12",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 16,
+      "changed_words": 13688,
+      "dropped_tiles": 67870,
+      "gpu_ms": 438.036291860044,
+      "max_abs": 0.015625,
+      "relative_l2": 2.6255696006596336e-05,
+      "route": "attention_drop16",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 16,
+      "changed_words": 13688,
+      "dropped_tiles": 67870,
+      "gpu_ms": 571.3205831125379,
+      "max_abs": 0.015625,
+      "relative_l2": 2.6255696006596336e-05,
+      "route": "attention_drop16",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 12,
+      "changed_words": 443168,
+      "dropped_tiles": 424709,
+      "gpu_ms": 455.28250001370907,
+      "max_abs": 0.109375,
+      "relative_l2": 0.00028854573032795016,
+      "route": "attention_drop12",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 8,
+      "changed_words": 8181225,
+      "dropped_tiles": 2104894,
+      "gpu_ms": 528.4609999507666,
+      "max_abs": 3.75,
+      "relative_l2": 0.04618862823412775,
+      "route": "attention_drop8",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 0,
+      "changed_words": 0,
+      "dropped_tiles": 0,
+      "gpu_ms": 509.9262082949281,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "route": "baseline",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 0,
+      "changed_words": 0,
+      "dropped_tiles": 0,
+      "gpu_ms": 473.93304156139493,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "route": "baseline",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 8,
+      "changed_words": 8181225,
+      "dropped_tiles": 2104894,
+      "gpu_ms": 441.8509998358786,
+      "max_abs": 3.75,
+      "relative_l2": 0.04618862823412775,
+      "route": "attention_drop8",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 12,
+      "changed_words": 443168,
+      "dropped_tiles": 424709,
+      "gpu_ms": 493.473541457206,
+      "max_abs": 0.109375,
+      "relative_l2": 0.00028854573032795016,
+      "route": "attention_drop12",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 16,
+      "changed_words": 13688,
+      "dropped_tiles": 67870,
+      "gpu_ms": 484.34762516990304,
+      "max_abs": 0.015625,
+      "relative_l2": 2.6255696006596336e-05,
+      "route": "attention_drop16",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 16,
+      "changed_words": 13688,
+      "dropped_tiles": 67870,
+      "gpu_ms": 434.5530001446605,
+      "max_abs": 0.015625,
+      "relative_l2": 2.6255696006596336e-05,
+      "route": "attention_drop16",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 12,
+      "changed_words": 443168,
+      "dropped_tiles": 424709,
+      "gpu_ms": 469.96650006622076,
+      "max_abs": 0.109375,
+      "relative_l2": 0.00028854573032795016,
+      "route": "attention_drop12",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 8,
+      "changed_words": 8181225,
+      "dropped_tiles": 2104894,
+      "gpu_ms": 449.0743335336447,
+      "max_abs": 3.75,
+      "relative_l2": 0.04618862823412775,
+      "route": "attention_drop8",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    },
+    {
+      "bits": 0,
+      "changed_words": 0,
+      "dropped_tiles": 0,
+      "gpu_ms": 435.5559581890702,
+      "max_abs": 0.0,
+      "relative_l2": 0.0,
+      "route": "baseline",
+      "tokens": 7995,
+      "total_tiles": 28000000,
+      "words": 57308160
+    }
+  ],
+  "summary": {
+    "baseline": {
+      "median_gpu_ms": 454.7444998752326,
+      "dropped_percent": 0.0,
+      "relative_l2": 0.0,
+      "changed_words": 0,
+      "max_abs": 0.0
+    },
+    "attention_drop8": {
+      "median_gpu_ms": 445.46266668476164,
+      "dropped_percent": 7.517478571428572,
+      "relative_l2": 0.04618862823412775,
+      "changed_words": 8181225,
+      "max_abs": 3.75
+    },
+    "attention_drop12": {
+      "median_gpu_ms": 462.6245000399649,
+      "dropped_percent": 1.5168178571428572,
+      "relative_l2": 0.00028854573032795016,
+      "changed_words": 443168,
+      "max_abs": 0.109375
+    },
+    "attention_drop16": {
+      "median_gpu_ms": 461.1919585149735,
+      "dropped_percent": 0.24239285714285713,
+      "relative_l2": 2.6255696006596336e-05,
+      "changed_words": 13688,
+      "max_abs": 0.015625
+    }
+  },
+  "benchmark_load": {
+    "succeeded": 1,
+    "failed": 0,
+    "gpu_samples": 18,
+    "mean_sampled_gpu_busy_pct": 76.94444444444444,
+    "max_swap_growth_bytes": 0,
+    "pressure_events": 0,
+    "median_run_ms": 16953,
+    "median_queue_ms": 5
+  },
+  "interrupted_render": {
+    "scope": "8MP six-step first attempt; completed 3 of 6 steps, 4th reached layer 35/50. No PNG or latent saved. Runtime history reports failed, wrapper disappeared without exit marker; underlying reason not established.",
+    "steps_seconds": [
+      49.131,
+      49.177,
+      49.269
+    ],
+    "runtime": {
+      "succeeded": 0,
+      "failed": 1,
+      "gpu_samples": 187,
+      "mean_sampled_gpu_busy_pct": 97.49197860962566,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_run_ms": 187714,
+      "median_queue_ms": 11
+    }
+  },
+  "decision": "Do not use this sparse-PV approach in production; thresholds preserving small local error skip too few tiles, no established throughput improvement. Retain evidence and experimental source in Git history, remove rejected code from current source."
+}

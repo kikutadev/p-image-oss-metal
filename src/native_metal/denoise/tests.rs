@@ -522,6 +522,28 @@ fn q4_attention_stage_real() -> Result<()> {
                 &opts,
             )
             .map_err(anyhow::Error::msg)?;
+        if std::env::var("P_IMAGE_TEST_ATTENTION_DROP").as_deref() == Ok("1") {
+            let specs = [
+                ("attention_drop8", 8),
+                ("attention_drop12", 12),
+                ("attention_drop16", 16),
+            ];
+            let pipelines = specs
+                .iter()
+                .map(|(name, _)| {
+                    let f = l.get_function(name).map_err(anyhow::Error::msg)?;
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let candidates = specs
+                .iter()
+                .zip(&pipelines)
+                .map(|((name, bits), p)| (*name, p, *bits))
+                .collect::<Vec<_>>();
+            return gpu.benchmark_attention_drop(&b, &candidates);
+        }
         let wider = std::env::var("P_IMAGE_TEST_ATTENTION_WIDER").as_deref() == Ok("1");
         let specs = if wider {
             [

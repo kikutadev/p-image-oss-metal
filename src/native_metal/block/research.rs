@@ -254,6 +254,88 @@ impl Runtime {
         Ok(())
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(in crate::native_metal) fn benchmark_attention_drop(
+        &self,
+        b: &CoreBlock,
+        candidates: &[(&str, &ComputePipelineState, u32)],
+    ) -> Result<()> {
+        ensure!(b.ready && !b.compact, "retained QKV required");
+        let m = b.tokens;
+        let shape = Shape { m, n: HEADS, k: D };
+        let reference = self.buffer((m * A * 2) as usize)?;
+        let output = self.buffer((m * A * 2) as usize)?;
+        let count = (m.div_ceil(64) * HEADS * 8) as usize;
+        let stats = self.buffer(count * 4)?;
+        let run = |p: &ComputePipelineState, out: &Buffer, drop: bool| -> Result<f64> {
+            objc::rc::autoreleasepool(|| {
+                let cb = self
+                    .queue
+                    .new_command_buffer()
+                    .context("Metal command allocation failed")?;
+                let bufs = [&b.q, &b.k, &b.v, out, &stats];
+                Self::encode(
+                    &cb,
+                    p,
+                    &bufs[..if drop { 5 } else { 4 }],
+                    shape,
+                    groups(m.div_ceil(64), HEADS),
+                    256,
+                );
+                cb.commit();
+                cb.wait_until_completed();
+                ensure!(
+                    cb.status() == MTLCommandBufferStatus::Completed,
+                    "Attention drop: {}",
+                    Self::command_error(&cb)
+                );
+                let (a, z) = cb.gpu_times();
+                Ok((z - a) * 1000.)
+            })
+        };
+        run(&self.core.attention_float_stage, &reference, false)?;
+        let reference = read_words(&reference).to_vec();
+        let f = |w: u16| f32::from_bits(u32::from(w) << 16) as f64;
+        let norm = reference.iter().map(|&w| f(w).powi(2)).sum::<f64>();
+        for round in 0..4 {
+            for j in 0..candidates.len() + 1 {
+                let index = if round % 2 == 0 {
+                    j
+                } else {
+                    candidates.len() - j
+                };
+                let (name, p, bits) = if index == 0 {
+                    ("baseline", &self.core.attention_float_stage, 0)
+                } else {
+                    candidates[index - 1]
+                };
+                let gpu_ms = run(p, &output, bits > 0)?;
+                let words = read_words(&output);
+                let (mut err, mut max_abs, mut changed) = (0f64, 0f64, 0usize);
+                for (&a, &b) in reference.iter().zip(words) {
+                    let d = (f(a) - f(b)).abs();
+                    ensure!(d.is_finite(), "nonfinite attention output");
+                    err += d * d;
+                    max_abs = max_abs.max(d);
+                    changed += usize::from(a != b);
+                }
+                let dropped = if bits > 0 {
+                    unsafe { std::slice::from_raw_parts(stats.contents().cast::<u32>(), count) }
+                        .iter()
+                        .map(|&x| u64::from(x))
+                        .sum::<u64>()
+                } else {
+                    0
+                };
+                println!(
+                    "{}",
+                    serde_json::json!({"route":name,"bits":bits,"tokens":m,"gpu_ms":gpu_ms,"relative_l2":(err/norm).sqrt(),"max_abs":max_abs,"changed_words":changed,"words":reference.len(),"dropped_tiles":dropped,"total_tiles":count as u64*u64::from(m.div_ceil(16))})
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(in crate::native_metal) fn benchmark_attention_staging(
         &self,
         b: &CoreBlock,
