@@ -7,7 +7,7 @@ with practical speed, explicit memory ownership, reproducible numerical
 quality and a source tree that outside contributors can maintain.
 The Metal repository is authoritative; the Rust/MLX engine is a
 read-only comparison/reference. Reuse compatible installed weights.
-Compare only MLX, not Python. Preserve the small CLI/UI preset catalog
+Use an unmodified external P-Image-OSS implementation as the primary release baseline, including official Diffusers or ComfyUI if no equivalent external MLX implementation is available. Retain our optimized Rust/MLX as a secondary comparison. Preserve the small CLI/UI preset catalog
 and all supported custom controls. Distinguish exact optimizations from
 quality-changing experiments. Do not claim speedups from unmatched loads.
 
@@ -60,6 +60,18 @@ continues after release; arbitrary speed targets do not block it.
   repeat history/payload audit, then tag and publish only on approval.
 
 ## Comparative release benchmark
+
+- Primary baseline: the original external implementation before any of
+  our optimizations. Verify exact model variant/checkpoint, prompt handling,
+  precision, resolution and step count before measuring. Prefer an independent
+  upstream MLX port if compatible; otherwise test the official publisher
+  Diffusers/MPS or ComfyUI path. Record an inability to run on the same
+  Mac as such, not a measured memory value or speed ratio. Publisher CUDA
+  figures are separate external reference data, not comparable Mac results.
+- Our Rust/MLX Fast and the historical 12 GiB resident profile are both
+  internally optimized implementations; neither is an original baseline.
+  The existing three-way run is supplemental, not release-baseline evidence.
+  Do not present MLX Fast simply as stock MLX in public charts.
 
 - Compare three original-BF16 3456×2304, eight-step, seed 173 renders
   using the existing observatory prompt and checkpoint: Rust/MLX with
