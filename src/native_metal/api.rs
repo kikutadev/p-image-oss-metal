@@ -162,6 +162,12 @@ impl Device {
     pub(super) fn max_buffer_length(&self) -> u64 {
         unsafe { msg_send![self.object.as_ptr(), maxBufferLength] }
     }
+    pub(super) fn recommended_working_set_size(&self) -> u64 {
+        unsafe { msg_send![self.object.as_ptr(), recommendedMaxWorkingSetSize] }
+    }
+    pub(super) fn current_allocated_size(&self) -> u64 {
+        unsafe { msg_send![self.object.as_ptr(), currentAllocatedSize] }
+    }
     pub(super) fn new_command_queue(&self) -> Option<CommandQueue> {
         unsafe {
             Retained::from_owned(msg_send![self.object.as_ptr(), newCommandQueue]).map(CommandQueue)

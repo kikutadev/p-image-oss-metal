@@ -1036,3 +1036,27 @@ Schedule probe ranks the single step4 and non-adjacent pair 3+5 from
 prior local velocity-hold errors. TORS reference d0b4fc9 inspected; its
 dense-trajectory geometry estimator is not directly reused. A queued
 step4 render was cancelled before execution due occupied GPU.
+
+## Speed-first residency and VAE batching
+
+[Evidence](../assets/independent-metal-residency-batch.json). Current Q4
+fragment + tile-local packing, 1664×2432 seed42, eight steps, 400 layers.
+Sequential 16-block resident then streamed: request 244.930 / 198.713 s,
+DiT 217.754 / 171.622 s, footprint 13.660 / 2.203 GiB. Both exact PNG
+and latent; resident run had pressure event, no exclusive GPU guarantee.
+Do not promote residency on M1 Max. New explicit 0..50 budget check
+uses current and recommended Metal allocations. Actual all-cached
+8-layer two-pass output (43,427,328 BF16 words) exact; full 50 rejected
+before cache allocation on this device. Larger-device full 50 untested.
+
+Same-latent 4MP VAE batch 8/16/32/4 sweep: 23.367/22.983/22.596/24.720 s,
+footprint 0.727/0.958/1.414/0.619 GiB; every PNG exact. One sample per
+setting; larger batches stay explicit due interactivity tradeoffs.
+
+Calibrated step3+5 omission: 6 model calls, 300 layers, 161.048 s
+request / 132.631 s DiT / 26.808 s VAE; 2.208 GiB footprint. Full
+SSIM 0.923896, face 0.847527, bouquet/hands 0.853490, latent relative
+L2 0.158545. Visually coherent subject and lighting; changed blossoms,
+fingers, ribbons and lace. Different run/harness from exact CLI, no
+controlled repeat. Better candidate than the prior step2 omission
+for this input, not yet a public preset.

@@ -157,3 +157,25 @@ cargo test --release --locked --lib fragment_tile_local_pack_all_layers_real -- 
 
 The first measures single-worker conversion; the second compares every
 prepared half word and scale of all 50 blocks using positional reads.
+
+### Prepared-weight residency and VAE batch size
+
+Custom `--resident-blocks 0..50` retains prepared immutable weights.
+The runtime checks requested capacity against Metal's recommended working
+set, after allocating activations, streaming spare and projection scratch,
+with a 512 MiB margin. This is not a guarantee of available system RAM.
+For a completely cached stack, the first block reuses the original allocation
+and no streaming spare is needed. On M1 Max 32 GiB, 50 is rejected.
+Keep 0 by default: the measured 16-block configuration was slower.
+Larger-device full residency is not yet qualified.
+
+The VAE batch control is independent; `--vae-batch 32` can reduce
+submission overhead but increases scratch and command duration. Default 4
+remains the interactivity-oriented choice. See the [actual measurements](../assets/independent-metal-residency-batch.json).
+
+With the real Q4 component/checkpoint/prompt environment, the bounded
+all-cached scheduler regression is:
+
+```sh
+cargo test --release --locked --lib q4_all_cached_prefix_real -- --ignored --nocapture --test-threads=1
+```

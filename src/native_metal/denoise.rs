@@ -9,6 +9,8 @@ use residual::head_distance;
 #[cfg(test)]
 mod solver_probe;
 const H: usize = 5376;
+/// Number of core blocks in the supported P-Image model.
+pub const MAX_RESIDENT_BLOCKS: usize = 50;
 pub const SIGMAS: [f64; 9] = [
     1., 0.984753, 0.967905, 0.951688, 0.925372, 0.881923, 0.810083, 0.528718, 0.,
 ];
@@ -246,7 +248,7 @@ impl Runtime {
         layers: usize,
     ) -> Result<()> {
         ensure!(
-            layers > resident.len() && layers <= cp.block_count(),
+            layers >= resident.len() && layers > 0 && layers <= cp.block_count(),
             "invalid core layer range"
         );
         let progress = |i: usize| {
@@ -267,6 +269,9 @@ impl Runtime {
                 }
                 self.run_core_block(b)?;
                 progress(i);
+            }
+            if first_streamed == layers {
+                return Ok(());
             }
             self.restore_streaming_weights(
                 b,
@@ -369,9 +374,15 @@ impl Runtime {
             input.video.iter().chain(input.audio).all(|v| v.is_finite()),
             "nonfinite noise"
         );
-        // Bound this opt-in cache to 16 blocks (~11.5 GiB) on the current
-        // 32 GiB target. Cache capacity is not a process footprint claim.
-        ensure!(input.resident_blocks <= 16, "resident blocks must be 0..16");
+        ensure!(
+            input.resident_blocks <= MAX_RESIDENT_BLOCKS,
+            "resident blocks must be 0..50"
+        );
+        ensure!(
+            input.resident_blocks == 0 || input.sigmas.len() > 2,
+            "resident weights require multiple steps"
+        );
+        let fully_resident = input.resident_blocks == cp.block_count();
         let start = Instant::now();
         let (rows, cos, sin) = rotary(nt, h, w);
         let temb = time_embedding(cp, input.sigmas)?;
@@ -404,32 +415,38 @@ impl Runtime {
         let audio = self.upload(fbytes(input.audio))?;
         // CPU-prepared weights use a spare dense set; optional GPU Q4 prefetch
         // reads into separate packed staging, then expands on the GPU.
-        let mut spare = if b.uses_cpu_weights() {
+        let mut spare = if !fully_resident && b.uses_cpu_weights() {
             Some(self.spare_cpu_weights(&b)?)
         } else {
             None
         };
-        let use_q4_prefetch =
-            if !b.uses_cpu_weights() && cp.format == (Format::AffineQ4 { group: 64 }) {
-                match std::env::var("P_IMAGE_Q4_PREFETCH") {
-                    Ok(v) if v == "1" => true,
-                    Ok(v) if v == "0" => false,
-                    Ok(_) => anyhow::bail!("P_IMAGE_Q4_PREFETCH must be 0 or 1"),
-                    Err(std::env::VarError::NotPresent) => {
-                        self.device_name() == "Apple M1 Max" && tokens >= 2048
-                    }
-                    Err(e) => return Err(e.into()),
+        let use_q4_prefetch = if !fully_resident
+            && !b.uses_cpu_weights()
+            && cp.format == (Format::AffineQ4 { group: 64 })
+        {
+            match std::env::var("P_IMAGE_Q4_PREFETCH") {
+                Ok(v) if v == "1" => true,
+                Ok(v) if v == "0" => false,
+                Ok(_) => anyhow::bail!("P_IMAGE_Q4_PREFETCH must be 0 or 1"),
+                Err(std::env::VarError::NotPresent) => {
+                    self.device_name() == "Apple M1 Max" && tokens >= 2048
                 }
-            } else {
-                false
-            };
+                Err(e) => return Err(e.into()),
+            }
+        } else {
+            false
+        };
         let mut packed = if use_q4_prefetch {
             Some(self.packed_core_weights(&b)?)
         } else {
             None
         };
-        let resident = self.cache_core_weights(cp, &b, input.resident_blocks)?;
-        let mut streaming = (!resident.is_empty()).then(|| self.retain_streaming_weights(&b));
+        if input.resident_blocks > 0 {
+            self.reserve_cached_workspace(&mut b)?;
+        }
+        let resident = self.cache_core_weights(cp, &b, input.resident_blocks, cp.block_count())?;
+        let mut streaming =
+            (!resident.is_empty() && !fully_resident).then(|| self.retain_streaming_weights(&b));
         let mut cache = MiddleCache::from_env(
             self,
             cp.format,

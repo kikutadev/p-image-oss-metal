@@ -210,22 +210,32 @@ The step4 4MP render was queued but cancelled before execution because
 other inference occupied the GPU; no fresh image result. Normal presets
 unchanged. [Evidence](assets/independent-metal-q4-reuse.json).
 
-## Current performance work: residency
+## Residency, VAE batching and calibrated six-step render
 
-Prioritize elapsed generation time over minimal memory. Compare current
-native Q4 fragment execution with and without a 16-block immutable
-prepared-weight cache on the real 4MP workload. Preserve all 400 layer
-evaluations and byte-identical output; record preparation, DiT, decode,
-wall time and physical footprint. Use the same decoder settings.
-Investigate larger caches only within the device memory budget.
-Keep low-memory presets unchanged.
+Current native Q4 4MP full CLI with tile-local packing: resident 16
+244.93 s / 13.66 GiB footprint versus resident 0 198.71 s / 2.20 GiB.
+Both exact PNG and latent, one sequential observation per route; resident
+16 had memory pressure. Keep streaming default. Custom 0..50 is now
+device-budget checked, with real 8-layer all-cached exact execution
+and oversized 50-block request rejected on M1 Max. Full 50-layer
+execution on a larger device remains unqualified.
+
+Same-latent VAE batch 4/8/16/32: 24.72/23.37/22.98/22.60 s,
+0.62/0.73/0.96/1.41 GiB footprint; all PNG exact. Keep batch4 default
+for interactivity; larger batches remain explicit.
+
+Calibrated omit3+5 six-step real 4MP: 300 layers, 161.05 s request,
+2.21 GiB footprint, SSIM 0.923896, latent relative L2 0.158545.
+Coherent preview with local detail changes. Single prompt; preserve
+exact presets and qualify independent inputs before exposing approximation.
+57 default / 58 tuning / 3 comparator tests; Clippy clean.
+[Evidence](assets/independent-metal-residency-batch.json).
 
 ## Next performance work
 
-Qualify the tile-local production path with an exact 4MP full render.
 Prioritize major DiT work reduction over further minor tile/store sweeps.
 Use the exact trajectory probe to screen Q4 skip schedules. Validate
-step4 and step3+5 omissions on the reference and independent prompts/resolutions
+step4 omission and held-out step3+5 omissions on independent prompts/resolutions
 with final PNG/latent and face/detail metrics, then compare matched-load
 full timings before considering an experimental user setting. Do not
 silently approximate the exact presets. Retain

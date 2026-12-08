@@ -148,7 +148,7 @@
                 </select></label>
               </div><div class="fields">
                 <label>Q4 CPU preparation<select id="q4-preparation"><option value="direct">Two-pass</option><option value="fused">Fused</option><option value="tiled">Fused tiled</option><option value="fragment">SIMD fragments</option></select></label>
-                <label>Weight Cache (blocks)<input id="resident-blocks" type="number" min="0" max="16" step="1" value="0" /></label>
+                <label>Weight Cache (blocks)<input id="resident-blocks" type="number" min="0" max="50" step="1" value="0" /></label>
               </div>
               <p class="subtle" id="resident-cost">Streaming weights (no resident cache).</p>
               <label class="check"><input type="checkbox" id="checked-attention" />Checked FP16 attention</label>

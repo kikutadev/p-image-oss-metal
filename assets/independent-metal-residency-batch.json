@@ -1,0 +1,440 @@
+{
+  "date": "2026-12-08",
+  "machine": "Apple M1 Max 32 GiB",
+  "render_source_commit": "772d009",
+  "scope": "Actual 1664x2432 reference prompt seed42 G64 Q4 native fragment route. Sequential full render 16 then 0 resident blocks, same executable/decoder. Current tile-local packing. One observation per route, different memory pressure, no exclusive GPU guarantee. Both full PNG/latent exact.",
+  "residency_runs": [
+    {
+      "result": {
+        "condition_seconds": 2.175276,
+        "decode_seconds": 24.425636292,
+        "denoise_seconds": 217.753741083,
+        "evaluated_layers": 400,
+        "height": 2432,
+        "max_rss_bytes": 5915115520,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 689668096,
+            "peak_footprint_bytes": 1026065800
+          },
+          "decode": {
+            "max_rss_bytes": 5915115520,
+            "peak_footprint_bytes": 14667118752
+          },
+          "denoise": {
+            "max_rss_bytes": 5915115520,
+            "peak_footprint_bytes": 14667118752
+          }
+        },
+        "peak_footprint_bytes": 14667118752,
+        "prepare_seconds": 2.63058675,
+        "q4_cpu_mode": 5,
+        "q4_prefetch": false,
+        "request_seconds": 244.929707125,
+        "resident_blocks": 16,
+        "residual_head_relative_l2": null,
+        "residual_reuse_requested": null,
+        "residual_reuse_step": null,
+        "seed": 42,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          24.741148542,
+          26.662933666,
+          27.274743417,
+          27.446434,
+          27.273507667,
+          26.848817959,
+          26.7843935,
+          27.136244416
+        ],
+        "tokens": 83,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 117,
+        "width": 1664,
+        "wall_seconds": 245.3,
+        "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+        "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+      },
+      "load": {
+        "succeeded": 1,
+        "gpu_samples": 244,
+        "cpu_samples": 243,
+        "mean_sampled_gpu_busy_pct": 94.2172131147541,
+        "mean_successful_start_gpu_pct": 17.0,
+        "max_swap_growth_bytes": 983040,
+        "pressure_events": 1,
+        "median_queue_ms": 12
+      }
+    },
+    {
+      "result": {
+        "condition_seconds": 2.164958958,
+        "decode_seconds": 24.696504916,
+        "denoise_seconds": 171.622119375,
+        "evaluated_layers": 400,
+        "height": 2432,
+        "max_rss_bytes": 2220474368,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 688046080,
+            "peak_footprint_bytes": 1026344304
+          },
+          "decode": {
+            "max_rss_bytes": 2220474368,
+            "peak_footprint_bytes": 2365933632
+          },
+          "denoise": {
+            "max_rss_bytes": 2220474368,
+            "peak_footprint_bytes": 2355353096
+          }
+        },
+        "peak_footprint_bytes": 2365933632,
+        "prepare_seconds": 0.128059833,
+        "q4_cpu_mode": 5,
+        "q4_prefetch": false,
+        "request_seconds": 198.713163292,
+        "resident_blocks": 0,
+        "residual_head_relative_l2": null,
+        "residual_reuse_requested": null,
+        "residual_reuse_step": null,
+        "seed": 42,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          21.42077725,
+          21.421766875,
+          21.429580583,
+          21.43473025,
+          21.403341458,
+          21.468092542,
+          21.466085458,
+          21.442209542
+        ],
+        "tokens": 83,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 117,
+        "width": 1664,
+        "wall_seconds": 198.76,
+        "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+        "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+      },
+      "load": {
+        "succeeded": 1,
+        "gpu_samples": 198,
+        "cpu_samples": 198,
+        "mean_sampled_gpu_busy_pct": 97.98989898989899,
+        "mean_successful_start_gpu_pct": 0.0,
+        "max_swap_growth_bytes": 0,
+        "pressure_events": 0,
+        "median_queue_ms": 17295
+      }
+    }
+  ],
+  "vae_batch_sweep": {
+    "scope": "Sequential standalone decoder 8/16/32/4, saved exact 4MP latent, 117 tiles, half8 overlap64 prefetch1, single sample per setting. All PNG exact. Larger batches not qualified as default under contended GPU or larger images.",
+    "runs": [
+      {
+        "result": {
+          "decode_seconds": 23.366926584,
+          "height": 2432,
+          "layers": 36,
+          "vae_batch": 8,
+          "vae_overlap": 64,
+          "vae_precision": "half8",
+          "vae_tiles": 117,
+          "width": 1664,
+          "wall_seconds": 23.43,
+          "peak_footprint_bytes": 781042600,
+          "max_rss_bytes": 302252032,
+          "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+        },
+        "load": {
+          "succeeded": 1,
+          "gpu_samples": 25,
+          "cpu_samples": 25,
+          "mean_sampled_gpu_busy_pct": 91.84,
+          "mean_successful_start_gpu_pct": 19.0,
+          "max_swap_growth_bytes": 0,
+          "pressure_events": 0,
+          "median_queue_ms": 6
+        }
+      },
+      {
+        "result": {
+          "decode_seconds": 22.982835125,
+          "height": 2432,
+          "layers": 36,
+          "vae_batch": 16,
+          "vae_overlap": 64,
+          "vae_precision": "half8",
+          "vae_tiles": 117,
+          "width": 1664,
+          "wall_seconds": 23.07,
+          "peak_footprint_bytes": 1028785088,
+          "max_rss_bytes": 302825472,
+          "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+        },
+        "load": {
+          "succeeded": 1,
+          "gpu_samples": 24,
+          "cpu_samples": 23,
+          "mean_sampled_gpu_busy_pct": 94.95833333333333,
+          "mean_successful_start_gpu_pct": 0.0,
+          "max_swap_growth_bytes": 0,
+          "pressure_events": 0,
+          "median_queue_ms": 5
+        }
+      },
+      {
+        "result": {
+          "decode_seconds": 22.596425833,
+          "height": 2432,
+          "layers": 36,
+          "vae_batch": 32,
+          "vae_overlap": 64,
+          "vae_precision": "half8",
+          "vae_tiles": 117,
+          "width": 1664,
+          "wall_seconds": 22.68,
+          "peak_footprint_bytes": 1517913024,
+          "max_rss_bytes": 329662464,
+          "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+        },
+        "load": {
+          "succeeded": 1,
+          "gpu_samples": 24,
+          "cpu_samples": 24,
+          "mean_sampled_gpu_busy_pct": 94.41666666666667,
+          "mean_successful_start_gpu_pct": 0.0,
+          "max_swap_growth_bytes": 0,
+          "pressure_events": 0,
+          "median_queue_ms": 8
+        }
+      },
+      {
+        "result": {
+          "decode_seconds": 24.719914375,
+          "height": 2432,
+          "layers": 36,
+          "vae_batch": 4,
+          "vae_overlap": 64,
+          "vae_precision": "half8",
+          "vae_tiles": 117,
+          "width": 1664,
+          "wall_seconds": 24.78,
+          "peak_footprint_bytes": 664994752,
+          "max_rss_bytes": 301531136,
+          "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b"
+        },
+        "load": {
+          "succeeded": 1,
+          "gpu_samples": 26,
+          "cpu_samples": 26,
+          "mean_sampled_gpu_busy_pct": 94.11538461538461,
+          "mean_successful_start_gpu_pct": 0.0,
+          "max_swap_growth_bytes": 0,
+          "pressure_events": 0,
+          "median_queue_ms": 6
+        }
+      }
+    ]
+  },
+  "fully_cached_prefix": {
+    "scope": "New runtime, real 4039-token 8-layer prefix, 2 timestep tables, all cached path aliases initial weight set and has no streaming spare, exact all outputs; full 50 allocation rejected on this M1 Max before cache allocation. Not full 50-layer qualification on a larger device.",
+    "result": {
+      "cached_seconds": [
+        4.128290875,
+        3.59882875
+      ],
+      "cached_setup": 0.806438042,
+      "exact_words": 43427328,
+      "layers": 8,
+      "passes": 2,
+      "recommended_bytes": 26800603136,
+      "stream_seconds": [
+        3.50078425,
+        3.456223333
+      ],
+      "stream_setup": 0.1183895,
+      "tokens": 4039,
+      "wall_seconds": 18.33,
+      "peak_footprint_bytes": 7053679216,
+      "max_rss_bytes": 4921966592
+    },
+    "load": {
+      "succeeded": 1,
+      "gpu_samples": 20,
+      "cpu_samples": 20,
+      "mean_sampled_gpu_busy_pct": 84.75,
+      "mean_successful_start_gpu_pct": 0.0,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_queue_ms": 9
+    }
+  },
+  "decision": "Keep zero residency and VAE batch4 defaults. Explicit cache 0..50 checked against device recommended working set, current allocated bytes, reserved projection scratch and 512 MiB headroom. More RAM may help other hardware, not established here. Maximum working set is not an OS free-memory guarantee.",
+  "references": {
+    "apple": "https://developer.apple.com/documentation/metal/mtldevice/recommendedmaxworkingsetsize",
+    "llama_cpp_clone": "7f6ead10de4fdc3ddd5028db4de6d1dd3d8694b2",
+    "source_review": "ggml-metal-device.m recommended/currentAllocatedSize checks; no external code copied."
+  },
+  "six_step_candidate": {
+    "scope": "Real 4MP reference prompt, same seed42, native Q4 fragment test harness, calibrated non-adjacent omissions 3 and 5. Same half8 VAE batch4 overlap64. Exact full CLI baseline is a separate earlier observation; no repeated controlled speed claim.",
+    "result": {
+      "condition_seconds": 1.506345167,
+      "decode_seconds": 26.808174458,
+      "denoise_seconds": 132.630808625,
+      "evaluated_layers": 300,
+      "height": 2432,
+      "omitted_steps": [
+        3,
+        5
+      ],
+      "prepare_seconds": 0.070703625,
+      "request_seconds": 161.048361333,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "route": "native",
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.951688,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 6,
+      "steps_seconds": [
+        21.453984667,
+        21.513112208,
+        21.765189833,
+        22.905824958,
+        22.87513625,
+        22.038502334
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 161.06,
+      "peak_footprint_bytes": 2371176536,
+      "max_rss_bytes": 2218704896,
+      "png_sha256": "c488585dde196cd75c29efe94b1c61ae37da6053717e6fb50266bbecc649f8c0",
+      "latent_sha256": "c33272c3c6eed722d103f9d5a5abbd840d8e51e6bddf5dbf2917a06156d134f7"
+    },
+    "load": {
+      "succeeded": 1,
+      "gpu_samples": 161,
+      "cpu_samples": 161,
+      "mean_sampled_gpu_busy_pct": 97.00621118012423,
+      "mean_successful_start_gpu_pct": 0.0,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_queue_ms": 4
+    },
+    "quality": {
+      "image": {
+        "exact_pixels_percent": 1.0501012145748987,
+        "height": 2432,
+        "luma_ssim": 0.9238957794518105,
+        "max_channel_error": 252,
+        "p95_channel_error": 28,
+        "p99_channel_error": 68,
+        "pixels": 4046848,
+        "psnr_db": 24.758285634911978,
+        "region_xywh": null,
+        "rgb_mae": 7.321395729878332,
+        "rgb_rmse": 14.744359068528883,
+        "width": 1664,
+        "within_2_rgb_levels_percent": 24.41087483394484
+      },
+      "latent": {
+        "cosine_similarity": 0.9874265149619479,
+        "elements": 379392,
+        "layout": "Metal 2x2 patch-major, compared in NCTHW order",
+        "max_abs": 3.0841678380966187,
+        "mean_abs": 0.09603664975538048,
+        "relative_l2": 0.15854453788933298
+      },
+      "face": {
+        "exact_pixels_percent": 1.7454545454545454,
+        "height": 490,
+        "luma_ssim": 0.847526647993601,
+        "max_channel_error": 252,
+        "p95_channel_error": 45,
+        "p99_channel_error": 95,
+        "pixels": 269500,
+        "psnr_db": 21.69310728717519,
+        "region_xywh": [
+          600,
+          405,
+          550,
+          490
+        ],
+        "rgb_mae": 10.290162028447742,
+        "rgb_rmse": 20.98383274948549,
+        "width": 550,
+        "within_2_rgb_levels_percent": 31.634137291280148
+      },
+      "bouquet_hands": {
+        "exact_pixels_percent": 1.2472727272727273,
+        "height": 850,
+        "luma_ssim": 0.8534901293896213,
+        "max_channel_error": 236,
+        "p95_channel_error": 46,
+        "p99_channel_error": 99,
+        "pixels": 467500,
+        "psnr_db": 21.42618611169921,
+        "region_xywh": [
+          1030,
+          760,
+          550,
+          850
+        ],
+        "rgb_mae": 11.026852049910874,
+        "rgb_rmse": 21.638685499827105,
+        "width": 550,
+        "within_2_rgb_levels_percent": 18.244705882352942
+      }
+    },
+    "visual_review": "900px side-by-side preview: same composition, face orientation, hair, dress and lighting; bouquet blossoms, fingers, blue ribbons and lace details change. No obvious new large structural defect, single prompt only. Reference similarity is not an aesthetic score.",
+    "decision": "Keep test-only pending independent prompts and 8MP comparison; do not change exact defaults. Unique candidate PNG and latent retained in ignored research/resident65/omit35."
+  },
+  "checks": {
+    "default_tests": 57,
+    "tuning_tests": 58,
+    "image_comparator_tests": 3,
+    "clippy_warnings": 0,
+    "dependencies_added": 0
+  }
+}

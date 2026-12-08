@@ -195,11 +195,11 @@ impl GenerationRequest {
         }
         if let Some(v) = self.resident_blocks {
             ensure!(
-                v <= 16
+                v <= p_image_oss_metal::native_metal::MAX_RESIDENT_BLOCKS
                     && (v == 0
                         || (self.reuse_step.is_none()
                             && (op == Operation::Generate || self.steps.unwrap_or(1) > 1))),
-                "resident weights require multiple steps without residual reuse (0..16)"
+                "resident weights require multiple steps without residual reuse (0..50)"
             );
             args.extend(["--resident-blocks".into(), v.to_string()]);
         }
@@ -527,7 +527,7 @@ mod tests {
                 .is_err()
         );
         assert!(
-            request(r#","resident_blocks":17"#)?
+            request(r#","resident_blocks":51"#)?
                 .arguments(&gallery)
                 .is_err()
         );

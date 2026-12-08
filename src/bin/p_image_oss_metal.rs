@@ -151,7 +151,10 @@ fn resident_blocks() -> Result<usize> {
     match std::env::var("P_IMAGE_RESIDENT_BLOCKS") {
         Ok(v) => {
             let n = v.parse::<usize>()?;
-            ensure!(n <= 16, "P_IMAGE_RESIDENT_BLOCKS must be 0..16");
+            ensure!(
+                n <= p_image_oss_metal::native_metal::MAX_RESIDENT_BLOCKS,
+                "P_IMAGE_RESIDENT_BLOCKS must be 0..50"
+            );
             Ok(n)
         }
         Err(std::env::VarError::NotPresent) => Ok(0),

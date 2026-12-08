@@ -55,7 +55,8 @@ mod text;
 mod vae;
 pub use block::{BlockInput, BlockTrace, CoreBlock};
 pub use denoise::{
-    DenoiseInput, DenoiseResult, SIGMAS, mix_refinement, prepare_refinement, validate_sigmas,
+    DenoiseInput, DenoiseResult, MAX_RESIDENT_BLOCKS, SIGMAS, mix_refinement, prepare_refinement,
+    validate_sigmas,
 };
 pub use vae::DecodedImage;
 

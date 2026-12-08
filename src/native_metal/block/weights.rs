@@ -1,6 +1,37 @@
 //! Core block allocation, streamed weights and cache ownership.
 use super::*;
 
+// The recommended working set is a performance budget, not a guarantee
+// of free system memory. Leave room for small command/driver allocations.
+fn resident_cache_bytes(
+    allocated: u64,
+    block_bytes: u64,
+    additional: usize,
+    limit: u64,
+) -> Result<u64> {
+    let requested = block_bytes
+        .checked_mul(additional as u64)
+        .and_then(|bytes| allocated.checked_add(bytes))
+        .context("resident weight allocation overflow")?;
+    ensure!(
+        limit > 0 && requested <= limit.saturating_sub(512 * 1024 * 1024),
+        "resident weight cache would exceed recommended Metal working set; reduce --resident-blocks (projected {:.2} GiB, recommended {:.2} GiB)",
+        requested as f64 / 1073741824.,
+        limit as f64 / 1073741824.
+    );
+    Ok(requested)
+}
+
+#[cfg(test)]
+#[test]
+fn resident_budget_accounts_for_existing_allocations() {
+    const G: u64 = 1 << 30;
+    assert_eq!(resident_cache_bytes(2 * G, G, 19, 22 * G).unwrap(), 21 * G);
+    assert!(resident_cache_bytes(2 * G, G, 20, 22 * G).is_err());
+    assert!(resident_cache_bytes(2 * G, G, 1, 0).is_err());
+    assert!(resident_cache_bytes(u64::MAX, G, 1, u64::MAX).is_err());
+}
+
 impl Runtime {
     pub(super) fn allocate_half_scales(&self) -> Result<[Buffer; 4]> {
         PROJECTIONS
@@ -529,6 +560,19 @@ impl Runtime {
         self.allocate_core_weights(b)
     }
 
+    // Reserve lazily allocated projection scratch before estimating cache
+    // capacity. Otherwise a large cache could fit at setup but leave no
+    // room for the first actual layer.
+    pub(in crate::native_metal) fn reserve_cached_workspace(
+        &self,
+        b: &mut CoreBlock,
+    ) -> Result<()> {
+        if self.half_variant.is_some() && b.tokens >= 2048 && b.half_workspace.is_none() {
+            b.half_workspace = Some(self.half_workspace(b)?);
+        }
+        Ok(())
+    }
+
     /// Cache immutable expanded weights for a bounded prefix of the DiT.
     /// No cache buffer is used as a mutable streaming destination.
     pub(in crate::native_metal) fn cache_core_weights(
@@ -536,13 +580,37 @@ impl Runtime {
         cp: &Checkpoint,
         b: &CoreBlock,
         count: usize,
+        layers: usize,
     ) -> Result<Vec<SpareCoreWeights>> {
         ensure!(
-            count <= cp.block_count(),
-            "resident block count exceeds checkpoint"
+            count <= layers && layers <= cp.block_count() && layers > 0,
+            "resident block count exceeds evaluated layer count"
+        );
+        if count == 0 {
+            return Ok(Vec::new());
+        }
+        let full = count == layers;
+        let additional = count - usize::from(full);
+        let bytes_per_block = b
+            .norms
+            .iter()
+            .chain(&b.weights)
+            .chain(b.weight_scales.iter().flatten())
+            .map(|buffer| buffer.length().div_ceil(16384) * 16384)
+            .sum::<u64>();
+        let allocated = self.device.current_allocated_size();
+        let limit = self.device.recommended_working_set_size();
+        let requested = resident_cache_bytes(allocated, bytes_per_block, additional, limit)?;
+        eprintln!(
+            "resident weights: {count} blocks; projected Metal allocation {:.2} GiB / {:.2} GiB recommended",
+            requested as f64 / 1073741824.,
+            limit as f64 / 1073741824.
         );
         let mut cache = Vec::with_capacity(count);
-        for i in 0..count {
+        if full {
+            cache.push(self.retain_streaming_weights(b));
+        }
+        for i in cache.len()..count {
             let entry = self.allocate_core_weights(b)?;
             self.refill_core_weights(
                 cp,

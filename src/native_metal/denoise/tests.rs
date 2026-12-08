@@ -304,6 +304,98 @@ fn shortened_schedule_preserves_endpoints_and_exact_anchors() -> Result<()> {
     Ok(())
 }
 
+// Exercise the all-cached scheduler at a bounded real-model prefix; no
+// streaming weight set is available, so a refill would fail this test.
+#[cfg(not(feature = "native-gemm-tuning"))]
+#[test]
+#[ignore = "requires actual Q4 checkpoint"]
+fn q4_all_cached_prefix_real() -> Result<()> {
+    objc::rc::autoreleasepool(|| {
+        let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+        let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+        let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+            "P_IMAGE_TEST_CHECKPOINT",
+        )?))?;
+        let mut gpu = Runtime::new()?;
+        gpu.q4_cpu = true;
+        gpu.half_variant = Some(9);
+        gpu.q4_direct = 5;
+        let NativeFixture {
+            tokens,
+            x,
+            rows,
+            cos,
+            sin,
+        } = native_fixture(&gpu, &cp, &root, &prompt, 1664, 2432, 42)?;
+        let embeddings = time_embedding(&cp, &SIGMAS)?;
+        let layers = 8;
+        let run = |count: usize| -> Result<(Vec<Vec<u16>>, Vec<f64>, f64)> {
+            let start = Instant::now();
+            let mods = modulation(&cp, 0, &embeddings[0])?;
+            let mut b = gpu.core_block_render(
+                &cp,
+                BlockInput {
+                    tokens,
+                    x: &x,
+                    rows: &rows,
+                    cos: &cos,
+                    sin: &sin,
+                    modulation: std::array::from_fn(|i| mods[i].as_slice()),
+                },
+            )?;
+            gpu.reserve_cached_workspace(&mut b)?;
+            if count > 0 && gpu.device.recommended_working_set_size() <= 32 * (1u64 << 30) {
+                ensure!(
+                    gpu.cache_core_weights(&cp, &b, 50, 50).is_err(),
+                    "oversized full cache should be rejected"
+                );
+            }
+            let resident = gpu.cache_core_weights(&cp, &b, count, layers)?;
+            let mut spare = if count == 0 {
+                Some(gpu.spare_cpu_weights(&b)?)
+            } else {
+                None
+            };
+            let setup = start.elapsed().as_secs_f64();
+            let mut outputs = Vec::new();
+            let mut times = Vec::new();
+            for (i, emb) in embeddings.iter().take(2).enumerate() {
+                let start = Instant::now();
+                if i > 0 {
+                    let mods = modulation(&cp, 0, emb)?;
+                    let mods = std::array::from_fn(|i| mods[i].as_slice());
+                    if let Some(first) = resident.first() {
+                        gpu.select_cached_core(&mut b, first, mods)?;
+                    } else {
+                        gpu.restart_core_block(&cp, &mut b, mods)?;
+                    }
+                    unsafe {
+                        std::ptr::copy_nonoverlapping(
+                            x.as_ptr(),
+                            b.x.contents().cast::<u16>(),
+                            x.len(),
+                        );
+                    }
+                }
+                gpu.run_denoise_layers(
+                    &cp, &mut b, &resident, &mut None, &mut spare, &mut None, emb, layers,
+                )?;
+                times.push(start.elapsed().as_secs_f64());
+                outputs.push(read_words(&b.output).to_vec());
+            }
+            Ok((outputs, times, setup))
+        };
+        let (a, at, asetup) = run(0)?;
+        let (b, bt, bsetup) = run(layers)?;
+        ensure!(a == b, "cached path changed output");
+        println!(
+            "{}",
+            serde_json::json!({"layers":layers,"passes":2,"tokens":tokens,"exact_words":a.iter().map(Vec::len).sum::<usize>(),"stream_seconds":at,"cached_seconds":bt,"stream_setup":asetup,"cached_setup":bsetup,"recommended_bytes":gpu.device.recommended_working_set_size()})
+        );
+        Ok(())
+    })
+}
+
 // Production gate selection, with an optional separate-route control.
 #[cfg(not(feature = "native-gemm-tuning"))]
 #[test]
@@ -1359,7 +1451,7 @@ fn q4_resident_native_real() -> Result<()> {
                 modulation: std::array::from_fn(|i| mods[i].as_slice()),
             },
         )?;
-        let resident = gpu.cache_core_weights(&cp, &b, count)?;
+        let resident = gpu.cache_core_weights(&cp, &b, count, 20)?;
         let mut streaming = (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
         let mut spare = Some(gpu.spare_cpu_weights(&b)?);
         let setup = start.elapsed().as_secs_f64();
@@ -1459,7 +1551,7 @@ fn q4_prepared_routes_real_4mp() -> Result<()> {
                         modulation: std::array::from_fn(|i| mods[i].as_slice()),
                     },
                 )?;
-                let resident = gpu.cache_core_weights(&cp, &b, resident_count)?;
+                let resident = gpu.cache_core_weights(&cp, &b, resident_count, 8)?;
                 let mut streaming =
                     (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
                 let mut spare = Some(gpu.spare_cpu_weights(&b)?);
@@ -1567,7 +1659,7 @@ fn resident_real_4mp() -> Result<()> {
                     modulation: std::array::from_fn(|i| mods[i].as_slice()),
                 },
             )?;
-            let resident = gpu.cache_core_weights(&cp, &b, resident_count)?;
+            let resident = gpu.cache_core_weights(&cp, &b, resident_count, 8)?;
             let mut streaming = (!resident.is_empty()).then(|| gpu.retain_streaming_weights(&b));
             let mut spare = if b.uses_cpu_weights() {
                 Some(gpu.spare_cpu_weights(&b)?)

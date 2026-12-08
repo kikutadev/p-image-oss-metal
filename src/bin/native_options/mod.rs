@@ -8,7 +8,7 @@ pub const HELP: &str = r#"Usage:
   p-image-oss-metal generate PROMPT [--preset bf16|q4-fast|q4-low-memory|bf16-reuse | --model bf16|q4] [--profile balanced|fast]
       [--size WIDTHxHEIGHT] [--seed N] [-o FILE.png] [--model-dir DIR]
       [--vae-overlap 32|48|64] [--vae-batch 1..32] [--vae-precision auto|bf16|half8|half32]
-      [--attention-staging auto|wide|standard] [--resident-blocks 0..16]
+      [--attention-staging auto|wide|standard] [--resident-blocks 0..50]
       [--q4-preparation direct|fused|tiled|fragment]
       [--checked-attention] [--reuse-step 2..7 [--reuse-max-rel-l2 N]]
       [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
@@ -233,7 +233,10 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
         q4_preparation == "direct" || model == Model::Q4 && profile == "fast",
         "fused/tiled/fragment Q4 preparation requires Q4 fast profile"
     );
-    ensure!(resident_blocks <= 16, "resident blocks must be 0..16");
+    ensure!(
+        resident_blocks <= p_image_oss_metal::native_metal::MAX_RESIDENT_BLOCKS,
+        "resident blocks must be 0..50"
+    );
     ensure!(
         resident_blocks == 0 || (reuse.is_none() && (!refine || steps > 1)),
         "resident weights require multiple steps without residual reuse"
