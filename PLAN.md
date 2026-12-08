@@ -173,20 +173,31 @@ next-latent error for velocity hold at steps 2/3/4/5/6/7:
 worse in this case. Step4 is the next screening candidate; local
 error is not final-image fidelity. [Evidence](assets/independent-metal-q4-reuse.json).
 
-## Current research: calibrated Q4 schedules
+## Tile-local Q4 weight preparation
 
-Compare the trace-selected step4 omission with the exact 4MP reference.
-Screen non-adjacent step4+6 omission for 25% fewer DiT evaluations.
-Keep shortened schedules test-only; compare full-resolution images,
-latent, face/detail regions, memory and actual timings. Use a different
-reference prompt/size for validation if the candidate is promising.
-Retain the existing exact production presets.
+Mode5 now expands/transposes one 64×64 tile at a time instead of
+allocating a full 64-row scratch. Same scale and every prepared word.
+Real first-block single-worker paired warm median sum 84.03 → 67.78 ms,
+19.3% less conversion time; largest scratch 1.75 MiB → 8 KiB.
+All 50 layers / 200 matrices / 19,267,584,000 words / 47,600 scales
+exact using positional checkpoint reads. No full-render speed claim.
+[Evidence](assets/independent-metal-tile-pack.json).
+
+## Calibrated Q4 schedules
+
+Test-only shortened schedules support at most two sorted non-adjacent
+interior omissions. Existing real trace ranks step4 first (0.888% local
+error) and step3+5 first among pairs (2.282% summed local error).
+The step4 4MP render was queued but cancelled before execution because
+other inference occupied the GPU; no fresh image result. Normal presets
+unchanged. [Evidence](assets/independent-metal-q4-reuse.json).
 
 ## Next performance work
 
+Qualify the tile-local production path with an exact 4MP full render.
 Prioritize major DiT work reduction over further minor tile/store sweeps.
 Use the exact trajectory probe to screen Q4 skip schedules. Validate
-step4 omission on the reference and independent prompts/resolutions
+step4 and step3+5 omissions on the reference and independent prompts/resolutions
 with final PNG/latent and face/detail metrics, then compare matched-load
 full timings before considering an experimental user setting. Do not
 silently approximate the exact presets. Retain

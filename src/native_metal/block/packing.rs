@@ -168,6 +168,30 @@ pub(super) fn expand_q4_half_cpu_order<const TILED: bool, const BLOCKED: bool>(
     out: &mut [u16],
     columns: usize,
 ) -> Result<f32> {
+    expand_q4_half_cpu_layout::<TILED, BLOCKED, false>(packed, scales, biases, out, columns)
+}
+
+// Emit a whole 64x64 tile in a cache-local scratch before the lane
+// transpose. The existing full-stripe path remains the reference.
+#[cfg(target_arch = "aarch64")]
+pub(super) fn expand_q4_fragment_tile_cpu(
+    packed: &[u8],
+    scales: &[u8],
+    biases: &[u8],
+    out: &mut [u16],
+    columns: usize,
+) -> Result<f32> {
+    expand_q4_half_cpu_layout::<true, false, true>(packed, scales, biases, out, columns)
+}
+
+#[cfg(target_arch = "aarch64")]
+fn expand_q4_half_cpu_layout<const TILED: bool, const BLOCKED: bool, const FRAGMENT: bool>(
+    packed: &[u8],
+    scales: &[u8],
+    biases: &[u8],
+    out: &mut [u16],
+    columns: usize,
+) -> Result<f32> {
     use std::arch::aarch64::*;
     ensure!(
         !out.is_empty()
@@ -178,7 +202,7 @@ pub(super) fn expand_q4_half_cpu_order<const TILED: bool, const BLOCKED: bool>(
         "invalid fused Q4 shape"
     );
     ensure!(
-        !TILED || (columns.is_multiple_of(64) && out.len() == 64 * columns),
+        !TILED || (columns.is_multiple_of(64) && columns.checked_mul(64) == Some(out.len())),
         "invalid tiled stripe"
     );
     let base_ptr = out.as_mut_ptr();
@@ -220,7 +244,7 @@ pub(super) fn expand_q4_half_cpu_order<const TILED: bool, const BLOCKED: bool>(
         let base = vld1q_f32([0f32, 1., 2., 3.].as_ptr());
         let round_mask = vdupq_n_u32(0x7fff);
         let one = vdupq_n_u32(1);
-        let emit = |g: usize, row: usize, col_base: usize| {
+        let emit = |g: usize, row: usize, col_base: usize, dest: *mut u16| {
             let a = from_bf16(u16::from_le_bytes([scales[g * 2], scales[g * 2 + 1]]));
             let b = from_bf16(u16::from_le_bytes([biases[g * 2], biases[g * 2 + 1]]));
             let mut table = [0u16; 16];
@@ -248,38 +272,47 @@ pub(super) fn expand_q4_half_cpu_order<const TILED: bool, const BLOCKED: bool>(
                     let hi = vqtbl1q_u8(high, idx);
                     if TILED {
                         let col = col_base + j * 32 + k * 16;
-                        let ptr = base_ptr.add((col / 8) * 512 + row * 8).cast::<u8>();
+                        let ptr = dest.add((col / 8) * 512 + row * 8).cast::<u8>();
                         vst1q_u8(ptr, vzip1q_u8(lo, hi));
                         vst1q_u8(ptr.add(1024), vzip2q_u8(lo, hi));
                     } else {
-                        let ptr = base_ptr.add(g * 64 + j * 32 + k * 16).cast::<u8>();
+                        let ptr = dest.add(g * 64 + j * 32 + k * 16).cast::<u8>();
                         vst1q_u8(ptr, vzip1q_u8(lo, hi));
                         vst1q_u8(ptr.add(16), vzip2q_u8(lo, hi));
                     }
                 }
             }
         };
-        if TILED {
+        if FRAGMENT {
+            let groups_per_row = columns / 64;
+            let mut tile = [0u16; 64 * 64];
+            for c in 0..groups_per_row {
+                for r in 0..64 {
+                    emit(r * groups_per_row + c, r, 0, tile.as_mut_ptr());
+                }
+                fragment_weight_cpu(&tile, &mut out[c * 4096..(c + 1) * 4096])?;
+            }
+        } else if TILED {
             let groups_per_row = columns / 64;
             if BLOCKED {
                 // Eight rows fill each 128-byte cache line of an 8-value tile.
                 for first in (0..64).step_by(8) {
                     for c in 0..groups_per_row {
                         for r in first..first + 8 {
-                            emit(r * groups_per_row + c, r, c * 64);
+                            emit(r * groups_per_row + c, r, c * 64, base_ptr);
                         }
                     }
                 }
             } else {
                 for r in 0..64 {
                     for c in 0..groups_per_row {
-                        emit(r * groups_per_row + c, r, c * 64);
+                        emit(r * groups_per_row + c, r, c * 64, base_ptr);
                     }
                 }
             }
         } else {
             for g in 0..out.len() / 64 {
-                emit(g, 0, 0);
+                emit(g, 0, 0, base_ptr);
             }
         }
         Ok(f32::from_bits(((127 - shift) as u32) << 23))

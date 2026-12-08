@@ -118,7 +118,7 @@ M1 Max and compact activations.
 
 ### Solver and residual research
 
-The normal presets keep their existing schedule. The Q4 residual
+The normal presets keep their existing schedule. The diagnostic accepts one or two sorted non-adjacent interior omission indices, e.g. `P_IMAGE_TEST_OMIT_STEP=3,5`. The trajectory probe ranks one- and two-omission candidates by summed local velocity-hold error, not final-image fidelity. The Q4 residual
 experiment and shortened schedule are test-only, not public settings.
 With the reference 4MP prompt, set the three component/checkpoint/prompt
 environment variables documented above, plus the same VAE half8/batch4
@@ -146,3 +146,14 @@ latents in memory, reconstructs effective velocities from FP32 differences,
 and evaluates local next-step errors without additional DiT evaluations.
 Those errors do not predict final-image fidelity or aesthetic quality by
 themselves. Compare complete renders before exposing any new schedule.
+
+The Q4 fragment weight preparation comparison requires only the real
+checkpoint, no Metal runtime. With `P_IMAGE_TEST_CHECKPOINT` set:
+
+```sh
+cargo test --release --locked --lib fragment_tile_local_pack_real -- --ignored --nocapture --test-threads=1
+cargo test --release --locked --lib fragment_tile_local_pack_all_layers_real -- --ignored --nocapture --test-threads=1
+```
+
+The first measures single-worker conversion; the second compares every
+prepared half word and scale of all 50 blocks using positional reads.

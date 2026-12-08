@@ -1020,3 +1020,19 @@ hold is the lowest of all measured image candidates. Audio has its
 own errors in raw evidence. Local errors are screening metrics, not
 rollout or decoded-image measurements. Next: validate step4 omission
 and held-out prompts, not repeat blind parameter sweeps.
+
+## Tile-local Q4 fragment weight preparation
+
+[Evidence](../assets/independent-metal-tile-pack.json). CPU-only first-block
+paired conversion; eight samples per route, first pair excluded for cold
+reads. Sum of warm medians 84.028 → 67.782 ms (-19.3%). The largest
+per-projection temporary stripe shrinks from 1,835,008 to 8,192 bytes.
+The new mode5 loop emits each complete 64×64 tile into cache-local scratch
+and transposes into the same lane layout. Positional reads of all 50
+blocks confirm 19,267,584,000 exact half words and 47,600 exact scales.
+No GPU timing or full-render speedup claim; production render retest pending.
+
+Schedule probe ranks the single step4 and non-adjacent pair 3+5 from
+prior local velocity-hold errors. TORS reference d0b4fc9 inspected; its
+dense-trajectory geometry estimator is not directly reused. A queued
+step4 render was cancelled before execution due occupied GPU.

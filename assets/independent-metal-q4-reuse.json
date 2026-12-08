@@ -668,5 +668,124 @@
     "image_comparator_tests": 3,
     "first_party_clippy_warnings": 0,
     "dependencies_added": 0
+  },
+  "schedule_screening": {
+    "one_omission_candidates": [
+      {
+        "omitted_steps": [
+          4
+        ],
+        "local_error_sum": 0.008882305345765909
+      },
+      {
+        "omitted_steps": [
+          3
+        ],
+        "local_error_sum": 0.01084120871531187
+      },
+      {
+        "omitted_steps": [
+          5
+        ],
+        "local_error_sum": 0.01198240039609111
+      },
+      {
+        "omitted_steps": [
+          6
+        ],
+        "local_error_sum": 0.016522307780176784
+      },
+      {
+        "omitted_steps": [
+          2
+        ],
+        "local_error_sum": 0.020082917529526987
+      },
+      {
+        "omitted_steps": [
+          7
+        ],
+        "local_error_sum": 0.0785989272302498
+      }
+    ],
+    "two_omission_candidates": [
+      {
+        "omitted_steps": [
+          3,
+          5
+        ],
+        "local_error_sum": 0.02282360911140298
+      },
+      {
+        "omitted_steps": [
+          4,
+          6
+        ],
+        "local_error_sum": 0.025404613125942693
+      },
+      {
+        "omitted_steps": [
+          3,
+          6
+        ],
+        "local_error_sum": 0.027363516495488655
+      },
+      {
+        "omitted_steps": [
+          2,
+          4
+        ],
+        "local_error_sum": 0.028965222875292896
+      },
+      {
+        "omitted_steps": [
+          2,
+          5
+        ],
+        "local_error_sum": 0.0320653179256181
+      },
+      {
+        "omitted_steps": [
+          2,
+          6
+        ],
+        "local_error_sum": 0.03660522530970377
+      },
+      {
+        "omitted_steps": [
+          4,
+          7
+        ],
+        "local_error_sum": 0.08748123257601571
+      },
+      {
+        "omitted_steps": [
+          3,
+          7
+        ],
+        "local_error_sum": 0.08944013594556167
+      },
+      {
+        "omitted_steps": [
+          5,
+          7
+        ],
+        "local_error_sum": 0.09058132762634091
+      },
+      {
+        "omitted_steps": [
+          2,
+          7
+        ],
+        "local_error_sum": 0.09868184475977679
+      }
+    ],
+    "scope": "Rank local errors from the prior exact 4MP trace; not a rollout or decoded quality result. Step4 and steps3+5 selected for next experiment.",
+    "status": "Step4 full render queued through ai-run, cancelled before renderer started due competing GPU saturation; no new render measurement. No other job interrupted.",
+    "external_reference": {
+      "repo": "https://github.com/zju-pi/TORS",
+      "revision": "d0b4fc999e50319cf6b5152eec95222328d85762",
+      "reviewed": "gen_schedule.py: curvature and torsion estimated on dense PCA-projected trajectories; not transferred directly to distilled eight-step schedule."
+    }
   }
 }

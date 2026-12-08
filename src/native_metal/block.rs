@@ -454,8 +454,10 @@ mod weights;
 
 #[cfg(all(test, target_arch = "aarch64"))]
 use packing::expand_q4_half_cpu_order;
+#[cfg(all(test, target_arch = "aarch64"))]
+use packing::fragment_weight_cpu;
 #[cfg(target_arch = "aarch64")]
-use packing::{expand_q4_cpu, expand_q4_half_cpu, fragment_weight_cpu};
+use packing::{expand_q4_cpu, expand_q4_fragment_tile_cpu, expand_q4_half_cpu};
 #[cfg(target_arch = "aarch64")]
 pub(super) use packing::{pack_half_cpu_group, pack_half_cpu_group_tiled};
 

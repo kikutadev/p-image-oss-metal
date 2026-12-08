@@ -54,6 +54,66 @@ fn solver_reuse_risks(trace: &[Vec<f32>], sigmas: &[f64]) -> Result<Vec<serde_js
     Ok(rows)
 }
 
+// Rank original-schedule omissions using the local velocity-hold error.
+// Sum is only a screening score; errors in the rolled-out trajectory
+// are neither independent nor bounded by this sum.
+#[cfg(not(feature = "native-gemm-tuning"))]
+fn rank_omissions(risks: &[serde_json::Value], count: usize) -> Result<Vec<serde_json::Value>> {
+    ensure!((1..=2).contains(&count), "rank one or two omissions");
+    let mut errors = [None; 8];
+    for row in risks.iter().filter(|r| r["method"] == "velocity_hold") {
+        let step = usize::try_from(row["step"].as_u64().context("missing step")?)?;
+        let error = row["relative_next_latent_l2"]
+            .as_f64()
+            .context("missing error")?;
+        ensure!(
+            (2..=7).contains(&step) && error.is_finite() && error >= 0. && errors[step].is_none(),
+            "invalid or duplicate step risk"
+        );
+        errors[step] = Some(error);
+    }
+    ensure!(
+        errors[2..=7].iter().all(Option::is_some),
+        "missing interior step risks"
+    );
+    let mut candidates = Vec::new();
+    for a in 2..=7 {
+        let ea = errors[a].unwrap();
+        if count == 1 {
+            candidates.push((ea, vec![a]));
+        } else {
+            for (b, eb) in errors.iter().enumerate().skip(a + 2) {
+                candidates.push((ea + eb.unwrap(), vec![a, b]));
+            }
+        }
+    }
+    candidates
+        .sort_by(|(a, steps_a), (b, steps_b)| a.total_cmp(b).then_with(|| steps_a.cmp(steps_b)));
+    Ok(candidates
+        .into_iter()
+        .map(|(score, steps)| serde_json::json!({"omitted_steps":steps,"local_error_sum":score}))
+        .collect())
+}
+
+#[cfg(not(feature = "native-gemm-tuning"))]
+#[test]
+fn rank_actual_reference_omissions() -> Result<()> {
+    let evidence: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../assets/independent-metal-q4-reuse.json"
+    ))?;
+    let risks = evidence["solver_probe"]["video_risks"]
+        .as_array()
+        .context("missing real calibration")?;
+    let one = rank_omissions(risks, 1)?;
+    let two = rank_omissions(risks, 2)?;
+    assert_eq!(one.len(), 6);
+    assert_eq!(two.len(), 10);
+    assert_eq!(one[0]["omitted_steps"], serde_json::json!([4]));
+    assert_eq!(two[0]["omitted_steps"], serde_json::json!([3, 5]));
+    assert!(rank_omissions(&risks[..1], 1).is_err());
+    Ok(())
+}
+
 #[test]
 fn solver_reuse_probe_handles_unequal_step_sizes() -> Result<()> {
     let sigmas = [1., 0.9, 0.7, 0.4, 0.];
@@ -121,7 +181,11 @@ fn q4_solver_cache_probe_real() -> Result<()> {
         gpu.q4_cpu = true;
         gpu.half_variant = Some(9);
         gpu.q4_direct = 5;
-        let (w, h) = (1664, 2432);
+        let (w, h, seed) = if std::env::var("P_IMAGE_TEST_FULL_8MP").as_deref() == Ok("1") {
+            (3456, 2304, 173)
+        } else {
+            (1664, 2432, 42)
+        };
         let ids = Runtime::tokenize_text(&root, &prompt)?;
         let cond = gpu
             .condition_text(&root, &ids, |_| {})?
@@ -129,7 +193,7 @@ fn q4_solver_cache_probe_real() -> Result<()> {
             .map(bf16)
             .collect::<Vec<_>>();
         let text = gpu.refine_text(&cp, &cond)?;
-        let (video, audio) = gpu.initial_noise(h / 16, w / 16, 42)?;
+        let (video, audio) = gpu.initial_noise(h / 16, w / 16, seed)?;
         let mut trace = vec![video.clone()];
         let mut audio_trace = vec![audio.clone()];
         let start = Instant::now();
@@ -166,9 +230,11 @@ fn q4_solver_cache_probe_real() -> Result<()> {
         );
         let video_risks = solver_reuse_risks(&trace, &SIGMAS)?;
         let audio_risks = solver_reuse_risks(&audio_trace, &SIGMAS)?;
+        let single = rank_omissions(&video_risks, 1)?;
+        let double = rank_omissions(&video_risks, 2)?;
         println!(
             "{}",
-            serde_json::json!({"width":w,"height":h,"seed":42,"steps":8,"evaluated_layers":400,"denoise_and_observer_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"exact_final_latent":true,"video_risks":video_risks,"audio_risks":audio_risks,"scope":"local next-step errors on exact trajectory; no rollout or VAE"})
+            serde_json::json!({"width":w,"height":h,"seed":seed,"one_omission_candidates":single,"two_omission_candidates":double,"steps":8,"evaluated_layers":400,"denoise_and_observer_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"exact_final_latent":true,"video_risks":video_risks,"audio_risks":audio_risks,"scope":"local next-step errors on exact trajectory; no rollout or VAE"})
         );
         Ok(())
     })

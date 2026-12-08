@@ -220,6 +220,163 @@ fn direct_q4_half_tiles_preserve_every_word_and_scale() -> Result<()> {
 }
 #[cfg(target_arch = "aarch64")]
 #[test]
+fn fragment_tile_local_pack_is_exact() -> Result<()> {
+    let k = 192usize;
+    let n = 64 * k;
+    for mode in 0..4 {
+        let packed = (0..n / 2)
+            .map(|i| match mode {
+                0 => 0,
+                1 => 255,
+                2 => 0x12,
+                _ => ((i * 137 + 29) % 256) as u8,
+            })
+            .collect::<Vec<_>>();
+        let scales = (0..n / 64)
+            .map(|i| bf16((i as f32 % 19. - 9.) * 0.0037))
+            .collect::<Vec<_>>();
+        let biases = (0..n / 64)
+            .map(|i| bf16((i as f32 % 23. - 11.) * 0.0029))
+            .collect::<Vec<_>>();
+        let (a, b) = (words_as_bytes(&scales), words_as_bytes(&biases));
+        let mut scratch = vec![0; n];
+        let mut old = vec![0; n];
+        let mut new = vec![0; n];
+        let so = expand_q4_half_cpu::<true>(&packed, a, b, &mut scratch, k)?;
+        fragment_weight_cpu(&scratch, &mut old)?;
+        let sn = expand_q4_fragment_tile_cpu(&packed, a, b, &mut new, k)?;
+        assert_eq!(so.to_bits(), sn.to_bits());
+        assert_eq!(old, new, "mode {mode}");
+    }
+    Ok(())
+}
+
+#[cfg(target_arch = "aarch64")]
+#[test]
+#[ignore = "actual checkpoint, CPU-only, no Metal runtime"]
+fn fragment_tile_local_pack_real() -> Result<()> {
+    let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+        "P_IMAGE_TEST_CHECKPOINT",
+    )?))?;
+    ensure!(
+        cp.format == (Format::AffineQ4 { group: 64 }),
+        "G64 Q4 required"
+    );
+    for (name, n, k) in PROJECTIONS {
+        let (n, k) = (n as usize, k as usize);
+        let stem = format!("blocks.0.{name}");
+        let weight = cp.view(&format!("{stem}.weight"))?;
+        let scale = cp.view(&format!("{stem}.scales"))?;
+        let bias = cp.view(&format!("{stem}.biases"))?;
+        let (p, a, b) = (weight.data(), scale.data(), bias.data());
+        let stripe = 64 * k;
+        let mut scratch = vec![0; stripe];
+        let mut old = vec![0; stripe];
+        let mut new = vec![0; stripe];
+        let mut times = [Vec::new(), Vec::new()];
+        for order in [false, true, true, false, false, true, true, false] {
+            let (mut t0, mut t1) = (0., 0.);
+            for row in 0..n / 64 {
+                let off = row * stripe;
+                let end = off + stripe;
+                let (p, a, b) = (
+                    &p[off / 2..end / 2],
+                    &a[off / 32..end / 32],
+                    &b[off / 32..end / 32],
+                );
+                let mut baseline = || -> Result<f32> {
+                    let start = Instant::now();
+                    let s = expand_q4_half_cpu::<true>(p, a, b, &mut scratch, k)?;
+                    fragment_weight_cpu(&scratch, &mut old)?;
+                    t0 += start.elapsed().as_secs_f64();
+                    Ok(s)
+                };
+                let mut candidate = || -> Result<f32> {
+                    let start = Instant::now();
+                    let s = expand_q4_fragment_tile_cpu(p, a, b, &mut new, k)?;
+                    t1 += start.elapsed().as_secs_f64();
+                    Ok(s)
+                };
+                let (s0, s1) = if order {
+                    let s1 = candidate()?;
+                    (baseline()?, s1)
+                } else {
+                    (baseline()?, candidate()?)
+                };
+                assert_eq!(s0.to_bits(), s1.to_bits());
+                assert_eq!(old, new, "{name} stripe {row}");
+            }
+            times[0].push(t0 * 1000.);
+            times[1].push(t1 * 1000.);
+        }
+        println!(
+            "{}",
+            serde_json::json!({"projection":name,"words":n*k,"trials_per_route":8,"baseline_ms":times[0],"tile_local_ms":times[1],"baseline_scratch_bytes":stripe*2,"tile_scratch_bytes":8192})
+        );
+    }
+    Ok(())
+}
+
+// Read the same bounded positional weight stripes as production, without
+// allocating GPU buffers or mapping the complete expanded model.
+#[cfg(target_arch = "aarch64")]
+#[test]
+#[ignore = "reads all actual Q4 DiT projections; CPU-only"]
+fn fragment_tile_local_pack_all_layers_real() -> Result<()> {
+    let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+        "P_IMAGE_TEST_CHECKPOINT",
+    )?))?;
+    ensure!(
+        cp.format == (Format::AffineQ4 { group: 64 }) && cp.block_count() == 50,
+        "50-block G64 checkpoint required"
+    );
+    let mut words = 0u64;
+    let mut factors = 0u64;
+    let start = Instant::now();
+    for layer in 0..50 {
+        for (name, n, k) in PROJECTIONS {
+            let (n, k) = (n as usize, k as usize);
+            let stem = format!("blocks.{layer}.{name}");
+            let keys = [
+                format!("{stem}.weight"),
+                format!("{stem}.scales"),
+                format!("{stem}.biases"),
+            ];
+            let stripe = 64 * k;
+            let mut p = vec![0; stripe / 2];
+            let mut a = vec![0; stripe / 32];
+            let mut b = vec![0; stripe / 32];
+            let mut scratch = vec![0; stripe];
+            let mut old = vec![0; stripe];
+            let mut new = vec![0; stripe];
+            for row in 0..n / 64 {
+                cp.read_range_into(&keys[0], row * stripe / 2, &mut p)?;
+                cp.read_range_into(&keys[1], row * stripe / 32, &mut a)?;
+                cp.read_range_into(&keys[2], row * stripe / 32, &mut b)?;
+                let s0 = expand_q4_half_cpu::<true>(&p, &a, &b, &mut scratch, k)?;
+                fragment_weight_cpu(&scratch, &mut old)?;
+                let s1 = expand_q4_fragment_tile_cpu(&p, &a, &b, &mut new, k)?;
+                ensure!(
+                    s0.to_bits() == s1.to_bits() && old == new,
+                    "{stem} stripe {row} differs"
+                );
+                words += stripe as u64;
+                factors += 1;
+            }
+        }
+        if (layer + 1) % 10 == 0 {
+            eprintln!("checked {}/50 blocks", layer + 1);
+        }
+    }
+    println!(
+        "{}",
+        serde_json::json!({"layers":50,"projections":200,"exact_words":words,"exact_scales":factors,"seconds":start.elapsed().as_secs_f64()})
+    );
+    Ok(())
+}
+
+#[cfg(target_arch = "aarch64")]
+#[test]
 #[ignore = "requires actual Q4 checkpoint"]
 fn tiled_q4_write_order_real() -> Result<()> {
     let cp = Checkpoint::open(std::path::Path::new(&std::env::var(

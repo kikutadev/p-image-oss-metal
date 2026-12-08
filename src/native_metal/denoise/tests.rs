@@ -189,19 +189,19 @@ fn q4_fragment_full_render() -> Result<()> {
         let condition_seconds = t.elapsed().as_secs_f64();
         let t = Instant::now();
         let (video, audio) = gpu.initial_noise(h / 16, w / 16, seed)?;
-        let omit_step = std::env::var("P_IMAGE_TEST_OMIT_STEP")
-            .ok()
-            .map(|v| v.parse::<usize>())
-            .transpose()?;
-        let mut sigmas = SIGMAS.to_vec();
-        if let Some(step) = omit_step {
-            ensure!(
-                (2..=7).contains(&step)
-                    && std::env::var_os("P_IMAGE_RESIDUAL_REUSE_STEP").is_none(),
-                "omit one interior step without residual reuse"
-            );
-            sigmas.remove(step - 1);
-        }
+        let omitted = match std::env::var("P_IMAGE_TEST_OMIT_STEP") {
+            Ok(value) => value
+                .split(',')
+                .map(str::parse::<usize>)
+                .collect::<std::result::Result<Vec<_>, _>>()?,
+            Err(std::env::VarError::NotPresent) => Vec::new(),
+            Err(e) => return Err(e.into()),
+        };
+        ensure!(
+            omitted.is_empty() || std::env::var_os("P_IMAGE_RESIDUAL_REUSE_STEP").is_none(),
+            "do not combine shortened schedule and residual reuse"
+        );
+        let sigmas = shortened_schedule(&omitted)?;
         let steps = sigmas.len() - 1;
         let result = gpu.denoise_text(
             &cp,
@@ -254,10 +254,54 @@ fn q4_fragment_full_render() -> Result<()> {
         writer.flush()?;
         println!(
             "{}",
-            serde_json::json!({"route":route,"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"omitted_step":omit_step,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decoded.seconds,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"prepare_seconds":result.prepare_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision})
+            serde_json::json!({"route":route,"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"omitted_steps":omitted,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decoded.seconds,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"prepare_seconds":result.prepare_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision})
         );
         Ok(())
     })
+}
+
+// One-based original schedule indices, never remove the first/last step.
+// Non-adjacent omissions preserve an exact model evaluation between skips.
+#[cfg(not(feature = "native-gemm-tuning"))]
+fn shortened_schedule(omitted: &[usize]) -> Result<Vec<f64>> {
+    ensure!(
+        omitted.len() <= 2
+            && omitted.iter().all(|s| (2..=7).contains(s))
+            && omitted.windows(2).all(|w| w[1] > w[0] + 1),
+        "omit at most two sorted, non-adjacent interior steps"
+    );
+    let sigmas = SIGMAS
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &sigma)| (!omitted.contains(&(i + 1))).then_some(sigma))
+        .collect::<Vec<_>>();
+    validate_sigmas(&sigmas)?;
+    Ok(sigmas)
+}
+
+#[cfg(not(feature = "native-gemm-tuning"))]
+#[test]
+fn shortened_schedule_preserves_endpoints_and_exact_anchors() -> Result<()> {
+    assert_eq!(shortened_schedule(&[])?, SIGMAS);
+    assert_eq!(
+        shortened_schedule(&[4, 6])?,
+        vec![
+            SIGMAS[0], SIGMAS[1], SIGMAS[2], SIGMAS[4], SIGMAS[6], SIGMAS[7], 0.
+        ]
+    );
+    for bad in [
+        &[0][..],
+        &[1],
+        &[8],
+        &[9],
+        &[4, 4],
+        &[5, 4],
+        &[4, 5],
+        &[2, 4, 6],
+    ] {
+        assert!(shortened_schedule(bad).is_err());
+    }
+    Ok(())
 }
 
 // Production gate selection, with an optional separate-route control.

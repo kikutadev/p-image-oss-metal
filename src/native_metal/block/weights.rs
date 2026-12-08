@@ -356,11 +356,6 @@ impl Runtime {
                             // Four workers each own a bounded staging chunk.
                             // Read 512 rows at a time, then convert each
                             // 64-row scale group while it is cache-local.
-                            let mut fragment_scratch = if self.q4_direct == 5 {
-                                vec![0u16; 64 * k as usize]
-                            } else {
-                                Vec::new()
-                            };
                             let chunk = 512 * k as usize;
                             let mut packed = vec![0u8; chunk / 2];
                             let mut a = vec![0u8; chunk / 32];
@@ -397,15 +392,9 @@ impl Runtime {
                                         && let Some(factors) = factors.as_deref_mut()
                                     {
                                         factors[i * 8 + j] = if self.q4_direct == 5 {
-                                            let scale = expand_q4_half_cpu::<true>(
-                                                p,
-                                                a,
-                                                b,
-                                                &mut fragment_scratch,
-                                                k as usize,
-                                            )?;
-                                            fragment_weight_cpu(&fragment_scratch, stripe)?;
-                                            scale
+                                            expand_q4_fragment_tile_cpu(
+                                                p, a, b, stripe, k as usize,
+                                            )?
                                         } else if self.q4_direct == 4 {
                                             expand_q4_half_cpu::<true>(p, a, b, stripe, k as usize)?
                                         } else {

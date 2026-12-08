@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-08",
+  "machine": "Apple M1 Max 32 GiB",
+  "scope": "CPU-only paired single-worker fragment weight conversion, real G64 Q4 first block. Eight paired trials, first pair includes cold mmap reads; warm medians exclude first pair. Timing excludes comparisons; no GPU or full-render speed measurement. Anima and other host work overlapped.",
+  "projections": [
+    {
+      "baseline_ms": [
+        103.56179000000014,
+        24.782168000000002,
+        25.032914999999974,
+        25.444372000000016,
+        25.115453999999982,
+        24.947594999999993,
+        25.314245999999983,
+        25.170493999999994
+      ],
+      "baseline_scratch_bytes": 688128,
+      "projection": "attn.qkv_proj",
+      "tile_local_ms": [
+        19.809131999999995,
+        20.047964000000007,
+        20.123873999999997,
+        19.12899500000001,
+        18.754954999999985,
+        20.04037900000002,
+        20.41321000000001,
+        18.876233000000003
+      ],
+      "tile_scratch_bytes": 8192,
+      "trials_per_route": 8,
+      "words": 115605504,
+      "warm_median_baseline_ms": 25.115453999999982,
+      "warm_median_tile_local_ms": 20.04037900000002
+    },
+    {
+      "baseline_ms": [
+        37.06120699999999,
+        8.388665,
+        8.275414999999999,
+        8.409172,
+        8.481748999999999,
+        8.378535,
+        8.726956,
+        8.575994999999999
+      ],
+      "baseline_scratch_bytes": 917504,
+      "projection": "attn.out_proj",
+      "tile_local_ms": [
+        6.893371000000001,
+        6.986461999999999,
+        6.913412999999999,
+        6.250414999999999,
+        6.360080000000004,
+        7.204255000000001,
+        8.018922,
+        6.259874
+      ],
+      "tile_scratch_bytes": 8192,
+      "trials_per_route": 8,
+      "words": 38535168,
+      "warm_median_baseline_ms": 8.409172,
+      "warm_median_tile_local_ms": 6.913412999999999
+    },
+    {
+      "baseline_ms": [
+        136.0734450000001,
+        33.08628799999996,
+        33.893648,
+        33.837623,
+        33.642205,
+        33.24233200000001,
+        33.38708699999997,
+        33.382241999999984
+      ],
+      "baseline_scratch_bytes": 688128,
+      "projection": "mlp.fc1",
+      "tile_local_ms": [
+        26.358668999999924,
+        26.834674000000017,
+        27.536700999999958,
+        25.052125,
+        25.364101000000012,
+        26.846579,
+        27.231246999999993,
+        25.41558699999999
+      ],
+      "tile_scratch_bytes": 8192,
+      "trials_per_route": 8,
+      "words": 154140672,
+      "warm_median_baseline_ms": 33.38708699999997,
+      "warm_median_tile_local_ms": 26.834674000000017
+    },
+    {
+      "baseline_ms": [
+        71.452914,
+        17.052791999999997,
+        17.116748999999995,
+        17.466165,
+        17.785717,
+        17.001791,
+        16.951165999999994,
+        17.177123999999992
+      ],
+      "baseline_scratch_bytes": 1835008,
+      "projection": "mlp.fc2",
+      "tile_local_ms": [
+        13.439254999999998,
+        13.993794000000005,
+        14.049542000000004,
+        12.965422000000006,
+        12.920959,
+        13.999079000000002,
+        15.226170000000002,
+        12.515336999999999
+      ],
+      "tile_scratch_bytes": 8192,
+      "trials_per_route": 8,
+      "words": 77070336,
+      "warm_median_baseline_ms": 17.116748999999995,
+      "warm_median_tile_local_ms": 13.993794000000005
+    }
+  ],
+  "sum_of_warm_medians_ms": {
+    "baseline": 84.02846199999996,
+    "tile_local": 67.78226000000004
+  },
+  "reduction_percent": 19.33416560688679,
+  "all_50_layers": {
+    "exact_scales": 47600,
+    "exact_words": 19267584000,
+    "layers": 50,
+    "projections": 200,
+    "seconds": 21.731462792,
+    "wall_seconds": 22.02,
+    "peak_footprint_bytes": 15696664,
+    "max_rss_bytes": 20873216
+  },
+  "decision": "Promote bit-exact 64x64 tile-local NEON packing to mode5. Same scale group, BF16 rounding, FP16 values and SIMD lane layout. No shader changes. Exact all 200 model matrices via bounded positional reads. Full CLI performance and PNG qualification pending.",
+  "checks": {
+    "default_tests": 56,
+    "tuning_tests": 57,
+    "image_comparator_tests": 3,
+    "clippy_warnings": 0,
+    "dependencies_added": 0
+  }
+}
