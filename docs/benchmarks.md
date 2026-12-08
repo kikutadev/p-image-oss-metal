@@ -932,3 +932,31 @@ sampled; not a matched-load performance comparison. Both normal and
 tuning test suites, isolated source archive installation (cached
 dependencies), Q4/BF16 model verification passed.
 [QA evidence](../assets/independent-metal-v01-qa.json).
+
+### Shader modularization and specialized Wide-N
+
+At `a337446`, the projection and block shader source was split into
+17 units; reconstructed source bytes match the previous build. Default
+and tuning Clippy checks pass with warnings denied (dependency warning
+remains). Fixed Q4 Low Memory 4MP full render: 258.70 s request, 259.03 s
+wall, 233.20 s DiT, 23.05 s VAE; 1.709 GiB footprint, 0.811 GiB RSS.
+All 400 layers and final PNG exact to the Q4 reference. Single run, not
+a controlled speedup claim. [QA evidence](../assets/independent-metal-v01-qa.json).
+
+The specialized Wide-N research kernel retains physical tile geometry,
+K8 accumulation, scale and BF16 boundaries while removing generic GEMM
+configuration from the kernel body. Actual 8MP, 7995 rows, 6 alternating
+trials per route and projection, two sweeps. GPU milliseconds, medians:
+
+| Projection | Sweep 1 current | Sweep 1 specialized | Sweep 2 current | Sweep 2 specialized |
+| --- | ---: | ---: | ---: | ---: |
+| attn.qkv_proj | 210.934 | 220.751 | 184.615 | 183.251 |
+| attn.out_proj | 68.673 | 67.349 | 61.762 | 61.318 |
+| mlp.fc1 | 261.041 | 265.599 | 280.541 | 312.048 |
+| mlp.fc2 | 123.217 | 122.445 | 123.225 | 122.440 |
+| Sum of medians | 663.865 | 676.144 | 650.143 | 679.057 |
+
+All 96 projection results and the synthetic tail fixture match exactly.
+The candidate was slower in both aggregate measurements, so production
+is unchanged. No full candidate render; load was not fully controlled.
+[Raw evidence](../assets/independent-metal-wide-specialized.json).

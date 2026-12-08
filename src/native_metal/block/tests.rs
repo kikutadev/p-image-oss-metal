@@ -413,6 +413,7 @@ fn fragment_stripes_cover_partial_final_workgroups() -> Result<()> {
             ("gemm_fragment_packed_wide_n_pair", 64),
             ("gemm_fragment_packed_wide_n_walk", 64),
             ("gemm_fragment_packed_wide_n_prefetch", 64),
+            ("gemm_fragment_wide_n_specialized", 64),
         ]
         .into_iter()
         .map(|(name, threads)| {

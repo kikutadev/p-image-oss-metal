@@ -434,11 +434,14 @@ fn q4_tiled_staging_real() -> Result<()> {
             let split_m = fragment_gate_mode == "split-m";
             let wide_pipeline =
                 std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("wide-pipeline");
+            let specialized =
+                std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("specialized");
             let targets = wide_pipeline
+                || specialized
                 || std::env::var("P_IMAGE_TEST_FRAGMENT_TARGETS").as_deref() == Ok("1");
             if fragment_gate || targets {
                 gpu.q4_direct = 5;
-                if !wide_pipeline {
+                if !wide_pipeline && !specialized {
                     gpu.set_fragment_reuse_for_test(pipelines[32].clone(), 128);
                 }
             }
@@ -518,7 +521,12 @@ fn q4_tiled_staging_real() -> Result<()> {
                 return gpu.benchmark_fused_tiled_gate(&b, &pipeline, m, fragment_gate, split_m);
             }
             if targets {
-                let specs: &[(&str, u64)] = if wide_pipeline {
+                let specs: &[(&str, u64)] = if specialized {
+                    &[
+                        ("gemm_fragment_packed_wide_n", 64),
+                        ("gemm_fragment_wide_n_specialized", 64),
+                    ]
+                } else if wide_pipeline {
                     &[
                         ("gemm_fragment_packed_wide_n", 64),
                         ("gemm_fragment_packed_wide_n_pair", 64),

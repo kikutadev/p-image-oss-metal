@@ -77,19 +77,21 @@ continues after release; arbitrary speed targets do not block it.
 - Remaining: latest full BF16/Q4 Low Memory and 8MP Q4/BF16 checks,
   current GUI/refinement QA, release audit. No Python or new model copy.
 
-## Current work: shader source boundaries
+## Current source qualification
 
-Split shared Metal types, matrix multiplication, preparation, production
-entries and experimental entries into focused source units. Preserve
-byte-identical assembled shader source in default and tuning builds;
-centralize compilation entry points for tests. Resolve default-build
-Clippy findings without changing numerical operations. Review existing
-MLX Steel GEMM/Attention source organization; no external dependency.
-Qualify both builds and actual reference output before promotion.
-Also evaluate a specialized Wide-N fragment kernel without the generic
-GEMM template; compare real 8MP projections against the current route.
-Keep production unchanged unless the candidate passes exactness and
-throughput qualification.
+Metal shader sources separated into focused modules with byte-identical
+assembly at `a337446`. First-party Clippy checks pass with warnings denied
+in default and tuning builds. Fresh source archive install and Q4 model
+verification passed. Latest Q4 Low Memory 4MP: 258.70 s request,
+1.709 GiB footprint, 0.811 GiB RSS, exact PNG and latent. Prior full Q4
+Fast remains qualified at the preceding source refactor. See
+[QA evidence](assets/independent-metal-v01-qa.json).
+Specialized Wide-N kernel is research-only: all 96 actual 8MP projection
+trials exact, but total GPU medians were 1.85% and 4.45% longer in two
+sweeps. Retain production route. [Evidence](assets/independent-metal-wide-specialized.json).
+Next prioritize architectural memory-traffic reduction and latest full
+8MP/BF16 qualification, not more minor register variants. Dependency
+`block` 0.1.6 future-compatibility warning remains.
 
 ## Next performance work
 
