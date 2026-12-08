@@ -1,8 +1,12 @@
+![P-Image-OSS Metal：同じQ4のDiT重みでPhosphene MLX Stream比の物理メモリ65%削減、生成時間32%短縮](assets/showcase/hero.png)
+
 # P-Image-OSS Metal
 
 Apple Silicon向けのRust / Metal画像生成エンジンです。
 
 [English](README.md) · [使い方](#インストール)
+
+## ベンチマーク
 
 M1 Max · 32 GiB · 3456 × 2304 · 8ステップ
 

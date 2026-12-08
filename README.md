@@ -1,8 +1,12 @@
+![P-Image-OSS Metal — 65% less peak physical memory and 32% less generation time versus Phosphene MLX Stream, same Q4 DiT weights](assets/showcase/hero.png)
+
 # P-Image-OSS Metal
 
 Native Rust / Metal image generation on Apple silicon.
 
 [日本語](README.ja.md) · [Install](#install)
+
+## Benchmarks
 
 M1 Max · 32 GiB · 3456 × 2304 · 8 steps
 
