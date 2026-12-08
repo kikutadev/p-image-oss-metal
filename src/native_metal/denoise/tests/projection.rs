@@ -68,6 +68,81 @@ fn q4_native_gate_stack_real() -> Result<()> {
     })
 }
 
+// Focused FC1 comparison: current fused production kernel and two
+// alternative SIMD ownership geometries, with the same real activation.
+#[test]
+#[ignore = "requires actual 8MP Q4 checkpoint"]
+fn q4_gate_exchange_real() -> Result<()> {
+    objc::rc::autoreleasepool(|| {
+        let root = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_COMPONENTS")?);
+        let prompt = std::env::var("P_IMAGE_TEST_PROMPT")?;
+        let cp = Checkpoint::open(std::path::Path::new(&std::env::var(
+            "P_IMAGE_TEST_CHECKPOINT",
+        )?))?;
+        ensure!(
+            cp.format == (Format::AffineQ4 { group: 64 }),
+            "Q4 G64 checkpoint required"
+        );
+        let mut gpu = Runtime::new()?;
+        gpu.q4_cpu = true;
+        gpu.half_variant = Some(9);
+        gpu.q4_direct = 5;
+        let NativeFixture {
+            tokens,
+            x,
+            rows,
+            cos,
+            sin,
+        } = native_fixture(&gpu, &cp, &root, &prompt, 3456, 2304, 173)?;
+        let emb = time_embedding(&cp, &SIGMAS)?;
+        let mods = modulation(&cp, 0, &emb[0])?;
+        let mut b = gpu.core_block(
+            &cp,
+            0,
+            BlockInput {
+                tokens,
+                x: &x,
+                rows: &rows,
+                cos: &cos,
+                sin: &sin,
+                modulation: std::array::from_fn(|i| mods[i].as_slice()),
+            },
+        )?;
+        gpu.run_core_block(&mut b)?;
+        let opts = CompileOptions::new();
+        opts.set_language_version(MTLLanguageVersion::V3_1);
+        opts.set_fast_math_enabled(false);
+        let lib = gpu
+            .device
+            .new_library_with_source(
+                concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
+                &opts,
+            )
+            .map_err(anyhow::Error::msg)?;
+        let specs = [("gemm_gate_exchange4", 128), ("gemm_gate_exchange8", 256)];
+        let ps = specs
+            .iter()
+            .map(|(name, _)| {
+                let f = lib.get_function(name).map_err(anyhow::Error::msg)?;
+                gpu.device
+                    .new_compute_pipeline_state_with_function(&f)
+                    .map_err(anyhow::Error::msg)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let candidates = specs
+            .iter()
+            .zip(&ps)
+            .map(|((name, threads), p)| (*name, p, *threads))
+            .collect::<Vec<_>>();
+        let m = match std::env::var("P_IMAGE_TEST_PAIR_ROWS") {
+            Ok(v) => v.parse::<u32>()?,
+            Err(std::env::VarError::NotPresent) => tokens,
+            Err(e) => return Err(e.into()),
+        };
+        gpu.benchmark_gate_exchange(&b, &candidates, m)
+    })
+}
+
 #[test]
 #[ignore = "requires actual 8MP Q4 model and prompt"]
 fn q4_tiled_staging_real() -> Result<()> {

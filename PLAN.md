@@ -123,11 +123,17 @@ continues after release; arbitrary speed targets do not block it.
 
 ## Current experiment: split gate/value SIMD ownership
 
-Compare current fused FC1 against independent gate/value SIMD groups
-with a shared rounded gate tile. Keep K8 accumulation and BF16 output
-boundaries unchanged. Test real 7995-token Q4 input and partial rows,
-measure paired GPU time, and keep the candidate only if beneficial.
-Do not disrupt concurrent release baseline measurements.
+Research-only FC1 kernels separate gate and value accumulation across
+four or eight SIMD groups with an 8 KiB shared rounded gate tile.
+The eight-group geometry halves nominal FP32 accumulator elements
+per lane (64 to 32); it duplicates activation reads and adds one
+threadgroup barrier. Metal syntax, coordinate coverage (4096 positions
+exactly once per branch), and both Clippy configurations pass.
+Real 7995-token paired qualification could not start: GPU lease busy
+during the independent BF16 release comparison (exit 75).
+No GPU timing or bitwise output claim. Next run
+`q4_gate_exchange_real` under comparable load, including partial
+row cases; reject if not faster or exact. Production is unchanged.
 
 ## Next performance work
 

@@ -83,6 +83,98 @@ kernel void gemm_fragment_wide_n_specialized(
 }
 
 kernel void gemm_fragment_gate_split_m(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const ushort* table [[buffer(3)]],device const float* sa [[buffer(4)]],device const float* sb [[buffer(5)]],constant Shape& s [[buffer(6)]],uint2 group [[threadgroup_position_in_grid]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){fragment_gate<2>(x,w,y,table,sa,sb,s,group,sg,lane);}
+// Gate and value use independent SIMD groups. A single shared BF16
+// tile exchanges the rounded gate values; all dots retain K8 order.
+template<uint ColGroups>
+inline void fragment_gate_exchange(device const half* x,device const half* w,
+    device ushort* y,device const ushort* table,device const float* sa,
+    device const float* sb,constant Shape& s,uint2 group,uint sg,uint lane,
+    threadgroup ushort* shared_gate) {
+    uint gx=(s.n+63)/64,gy=(s.m+63)/64;
+    uint stripe=group.y/4*4,height=min(4u,gy-stripe),index=(group.y-stripe)*gx+group.x;
+    group=uint2(index/height,stripe+index%height);
+    constexpr uint NC=8/ColGroups;
+    uint owner=sg%(2*ColGroups),row_owner=owner/ColGroups,col_owner=owner%ColGroups;
+    bool value=sg>=2*ColGroups;
+    uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
+    uint r0=row_owner*8+fm,c0=col_owner*8+fn;
+    simdgroup_matrix<float,8,8> acc[4][NC];
+    #pragma clang loop unroll(full)
+    for(uint i=0;i<4;i++){
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<NC;j++){
+            acc[i][j].thread_elements()[0]=0.0f;
+            acc[i][j].thread_elements()[1]=0.0f;
+        }
+    }
+    uint tiles=s.k/8,weight_tile=group.x+(value?s.n/64:0);
+    for(uint k=0;k<tiles;k++){
+        uint4 ap=reinterpret_cast<device const uint4*>(x)[(group.y*tiles+k)*64+row_owner*32+lane];
+        uint off=(weight_tile*tiles+k)*64+lane;
+        uint4 b0=reinterpret_cast<device const uint4*>(w)[off+col_owner*32];
+        uint4 b1=ColGroups==1?reinterpret_cast<device const uint4*>(w)[off+32]:b0;
+        simdgroup_matrix<half,8,8> a[4],b[NC];
+        #pragma clang loop unroll(full)
+        for(uint i=0;i<4;i++){
+            half2 t=as_type<half2>(ap[i]);
+            a[i].thread_elements()[0]=t.x;a[i].thread_elements()[1]=t.y;
+        }
+        #pragma clang loop unroll(full)
+        for(uint j=0;j<NC;j++){
+            half2 t=as_type<half2>(ColGroups==1?((j&1)?b1[j/2]:b0[j/2]):b0[j]);
+            b[j].thread_elements()[0]=t.x;b[j].thread_elements()[1]=t.y;
+        }
+        #pragma clang loop unroll(full)
+        for(uint i=0;i<4;i++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                uint col=i&1?NC-1-j:j;
+                simdgroup_multiply_accumulate(acc[i][col],a[i],b[col],acc[i][col]);
+            }
+        }
+    }
+    float correction=sa[group.y]*sb[weight_tile];
+    if(!value){
+        #pragma clang loop unroll(full)
+        for(uint i=0;i<4;i++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                uint r=r0+i*16,c=c0+j*(ColGroups==1?8:16);
+                ushort g0=to_bf(acc[i][j].thread_elements()[0]*correction);
+                ushort g1=to_bf(acc[i][j].thread_elements()[1]*correction);
+                shared_gate[r*64+c]=table[g0];
+                shared_gate[r*64+c+1]=table[g1];
+            }
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(value){
+        #pragma clang loop unroll(full)
+        for(uint i=0;i<4;i++){
+            #pragma clang loop unroll(full)
+            for(uint j=0;j<NC;j++){
+                uint r=r0+i*16,c=c0+j*(ColGroups==1?8:16);
+                uint row=group.y*64+r,col=group.x*64+c;
+                if(row<s.m && col<s.n){
+                    #pragma clang loop unroll(full)
+                    for(uint t=0;t<2;t++){
+                        ushort v=to_bf(acc[i][j].thread_elements()[t]*correction);
+                        y[row*s.n+col+t]=as_type<ushort>(bfloat(as_type<bfloat>(shared_gate[r*64+c+t])*as_type<bfloat>(v)));
+                    }
+                }
+            }
+        }
+    }
+}
+#define GATE_EXCHANGE(NAME,COLS) \
+kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const ushort* table [[buffer(3)]],device const float* sa [[buffer(4)]],device const float* sb [[buffer(5)]],constant Shape& s [[buffer(6)]],uint2 group [[threadgroup_position_in_grid]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+ threadgroup ushort gate[4096]; \
+ fragment_gate_exchange<COLS>(x,w,y,table,sa,sb,s,group,sg,lane,gate); \
+}
+GATE_EXCHANGE(gemm_gate_exchange4,1)
+GATE_EXCHANGE(gemm_gate_exchange8,2)
+#undef GATE_EXCHANGE
+
 #define FRAGMENT_REUSE(NAME,GM,GN,PAIR,WALK) \
 kernel void NAME(device const half* x [[buffer(0)]],device const half* w [[buffer(1)]],device ushort* y [[buffer(2)]],device const float* sa [[buffer(3)]],device const float* sb [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
  threadgroup half a[1],b[1]; \

@@ -494,6 +494,89 @@ impl Runtime {
         }
         Ok(())
     }
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(in crate::native_metal) fn benchmark_gate_exchange(
+        &self,
+        b: &CoreBlock,
+        candidates: &[(&str, &ComputePipelineState, u64)],
+        m: u32,
+    ) -> Result<()> {
+        ensure!(
+            b.ready && !b.compact && m > 0 && m <= b.tokens,
+            "retained activation required"
+        );
+        let h = self.half_workspace(b)?;
+        let scales = &b
+            .weight_scales
+            .as_ref()
+            .context("packed weights required")?[2];
+        self.dispatch(
+            &self.core.half_fragment_pack,
+            &[&b.h2, &h.a, &h.sa],
+            Shape { m, n: 0, k: H },
+            groups(m.div_ceil(64), 1),
+            256,
+        )?;
+        let reference = self.buffer((m * F * 2) as usize)?;
+        let output = self.buffer((m * F * 2) as usize)?;
+        let current = self
+            .core
+            .fragment_gate
+            .as_ref()
+            .context("current fused gate required")?;
+        let run = |p: &ComputePipelineState, threads: u64, out: &Buffer| -> Result<(f64, f64)> {
+            objc::rc::autoreleasepool(|| {
+                let start = Instant::now();
+                let cb = self
+                    .queue
+                    .new_command_buffer()
+                    .context("Metal command allocation failed")?;
+                Self::encode(
+                    &cb,
+                    p,
+                    &[&h.a, &b.weights[2], out, &self.silu_table, &h.sa, scales],
+                    Shape { m, n: F, k: H },
+                    groups(F / 64, m.div_ceil(64)),
+                    threads,
+                );
+                cb.commit();
+                cb.wait_until_completed();
+                ensure!(
+                    cb.status() == MTLCommandBufferStatus::Completed,
+                    "gate exchange: {}",
+                    Self::command_error(&cb)
+                );
+                let (a, z) = cb.gpu_times();
+                Ok(((z - a) * 1000., start.elapsed().as_secs_f64() * 1000.))
+            })
+        };
+        run(current, 128, &reference)?;
+        for round in 0..6 {
+            for j in 0..=candidates.len() {
+                let i = if round % 2 == 0 {
+                    j
+                } else {
+                    candidates.len() - j
+                };
+                let (name, p, threads) = if i == 0 {
+                    ("current", current, 128)
+                } else {
+                    candidates[i - 1]
+                };
+                let (gpu_ms, wall_ms) = run(p, threads, &output)?;
+                ensure!(
+                    read_words(&reference) == read_words(&output),
+                    "{name} changed output"
+                );
+                println!(
+                    "{}",
+                    serde_json::json!({"route":name,"rows":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as u64*u64::from(F)})
+                );
+            }
+        }
+        Ok(())
+    }
+
     #[cfg(feature = "native-gemm-tuning")]
     pub fn half_range(&self, b: &mut CoreBlock) -> Result<serde_json::Value> {
         self.run_core_block(b)?;
