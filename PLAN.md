@@ -118,6 +118,14 @@ credential pattern found in reachable history; scan is not exhaustive.
 Remaining: current 8MP/BF16 and Q4 Low Memory generation, GUI/refinement,
 and final release approval. [QA](assets/independent-metal-v01-qa.json).
 
+## Current work: Metal-only UI and release regression
+
+Remove unreachable MLX/edit paths from the HTTP job layer while retaining
+explicit rejection of unsupported requests. Preserve generation, custom
+controls, gallery and saved-latent refinement. Verify actual 8MP Q4 Fast
+on the native SDK binding against the prior output, test HTTP behavior
+and package prerequisites. Keep the repo private pending approval.
+
 ## Next performance work
 
 Prioritize reductions in intermediate memory traffic and major DiT
