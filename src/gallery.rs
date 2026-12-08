@@ -194,9 +194,6 @@ impl Gallery {
         format.validate(&record.path)?;
         Ok((record.path, format))
     }
-    pub(crate) fn image(&self, id: &str) -> Result<PathBuf> {
-        self.file(id).map(|(path, _)| path)
-    }
 
     pub(crate) fn native_latent(&self, id: &str) -> Result<(PathBuf, u32, u32)> {
         let record = self.entry(id)?;
@@ -432,7 +429,7 @@ mod tests {
         );
         assert_eq!(fs::read_dir(gallery.image_dir())?.count(), 0);
         let id = gallery.import_image(&bytes[..], "png", Some("画像.png"), 1024)?;
-        assert_eq!(fs::read(gallery.image(&id)?)?, bytes);
+        assert_eq!(fs::read(gallery.file(&id)?.0)?, bytes);
         assert_eq!(gallery.list()?[0].name, "画像.png");
         Ok(())
     }

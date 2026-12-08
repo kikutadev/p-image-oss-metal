@@ -54,7 +54,7 @@ fn read_json<T: serde::de::DeserializeOwned>(r: &mut Request) -> Result<T> {
     ensure!(bytes.len() as u64 <= MAX, "request too large");
     Ok(serde_json::from_slice(&bytes)?)
 }
-fn handle(mut r: Request, gallery: &Gallery, job: &Job, host: &str, native: bool) {
+fn handle(mut r: Request, gallery: &Gallery, job: &Job, host: &str) {
     if value(&r, "Host").as_deref() != Some(host) {
         fail(r, 403, "local host required");
         return;
@@ -125,14 +125,14 @@ fn handle(mut r: Request, gallery: &Gallery, job: &Job, host: &str, native: bool
             200,
             json!({"engine":"metal","image_edit":false,"latent_refine":true,"model_setup":true}),
         ),
-        "/api/presets" if native => send(
+        "/api/presets" => send(
             r,
             200,
             "application/json",
             include_str!("../../assets/native-presets.json"),
         ),
-        "/api/benchmarks" if native => send(r, 200, "application/json", BENCHMARKS),
-        "/api/models" => match jobs::models(native) {
+        "/api/benchmarks" => send(r, 200, "application/json", BENCHMARKS),
+        "/api/models" => match jobs::models() {
             Ok(v) => json_response(r, 200, v),
             Err(e) => fail(r, 500, e),
         },
@@ -149,7 +149,7 @@ fn handle(mut r: Request, gallery: &Gallery, job: &Job, host: &str, native: bool
         }
     }
 }
-pub(crate) fn run(args: &[String], native: bool) -> Result<()> {
+pub(crate) fn run(args: &[String]) -> Result<()> {
     let mut port = 7868u16;
     let mut open = true;
     let mut it = args.iter();
@@ -174,14 +174,14 @@ pub(crate) fn run(args: &[String], native: bool) -> Result<()> {
     if open {
         let _ = Command::new("open").arg(&url).status();
     }
-    let job = Job::new(native);
+    let job = Job::new();
     // Bound simultaneous handlers, while keeping image transfers separate from
     // the inference child. The gallery root is resolved just once.
     thread::scope(|scope| {
         for _ in 0..8 {
             scope.spawn(|| {
                 for r in server.incoming_requests() {
-                    handle(r, &gallery, &job, &host, native);
+                    handle(r, &gallery, &job, &host);
                 }
             });
         }

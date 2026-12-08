@@ -22,30 +22,19 @@ pub enum Model {
     #[default]
     Q4,
     Bf16,
-    #[serde(rename = "q4-g128")]
-    Q4G128,
 }
 impl Model {
-    pub const ALL: [Self; 3] = [Self::Q4, Self::Bf16, Self::Q4G128];
+    pub const ALL: [Self; 2] = [Self::Q4, Self::Bf16];
     pub fn name(self) -> &'static str {
         match self {
             Self::Q4 => "q4",
             Self::Bf16 => "bf16",
-            Self::Q4G128 => "q4-g128",
         }
     }
     pub fn group(self) -> Option<i32> {
         match self {
             Self::Q4 => Some(64),
             Self::Bf16 => None,
-            Self::Q4G128 => Some(128),
-        }
-    }
-    pub fn from_group(group: i32) -> Result<Self> {
-        match group {
-            64 => Ok(Self::Q4),
-            128 => Ok(Self::Q4G128),
-            _ => bail!("group must be 64 or 128"),
         }
     }
 }
@@ -55,8 +44,7 @@ impl FromStr for Model {
         match s {
             "q4" => Ok(Self::Q4),
             "bf16" => Ok(Self::Bf16),
-            "q4-g128" => Ok(Self::Q4G128),
-            _ => bail!("unknown model {s}; choose q4, bf16 or q4-g128"),
+            _ => bail!("unknown model {s}; choose q4 or bf16"),
         }
     }
 }
@@ -83,7 +71,6 @@ impl ModelLayout {
                 .comfy()
                 .join("diffusion_models/p-image-oss_bf16.safetensors"),
             Model::Q4 => self.root.join("dit-q4"),
-            Model::Q4G128 => self.root.join("dit-q4-g128"),
         }
     }
     pub fn installed(&self, model: Model) -> Result<()> {
@@ -178,10 +165,7 @@ mod tests {
     #[test]
     fn layout_and_model_names() {
         let layout = ModelLayout::new("models");
-        assert_eq!(
-            layout.checkpoint(Model::Q4G128),
-            Path::new("models/dit-q4-g128")
-        );
+        assert!("q4-g128".parse::<Model>().is_err());
         assert_eq!(
             layout.checkpoint(Model::Bf16),
             Path::new("models/source/comfy/diffusion_models/p-image-oss_bf16.safetensors")

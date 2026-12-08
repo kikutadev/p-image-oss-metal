@@ -5,7 +5,7 @@ const state = {
   entries: [],
   byId: new Map(),
   selected: null,
-  draft: { operation: "generate", input: null, refs: [] },
+  draft: { operation: "generate", input: null },
   job: { state: "idle", message: "" },
   submitting: false,
   submissionVersion: 0,
@@ -17,14 +17,10 @@ const state = {
   modelBusy: false,
   modelSignature: "",
   modelError: "",
-  engine: "metal",
-  modelSetup: true,
-  latentRefine:false,
   benchmarkData:null,
 };
 const operationLabels = {
   generate: ["Create", "Generate"],
-  edit: ["Edit image", "Edit"],
   refine: ["Upscale / Refine", "Refine"],
 };
 const findImage = (id) => state.byId.get(id);
@@ -34,7 +30,6 @@ const notify = (message) => {
 };
 
 async function api(url, options = {}) {
-  if (window.PImagePreview) return window.PImagePreview(url, options);
   const response = await fetch(url, {
     ...options,
     headers: { "X-P-Image-Local": "1", ...(options.headers || {}) },
@@ -98,7 +93,6 @@ async function refresh() {
       state.byId = new Map(next.map((e) => [e.id, e]));
       state.signature = signature;
       render();
-      renderRefs();
       if ($("#detail").open) {
         updateRecipeActions(state.selected);
         renderLineage(state.selected);
@@ -221,9 +215,8 @@ function detectPreset(){
 }
 function refreshConfiguration(){
   const panel=$("#configuration-summary");
-  panel.hidden=state.engine!=="metal";
-  $("#preset-panel").hidden=panel.hidden;
-  if(panel.hidden)return;
+  panel.hidden=false;
+  $("#preset-panel").hidden=false;
   let preset=selectedPreset();
   if(preset&&!sameSettings(preset,currentNativeSettings())){
     $("#preset").value="custom";preset=undefined;
@@ -342,48 +335,35 @@ function renderBenchmarks(){
   }
 }
 function syncMetal() {
-  const native=state.engine==="metal", bf16=$("#model").value==="bf16";
-  $("#metal-settings").hidden=!native||Boolean(selectedPreset());
-  $("#checked-attention").disabled=!native || !bf16;
-  $("#q4-preparation").disabled=!native || $("#model").value!=="q4" || $("#profile").value!=="fast";
+  const bf16=$("#model").value==="bf16";
+  $("#metal-settings").hidden=Boolean(selectedPreset());
+  $("#checked-attention").disabled=!bf16;
+  $("#q4-preparation").disabled=$("#model").value!=="q4" || $("#profile").value!=="fast";
   if($("#q4-preparation").disabled)$("#q4-preparation").value="direct";
   const resident=Number($("#resident-blocks").value)||0;
   const singleRefine=state.draft.operation==="refine" && Number($("#steps").value)<=1;
   if(singleRefine)$("#resident-blocks").value=0;
-  $("#reuse-step").disabled=!native || !bf16 || state.draft.operation!=="generate" || Number($("#resident-blocks").value)>0;
+  $("#reuse-step").disabled=!bf16 || state.draft.operation!=="generate" || Number($("#resident-blocks").value)>0;
   $("#reuse-limit").disabled=$("#reuse-step").disabled || !$("#reuse-step").value;
-  if(!bf16 || !native) $("#checked-attention").checked=false;
+  if(!bf16) $("#checked-attention").checked=false;
   if($("#reuse-step").disabled){
     $("#reuse-step").value="";
     $("#reuse-limit").value="";
   }
-  $("#resident-blocks").disabled=!native || singleRefine || Boolean($("#reuse-step").value);
+  $("#resident-blocks").disabled=singleRefine || Boolean($("#reuse-step").value);
   $("#resident-cost").textContent=resident && !singleRefine ? "About "+(resident*770725376/1073741824).toFixed(2)+" GiB additional weight capacity; not a measured whole-request peak." : "Streaming weights (no resident cache).";
   refreshConfiguration();
 }
-async function initCapabilities(){
-  const caps=await api("/api/capabilities");
-  state.engine=caps.engine;
-  state.modelSetup=caps.model_setup;
-  state.latentRefine=Boolean(caps.latent_refine);
-  $("#benchmarks-open").hidden=state.engine!=="metal";
-  if(state.engine==="metal"){
-    try{
-      [state.benchmarkData,state.presets]=await Promise.all([api("/api/benchmarks"),api("/api/presets")]);
-      const models=await api("/api/models").catch(()=>[]);
-      state.defaultPreset=models.some(m=>m.model==="bf16"&&m.installed)?"bf16":models.some(m=>m.model==="q4"&&m.installed)?"q4-low-memory":"bf16";
-      syncPresetOptions(state.defaultPreset);
-      if(selectedPreset())setPerformance(selectedPreset().settings);
-    }catch(e){notify("Benchmark data: "+e.message);}
-
-  }
+async function initSettings(){
+  try {
+    [state.benchmarkData,state.presets]=await Promise.all([api("/api/benchmarks"),api("/api/presets")]);
+    const models=await api("/api/models").catch(()=>[]);
+    state.defaultPreset=models.some(m=>m.model==="bf16"&&m.installed)?"bf16":models.some(m=>m.model==="q4"&&m.installed)?"q4-low-memory":"bf16";
+    syncPresetOptions(state.defaultPreset);
+    if(selectedPreset())setPerformance(selectedPreset().settings);
+  }catch(e){notify("Benchmark data: "+e.message);}
   $("#engine-label").textContent="Rust / Metal";
-  $("#edit").hidden=$("#refine").hidden=!caps.image_edit;
-  if(state.engine==="metal"){
-    $("#model option[value='q4-g128']").remove();
-    $("#model-setup-note").textContent="Install BF16 or convert G64 Q4 locally after accepting the model license. Q4 setup retains the original BF16 checkpoint.";
-
-  }
+  $("#model-setup-note").textContent="Install BF16 or convert G64 Q4 locally after accepting the model license. Q4 setup retains the original BF16 checkpoint.";
   syncMetal();
 }
 
@@ -394,11 +374,7 @@ function show(entry) {
   $("#detail-media").replaceChildren(image(entry, true));
   const m = entry.metadata || {};
   $("#detail-prompt").textContent = m.prompt || "";
-  if(state.engine==="metal"){
-    $("#edit").hidden=true;
-    $("#refine").hidden=!(state.latentRefine && m.engine==="metal" && m.has_latent);
-    $("#refine").textContent="Upscale / Refine";
-  }
+  $("#refine").hidden=!(m.engine==="metal" && m.has_latent);
   $("#detail-meta").textContent = [
     m.width && m.height ? m.width + " × " + m.height : null,
     m.model,
@@ -433,23 +409,12 @@ function updateRecipeActions(entry) {
 
 function recipeAvailable(entry) {
   const m = entry.metadata || {};
-  if (!m.prompt) return false;
-  if(state.engine==="metal"){
-    const op=m.recipe?.operation || m.operation || "generate";
-    if(op!=="generate" && !(op==="refine" && state.latentRefine && findImage(m.recipe?.input)?.metadata?.has_latent)) return false;
-  }
-  if (m.engine && m.engine!==state.engine) return false;
-  if (!m.recipe)
-    return m.operation === "generate" || (!m.operation && !m.reference_count);
+  if (!m.prompt || (m.engine && m.engine !== "metal")) return false;
   const r = m.recipe;
-  if (
-    !["generate", "edit", "refine"].includes(r.operation) ||
-    (r.operation !== "generate" && !r.input)
-  )
-    return false;
-  return [r.input, ...(r.refs || [])]
-    .filter(Boolean)
-    .every((id) => state.byId.has(id));
+  if (!r) return m.operation === "generate" || (!m.operation && !m.reference_count);
+  if ((r.refs || []).length || r.reference_area || r.vision_area) return false;
+  if (r.operation === "generate") return !r.input;
+  return r.operation === "refine" && Boolean(findImage(r.input)?.metadata?.has_latent);
 }
 
 function renderLineage(entry) {
@@ -527,56 +492,18 @@ function applySettings(entry, { size = true, seed = true } = {}) {
   if (size && m.width && m.height) applySize(m.width, m.height);
   if (seed && m.seed != null) $("#seed").value = String(m.seed);
 }
-function renderRefs() {
-  const { draft } = state;
-  const list = $("#ref-list"),
-    picker = $("#ref-picker");
-  list.replaceChildren(
-    ...draft.refs.map((entry, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.title = "Remove reference";
-      button.append(image(entry));
-      const x = document.createElement("span");
-      x.textContent = "×";
-      button.append(x);
-      button.onclick = () => {
-        draft.refs = draft.refs.filter((_, i) => i !== index);
-        renderRefs();
-      };
-      return button;
-    }),
-  );
-  picker.replaceChildren(
-    new Option("Select an image…", ""),
-    ...state.entries
-      .filter(
-        (e) =>
-          e.id !== draft.input?.id && !draft.refs.some((r) => r.id === e.id),
-      )
-      .map((e) => new Option(label(e).slice(0, 65), e.id)),
-  );
-  picker.disabled = draft.refs.length >= (draft.operation === "edit" ? 7 : 8);
-}
-
 function compose(operation = "generate", entry = null) {
   state.draft = {
     operation,
     input: operation === "generate" ? null : entry,
-    refs: [],
   };
   state.jobError = "";
-  $("#additional").hidden = operation === "generate" || state.engine==="metal";
-  renderRefs();
   $("#composer").hidden = false;
   $("#composer-title").textContent = operationLabels[operation][0];
   $("#submit").textContent = operationLabels[operation][1];
   $("#reference").hidden = !state.draft.input;
   $("#reference").replaceChildren(...(state.draft.input ? [image(entry)] : []));
   $("#steps-label").hidden = operation !== "refine";
-  document
-    .querySelectorAll(".reference-setting")
-    .forEach((n) => (n.hidden = operation === "generate" || state.engine==="metal"));
   $("#attention-staging").value="auto";
   $("#resident-blocks").value=0;
   $("#q4-preparation").value="direct";
@@ -588,18 +515,16 @@ function compose(operation = "generate", entry = null) {
   $("#reuse-limit").value="";
   syncMetal();
   $("#steps").value = 1;
-  $("#reference-area").value = "";
-  $("#vision-area").value = "";
   $("#experimental").checked = false;
   $("#advanced").open = false;
   $("#size").value = "";
-  $("#scale").value = state.engine==="metal"?"1":"2";
+  $("#scale").value = "1";
   $("#seed").value = "";
   syncSize();
   $("#prompt").value =
-    operation === "edit" ? "" : entry?.metadata?.prompt || "";
+    entry?.metadata?.prompt || "";
   if (entry) applySettings(entry, { size: false, seed: false });
-  else if(state.engine==="metal")choosePreset(state.defaultPreset||"bf16");
+  else choosePreset(state.defaultPreset||"bf16");
   $("#detail").close();
   syncMetal();
   updateJob();
@@ -621,19 +546,13 @@ function replay(entry) {
   const input = findImage(r.input) || null;
   compose(r.operation, input);
   $("#prompt").value = m.prompt;
-  state.draft.refs = (r.refs || []).map((id) => findImage(id));
-  renderRefs();
   applySettings(entry);
   $("#steps").value = r.steps || 1;
-  $("#reference-area").value = r.reference_area ?? "";
-  $("#vision-area").value = r.vision_area ?? "";
   $("#experimental").checked = Boolean(
     r.experimental_16mp || (!m.recipe && m.width * m.height > 2912 * 2912),
   );
   $("#advanced").open = Boolean(
-    r.reference_area ||
-      r.vision_area ||
-      r.experimental_16mp ||
+    r.experimental_16mp ||
       (r.steps > 1 && r.operation === "refine"),
   );
 }
@@ -677,14 +596,13 @@ function renderModels() {
         title = document.createElement("strong"),
         status = document.createElement("small");
       title.textContent =
-        { q4: "Q4", bf16: "BF16", "q4-g128": "Q4 G128" }[model.model] ||
+        { q4: "Q4", bf16: "BF16" }[model.model] ||
         model.model;
       status.textContent = model.installed ? "Installed" : "Not installed";
       info.append(title, status);
       row.append(info);
       const b = document.createElement("button");
       b.textContent = model.installed ? "Verify" : "Install";
-      b.hidden=!state.modelSetup;
       b.disabled =
         state.modelBusy ||
         state.job.state === "running" ||
@@ -762,16 +680,15 @@ async function submit(event) {
   state.jobError = "";
   updateJob();
   try {
-    const { operation, input, refs } = state.draft;
-    const preset=state.engine==="metal"?selectedPreset()?.id:undefined;
-    const customMetal=state.engine==="metal"&&!preset;
+    const { operation, input } = state.draft;
+    const preset=selectedPreset()?.id;
+    const customMetal=!preset;
     await api("/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         operation,
         input: input?.id,
-        refs: refs.map((e) => e.id),
         prompt: $("#prompt").value,
         model: $("#model").value,
         profile: $("#profile").value,
@@ -787,14 +704,6 @@ async function submit(event) {
         reuse_max_rel_l2: customMetal && $("#reuse-step").value && $("#reuse-limit").value!=="" ? Number($("#reuse-limit").value) : undefined,
         size: selectedSize(),
         steps: operation === "refine" ? Number($("#steps").value) : undefined,
-        reference_area:
-          state.engine!=="metal" && operation !== "generate" && $("#reference-area").value
-            ? Number($("#reference-area").value)
-            : undefined,
-        vision_area:
-          state.engine!=="metal" && operation !== "generate" && $("#vision-area").value
-            ? Number($("#vision-area").value)
-            : undefined,
         experimental_16mp: $("#experimental").checked,
         seed: $("#seed").value,
         scale: Number($("#scale").value),
@@ -878,13 +787,6 @@ async function poll() {
   }
 }
 
-$("#ref-picker").onchange = (event) => {
-  const entry = findImage(event.target.value);
-  if (entry) {
-    state.draft.refs.push(entry);
-    renderRefs();
-  }
-};
 $("#create").onclick = $("#empty-create").onclick = () => {
   if (state.job.state === "running" || state.submitting) {
     if (state.job.kind === "model") {
@@ -903,7 +805,6 @@ $("#close-detail").onclick = () => $("#detail").close();
 $("#detail").addEventListener("close", () =>
   $("#detail-media").replaceChildren(),
 );
-$("#edit").onclick = () => compose("edit", state.selected);
 $("#refine").onclick = () => compose("refine", state.selected);
 $("#reuse").onclick = () => reuse(state.selected);
 $("#replay").onclick = () => replay(state.selected);
@@ -943,4 +844,4 @@ $("#profile").onchange=syncMetal;
 $("#resident-blocks").onchange=syncMetal;
 $("#steps").onchange=syncMetal;
 $("#reuse-step").onchange=syncMetal;
-initCapabilities().catch(e=>notify(e.message)).finally(poll);
+initSettings().catch(e=>notify(e.message)).finally(poll);

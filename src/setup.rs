@@ -96,7 +96,7 @@ pub fn command(args: &[String]) -> Result<()> {
             _ => bail!("unknown setup option {arg}"),
         }
     }
-    ensure!(model != Model::Q4G128, "only BF16 and Q4 G64 are supported");
+
     ensure!(
         verify != accepted,
         "choose --verify-only or read the publisher licenses and pass --accept-license (https://huggingface.co/PrunaAI/P-Image-OSS/blob/e6030847022639fea1ca0a52cf7f945ba5ae8d07/LICENSE)"

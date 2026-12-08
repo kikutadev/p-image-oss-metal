@@ -242,7 +242,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
         !refine || reuse.is_none(),
         "residual reuse requires text-to-image generation"
     );
-    ensure!(model != Model::Q4G128, "Metal supports BF16 and G64 Q4");
+
     ensure!(
         matches!(profile.as_str(), "balanced" | "fast"),
         "choose balanced or fast"
@@ -402,7 +402,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     if let Some(max) = threshold {
         env.push(("P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2", max.to_string()));
     }
-    let metadata = json!({"engine":"metal","preset":preset,"operation":if refine{"refine"}else{"generate"},"model":model.name(),"profile":profile,"prompt":prompt,"seed":seed.to_string(),"width":w,"height":h,"has_latent":save_latent,"vae_overlap":vae_overlap,"vae_batch":vae_batch,"vae_precision":vae_precision,"checked_attention":checked,"attention_staging":attention_staging,"resident_blocks":resident_blocks,"q4_preparation":q4_preparation,"reuse_step":reuse,"reuse_max_rel_l2":threshold,"recipe":{"operation":if refine{"refine"}else{"generate"},"input":parent,"refs":[],"steps":if refine{steps}else{8},"experimental_16mp":experimental}});
+    let metadata = json!({"engine":"metal","preset":preset,"operation":if refine{"refine"}else{"generate"},"model":model.name(),"profile":profile,"prompt":prompt,"seed":seed.to_string(),"width":w,"height":h,"has_latent":save_latent,"vae_overlap":vae_overlap,"vae_batch":vae_batch,"vae_precision":vae_precision,"checked_attention":checked,"attention_staging":attention_staging,"resident_blocks":resident_blocks,"q4_preparation":q4_preparation,"reuse_step":reuse,"reuse_max_rel_l2":threshold,"recipe":{"operation":if refine{"refine"}else{"generate"},"input":parent,"steps":if refine{steps}else{8},"experimental_16mp":experimental}});
     Ok(PublicRender {
         args,
         metadata,

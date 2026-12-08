@@ -61,7 +61,7 @@ pub(super) struct GenerationRequest {
     experimental_16mp: bool,
 }
 impl GenerationRequest {
-    fn arguments(self, gallery: &Gallery, native: bool) -> Result<Vec<String>> {
+    fn arguments(self, gallery: &Gallery) -> Result<Vec<String>> {
         let op = self.operation;
         ensure!(
             !self.prompt.trim().is_empty() && self.prompt.len() <= 16384,
@@ -72,7 +72,6 @@ impl GenerationRequest {
             "invalid profile"
         );
         if let Some(id) = &self.preset {
-            ensure!(native, "presets require Metal");
             let defs: Vec<Value> =
                 serde_json::from_str(include_str!("../../assets/native-presets.json"))?;
             let def = defs
@@ -100,50 +99,21 @@ impl GenerationRequest {
                 "preset conflicts with individual performance options"
             );
         }
-        if native {
-            ensure!(
-                op != Operation::Edit
-                    && (op == Operation::Refine) == self.input.is_some()
-                    && self.refs.is_empty()
-                    && self.reference_area.is_none()
-                    && self.vision_area.is_none(),
-                "Metal supports text-to-image and saved-latent refinement; no image references"
-            );
-            ensure!(
-                self.model != Model::Q4G128,
-                "Metal supports BF16 and G64 Q4"
-            );
-        } else {
-            ensure!(
-                !self.checked_attention
-                    && self.reuse_step.is_none()
-                    && self.reuse_max_rel_l2.is_none()
-                    && self.vae_overlap.is_none()
-                    && self.vae_batch.is_none()
-                    && self.vae_precision.is_none()
-                    && self.attention_staging.is_none()
-                    && self.q4_preparation.is_none()
-                    && self.resident_blocks.is_none(),
-                "native options require Metal"
-            );
-        }
+        ensure!(
+            op != Operation::Edit
+                && (op == Operation::Refine) == self.input.is_some()
+                && self.refs.is_empty()
+                && self.reference_area.is_none()
+                && self.vision_area.is_none(),
+            "Metal supports text-to-image and saved-latent refinement; no image references"
+        );
+
         let mut args = vec![op.name().to_owned()];
         if op != Operation::Generate {
             let id = self.input.as_deref().context("select an image")?;
-            if native {
-                // Resolve only registered IDs inside the child; no raw client path.
-
-                gallery.native_latent(id)?;
-                args.push(id.to_owned());
-            } else {
-                args.push(
-                    gallery
-                        .image(id)?
-                        .into_os_string()
-                        .into_string()
-                        .map_err(|_| anyhow::anyhow!("invalid image path"))?,
-                );
-            }
+            // Resolve only a registered latent ID; never accept a client path.
+            gallery.native_latent(id)?;
+            args.push(id.to_owned());
         }
         args.push(self.prompt);
         if let Some(id) = self.preset {
@@ -169,24 +139,6 @@ impl GenerationRequest {
             ensure!((0.5..=4.).contains(&scale), "invalid scale");
             args.extend(["--scale".into(), scale.to_string()]);
         }
-        ensure!(
-            op != Operation::Generate || self.refs.is_empty(),
-            "references require edit or refine"
-        );
-        ensure!(
-            self.refs.len() + usize::from(op == Operation::Edit) <= 8,
-            "at most eight references"
-        );
-        for id in self.refs {
-            args.extend([
-                "--ref".into(),
-                gallery
-                    .image(&id)?
-                    .into_os_string()
-                    .into_string()
-                    .map_err(|_| anyhow::anyhow!("invalid reference path"))?,
-            ]);
-        }
         if let Some(seed) = self.seed.filter(|s| !s.is_empty()) {
             args.extend(["--seed".into(), seed.parse::<u64>()?.to_string()]);
         }
@@ -197,24 +149,10 @@ impl GenerationRequest {
             );
             args.extend(["--steps".into(), steps.to_string()]);
         }
-        for (flag, area) in [
-            ("--reference-area", self.reference_area),
-            ("--vision-area", self.vision_area),
-        ] {
-            if let Some(area) = area {
-                ensure!(
-                    op != Operation::Generate && (65536..=8 * 1024 * 1024).contains(&area),
-                    "invalid reference pixel budget"
-                );
-                args.extend([flag.into(), area.to_string()]);
-            }
-        }
         if self.experimental_16mp {
             args.push("--experimental-16mp".into());
         }
-        if native {
-            args.push("--save-latent".into());
-        }
+        args.push("--save-latent".into());
         ensure!(
             op == Operation::Generate || self.reuse_step.is_none(),
             "residual reuse requires generation"
@@ -287,12 +225,11 @@ pub(super) struct SetupRequest {
     accept_license: bool,
 }
 
-pub(super) fn models(native: bool) -> Result<Value> {
+pub(super) fn models() -> Result<Value> {
     let layout = p_image_oss_metal::model::ModelLayout::new(p_image_oss_metal::model::model_dir()?);
     Ok(serde_json::json!(
         Model::ALL
             .into_iter()
-            .filter(|m| !native || *m != Model::Q4G128)
             .map(|model| serde_json::json!({
                 "model":model.name(),"installed":layout.installed(model).is_ok()
             }))
@@ -324,21 +261,18 @@ struct Active {
 }
 
 #[derive(Clone)]
-pub(super) struct Job(Arc<Mutex<Active>>, bool);
+pub(super) struct Job(Arc<Mutex<Active>>);
 impl Job {
-    pub(super) fn new(native: bool) -> Self {
-        Self(
-            Arc::new(Mutex::new(Active {
-                snapshot: Snapshot {
-                    state: State::Idle,
-                    message: String::new(),
-                    result: None,
-                    kind: "render",
-                },
-                cancel: false,
-            })),
-            native,
-        )
+    pub(super) fn new() -> Self {
+        Self(Arc::new(Mutex::new(Active {
+            snapshot: Snapshot {
+                state: State::Idle,
+                message: String::new(),
+                result: None,
+                kind: "render",
+            },
+            cancel: false,
+        })))
     }
     pub(super) fn snapshot(&self) -> Snapshot {
         self.0.lock().unwrap().snapshot.clone()
@@ -351,7 +285,7 @@ impl Job {
         }
     }
     pub(super) fn launch(&self, request: GenerationRequest, gallery: &Gallery) -> Result<()> {
-        self.launch_args(request.arguments(gallery, self.1)?, "render")
+        self.launch_args(request.arguments(gallery)?, "render")
     }
     pub(super) fn setup(&self, request: SetupRequest) -> Result<()> {
         let mode = if request.verify {
@@ -502,30 +436,18 @@ mod tests {
         };
         assert!(
             request(r#","seed":"18446744073709551615""#)?
-                .arguments(&gallery, false)?
+                .arguments(&gallery)?
                 .contains(&u64::MAX.to_string())
         );
-        assert!(
-            request(r#","refs":["bad"]"#)?
-                .arguments(&gallery, false)
-                .is_err()
-        );
-        assert!(
-            request(r#","seed":"no""#)?
-                .arguments(&gallery, false)
-                .is_err()
-        );
-        assert!(
-            request(r#","steps":2"#)?
-                .arguments(&gallery, false)
-                .is_err()
-        );
+        assert!(request(r#","refs":["bad"]"#)?.arguments(&gallery).is_err());
+        assert!(request(r#","seed":"no""#)?.arguments(&gallery).is_err());
+        assert!(request(r#","steps":2"#)?.arguments(&gallery).is_err());
         assert!(
             request(r#","experimental_16mp":true"#)?
-                .arguments(&gallery, false)?
+                .arguments(&gallery)?
                 .contains(&"--experimental-16mp".to_owned())
         );
-        let job = Job::new(false);
+        let job = Job::new();
         assert!(
             job.setup(SetupRequest {
                 model: Model::Q4,
@@ -534,47 +456,33 @@ mod tests {
             })
             .is_err()
         );
-        assert!(
-            request(r#","checked_attention":true"#)?
-                .arguments(&gallery, false)
-                .is_err()
-        );
-        let speed = request(r#","preset":"q4-fast""#)?.arguments(&gallery, true)?;
+        let speed = request(r#","preset":"q4-fast""#)?.arguments(&gallery)?;
         assert!(speed.windows(2).any(|x| x == ["--preset", "q4-fast"]));
         assert!(!speed.contains(&"--profile".into()));
         assert!(
             request(r#","preset":"q4-low-memory""#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
         let compact: GenerationRequest = serde_json::from_str(
             r#"{"operation":"generate","prompt":"tree","model":"q4","profile":"balanced","preset":"q4-low-memory"}"#,
         )?;
-        let preset = compact.arguments(&gallery, true)?;
+        let preset = compact.arguments(&gallery)?;
         assert!(
             preset
                 .windows(2)
                 .any(|x| x == ["--preset", "q4-low-memory"])
         );
         assert!(!preset.contains(&"--model".into()));
-        assert!(
-            request(r#","preset":"bf16""#)?
-                .arguments(&gallery, true)
-                .is_err()
-        );
+        assert!(request(r#","preset":"bf16""#)?.arguments(&gallery).is_err());
         assert!(
             request(r#","preset":"q4-fast","vae_batch":4"#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
-        assert!(
-            request(r#","preset":"q4-fast""#)?
-                .arguments(&gallery, false)
-                .is_err()
-        );
-        let fused = request(r#","q4_preparation":"fused""#)?.arguments(&gallery, true)?;
+        let fused = request(r#","q4_preparation":"fused""#)?.arguments(&gallery)?;
         assert!(fused.windows(2).any(|x| x == ["--q4-preparation", "fused"]));
-        let fragment = request(r#","q4_preparation":"fragment""#)?.arguments(&gallery, true)?;
+        let fragment = request(r#","q4_preparation":"fragment""#)?.arguments(&gallery)?;
         assert!(
             fragment
                 .windows(2)
@@ -582,20 +490,20 @@ mod tests {
         );
         assert!(
             request(r#","q4_preparation":"bad""#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
         assert!(
             request(r#","preset":"q4-fast","q4_preparation":"fused""#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
-        let native = request(r#","checked_attention":true"#)?.arguments(&gallery, true)?;
+        let native = request(r#","checked_attention":true"#)?.arguments(&gallery)?;
         assert!(native.contains(&"--checked-attention".to_owned()));
-        let options = request(r#","vae_overlap":32,"vae_batch":8"#)?.arguments(&gallery, true)?;
+        let options = request(r#","vae_overlap":32,"vae_batch":8"#)?.arguments(&gallery)?;
         assert!(options.windows(2).any(|v| v == ["--vae-overlap", "32"]));
         assert!(options.windows(2).any(|v| v == ["--vae-batch", "8"]));
-        let precision = request(r#","vae_precision":"half8""#)?.arguments(&gallery, true)?;
+        let precision = request(r#","vae_precision":"half8""#)?.arguments(&gallery)?;
         assert!(
             precision
                 .windows(2)
@@ -603,11 +511,11 @@ mod tests {
         );
         assert!(
             request(r#","vae_precision":"bad""#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
-        let args = request(r#","attention_staging":"wide","resident_blocks":4"#)?
-            .arguments(&gallery, true)?;
+        let args =
+            request(r#","attention_staging":"wide","resident_blocks":4"#)?.arguments(&gallery)?;
         assert!(
             args.windows(2)
                 .any(|v| v == ["--attention-staging", "wide"])
@@ -615,34 +523,25 @@ mod tests {
         assert!(args.windows(2).any(|v| v == ["--resident-blocks", "4"]));
         assert!(
             request(r#","resident_blocks":4,"reuse_step":3"#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
         assert!(
             request(r#","resident_blocks":17"#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
 
         assert!(
             request(r#","vae_overlap":16"#)?
-                .arguments(&gallery, true)
+                .arguments(&gallery)
                 .is_err()
         );
-        assert!(
-            request(r#","vae_batch":33"#)?
-                .arguments(&gallery, true)
-                .is_err()
-        );
-        assert!(
-            request(r#","vae_overlap":32"#)?
-                .arguments(&gallery, false)
-                .is_err()
-        );
+        assert!(request(r#","vae_batch":33"#)?.arguments(&gallery).is_err());
         assert!(native.contains(&"--save-latent".to_owned()));
         assert!(
             request(r#","reuse_step":3,"reuse_max_rel_l2":0.08"#)?
-                .arguments(&gallery, true)?
+                .arguments(&gallery)?
                 .contains(&"--reuse-step".to_owned())
         );
 
@@ -662,16 +561,12 @@ mod tests {
             let request: GenerationRequest = serde_json::from_value(
                 serde_json::json!({"operation":"refine","prompt":"tree","model":"bf16","profile":"fast","input":id,"steps":1,"scale":1.0}),
             )?;
-            let args = request.arguments(&gallery, true)?;
+            let args = request.arguments(&gallery)?;
             assert_eq!(&args[..3], &["refine", &id, "tree"]);
             assert!(args.contains(&"--save-latent".to_owned()));
         }
 
-        assert!(
-            request(r#","refs":["bad"]"#)?
-                .arguments(&gallery, true)
-                .is_err()
-        );
+        assert!(request(r#","refs":["bad"]"#)?.arguments(&gallery).is_err());
         job.cancel();
         assert_eq!(job.snapshot().state, State::Idle);
         Ok(())

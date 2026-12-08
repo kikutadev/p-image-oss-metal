@@ -189,12 +189,10 @@ h2 {
 small,
 #job,
 #model-job,
-#preview-notice,
 #notice,
 .subtle {
   color: var(--muted);
 }
-#preview-notice,
 #notice:not(:empty) {
   font-size: 13px;
   margin-bottom: 12px;
@@ -348,40 +346,6 @@ summary {
   object-fit: contain;
   background: var(--field);
   border-radius: 14px;
-}
-#additional {
-  margin-bottom: 14px;
-}
-#ref-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 8px;
-}
-#ref-list button {
-  position: relative;
-  padding: 0;
-  overflow: hidden;
-  width: 62px;
-  height: 62px;
-  border-radius: 10px;
-}
-#ref-list img {
-  width: 62px;
-  height: 62px;
-  object-fit: cover;
-}
-#ref-list span {
-  position: absolute;
-  right: 3px;
-  top: 3px;
-  background: #171717b5;
-  color: #fff;
-  border-radius: 50%;
-  width: 20px;
-  height: 20px;
-  font-size: 14px;
-  text-align: center;
 }
 #cancel {
   display: block;

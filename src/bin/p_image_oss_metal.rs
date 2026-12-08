@@ -21,7 +21,7 @@ fn main() -> Result<()> {
             return Ok(());
         }
         Some("setup") => return p_image_oss_metal::setup::command(&args[1..]),
-        Some("ui") => return web_ui::run(&args[1..], true),
+        Some("ui") => return web_ui::run(&args[1..]),
         Some("gallery") => return gallery::command(&args[1..]),
         Some("presets") => {
             ensure!(
@@ -104,7 +104,7 @@ fn main() -> Result<()> {
             );
             let layout =
                 p_image_oss_metal::model::ModelLayout::new(p_image_oss_metal::model::model_dir()?);
-            println!("{}",serde_json::json!([p_image_oss_metal::model::Model::Q4,p_image_oss_metal::model::Model::Bf16].map(|m|serde_json::json!({"model":m.name(),"installed":layout.installed(m).is_ok()}))));
+            println!("{}",serde_json::json!(p_image_oss_metal::model::Model::ALL.map(|m|serde_json::json!({"model":m.name(),"installed":layout.installed(m).is_ok()}))));
             return Ok(());
         }
         Some("generate" | "refine") => {

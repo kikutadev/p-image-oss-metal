@@ -14,7 +14,7 @@
         ><span class="brand-label" id="engine-label">Rust / Metal</span>
       </div>
       <div class="actions glass">
-        <button id="benchmarks-open" hidden>Benchmarks</button>
+        <button id="benchmarks-open">Benchmarks</button>
         <button id="models-open" title="Manage models">Models</button>
         <label class="import"
           >Import<input
@@ -31,10 +31,6 @@
         <h1>Gallery</h1>
         <span id="count"></span>
       </div>
-      <div id="preview-notice" hidden>
-        Interactive UI preview · Sample images only. Generation runs on your
-        Mac.
-      </div>
       <div id="notice" role="status"></div>
       <div id="gallery" aria-live="polite"></div>
       <div id="empty" hidden>
@@ -50,14 +46,6 @@
       </div>
       <div class="composer-scroll">
         <div id="reference" hidden></div>
-        <div id="additional" hidden>
-          <div id="ref-list"></div>
-          <label
-            >Add reference<select id="ref-picker">
-              <option value="">Select an image…</option>
-            </select></label
-          >
-        </div>
         <form id="form">
           <label for="prompt">Prompt</label
           ><textarea
@@ -75,7 +63,6 @@
               >Model Precision<select id="model">
                 <option value="q4">Q4</option>
                 <option value="bf16">BF16</option>
-                <option value="q4-g128">Q4 G128</option>
               </select></label
             >
             <label class="custom-performance"
@@ -187,22 +174,6 @@
                 ><input type="checkbox" id="experimental" />Experimental 16
                 MP</label
               >
-              <label class="reference-setting" hidden
-                >Reference pixels<input
-                  id="reference-area"
-                  type="number"
-                  min="65536"
-                  max="8388608"
-                  placeholder="Auto"
-              /></label>
-              <label class="reference-setting" hidden
-                >Vision pixels<input
-                  id="vision-area"
-                  type="number"
-                  min="65536"
-                  max="8388608"
-                  placeholder="Auto"
-              /></label>
             </div>
           </details>
         </form>
@@ -234,7 +205,7 @@
           <button id="copy-prompt">Copy prompt</button
           ><button id="reuse">Reuse prompt</button
           ><button id="replay" class="primary">Reuse settings</button
-          ><button id="edit">Edit</button><button id="refine">Refine</button
+          ><button id="refine" hidden>Upscale / Refine</button
           ><a id="download" download>Save</a>
         </div>
       </div>

@@ -56,6 +56,8 @@ cargo test --release --locked --example native_image_compare
 cargo build --release --locked
 ```
 
+The `ui_http` integration test starts the actual loopback server with an isolated empty model directory and gallery. It checks the model catalog, preset/benchmark responses, image import, unsupported operations and origin/Host enforcement; no model download or GPU is needed.
+
 Default tests use small synthetic fixtures; ignored actual-weight tests
 require installed checkpoints. Run GPU tests sequentially. Set
 `P_IMAGE_MODEL_DIR` to a compatible model root. See the README for model
