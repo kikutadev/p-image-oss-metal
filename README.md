@@ -10,7 +10,7 @@ M1 Max · 32 GiB · 3456 × 2304 · 8 steps
 
 [![External MLX generation time comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#external-mlx-baseline)
 
-The Q4 comparison uses the same G64 DiT weights. [Matched Q4 benchmark](docs/benchmarks.md#matched-q4-external-baseline). BF16 Speed preserves the original Metal BF16 image exactly. Q4 and experimental Reuse change the output. [Settings and measurements](docs/benchmarks.md#native-metal-speed-and-memory-profiles).
+Q4 runs use identical DiT weights; INT8 uses different quantization. [Q4](docs/benchmarks.md#matched-q4-external-baseline) · [INT8](docs/benchmarks.md#anionex-int8-external-baseline). BF16 Speed preserves the original Metal BF16 image exactly. Q4 and experimental Reuse change the output. [Settings and measurements](docs/benchmarks.md#native-metal-speed-and-memory-profiles).
 
 ## Metal kernels
 

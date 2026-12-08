@@ -220,8 +220,7 @@ Same 3456×2304 prompt, seed 173 and eight steps as the external comparison.
 The five Metal runs used the identical pinned executable as the earlier
 BF16 benchmark, sequentially on December 8, 2026. External MLX timings
 are from separate sessions. The README separates Q4 and BF16, with
-independent bar scales for each precision. The matched external Q4 comparison is complete; the documented Anionex
-INT8 configuration is in progress.
+independent bar scales for each precision. The matched external Q4 and documented Anionex INT8 comparisons are complete.
 Do not attribute cross-precision differences to the runtime alone.
 
 | Configuration | Wall time | Peak physical footprint | Peak RSS | SSIM vs Metal BF16 |
@@ -271,14 +270,42 @@ elapsed time and 65.2% lower physical footprint. Phosphene stream and
 resident images are pixel-identical; Metal Fast and Low Memory PNGs
 are byte-identical. Phosphene and Metal images look close with differences
 in details (SSIM 0.8923); this is not proof of equivalent aesthetic quality.
-Anionex's documented INT8 DiT/text encoder run is pending and is not
-an equal-precision Q4 comparison.
+Anionex's documented INT8 DiT/text encoder run is reported separately below;
+it is not an equal-precision Q4 comparison.
 
 Reproduce using the prepared P-H3 text/VAE components from the BF16
 comparison and the existing Metal Q4 checkpoint directory:
 
 ```sh
 /usr/bin/time -l UPSTREAM_PYTHON scripts/compare-phosphene.py UPSTREAM_ROOT MODEL_ROOT PREPARED_DIR NEW_OUTPUT_DIR --checkpoint MODEL_ROOT/dit-q4 --dit-mode stream
+```
+
+## Anionex INT8 external baseline
+
+Anionex uses the publisher's INT8 ConvRot DiT and INT8 text encoder,
+with the BF16 VAE, at the same pinned upstream revision as above.
+The documented streaming configuration enables prefetch and async
+evaluation. No upstream source changes. Same Mac, prompt, seed 173,
+3456×2304 and eight steps.
+
+| Backend | Wall time | Peak physical footprint | Peak RSS |
+|---|---:|---:|---:|
+| Anionex INT8 | 655.82 s | 5.14 GiB | 5.07 GiB |
+| Metal Q4 Fast (paired rerun) | 470.74 s | 2.85 GiB | 2.16 GiB |
+
+[Raw results, weight hashes and settings](../assets/external-int8-benchmark.json).
+The paired Metal run saves 28.2% elapsed time and 44.6% physical footprint
+but uses a different quantization scheme, text encoder precision and VAE
+arithmetic. These are full-pipeline trade-offs, not equal-precision
+kernel speedups. Both images depict coherent scenes; composition differs
+(SSIM 0.470). Metal's output is byte-identical to its earlier 448.94 s run.
+The README shows that earlier run alongside the other Metal presets;
+the paired rerun is retained here. One observation per external setting.
+
+Reproduce using the verified publisher INT8 DiT/text weights and BF16 VAE:
+
+```sh
+UPSTREAM_PYTHON scripts/compare-external-mlx.py UPSTREAM_ROOT MODEL_ROOT METAL_BIN NEW_OUTPUT_DIR --precision int8
 ```
 
 ## BF16 8MP three-way comparison

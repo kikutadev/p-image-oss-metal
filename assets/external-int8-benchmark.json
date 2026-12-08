@@ -1,0 +1,163 @@
+{
+  "date": "2026-12-08",
+  "machine": "M1 Max / 32 GiB",
+  "macos": "27.2 (26B118)",
+  "resolution": [
+    3456,
+    2304
+  ],
+  "steps": 8,
+  "seed": 173,
+  "upstream_revision": "31d2ad6b62c1b1f791e635faac114c2416ecf7c4",
+  "mlx_version": "0.32.5",
+  "harness_revision": "62eaa1b",
+  "publisher_revision": "177745a635feb2f0adf3db3693297cb63fea3dda",
+  "metal_binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+  "metal_preset": "q4-fast",
+  "anionex_precision": "INT8 ConvRot DiT and text encoder, BF16 VAE",
+  "metal_precision": "affine Q4 G64 DiT, BF16 text encoder, half8 VAE arithmetic",
+  "anionex_options": {
+    "backend": "auto",
+    "dit_mode": "stream",
+    "precision": "int8",
+    "H3_ASYNC": "1",
+    "H3_PREFETCH": "1"
+  },
+  "results": {
+    "precision": "int8",
+    "weight_sha256": {
+      "diffusion_models/p-image-oss_int8_convrot.safetensors": "b156fd4fe9d169e58cb2b07f9594ec740ff8f0e052d62b009e6dd034de5865e7",
+      "text_encoders/p-image-oss_text_encoder_int8_convrot.safetensors": "fb42c9ff0597e61729475d0b48b69b591ffe06d0b442a79dde22b14fadbe1c0f",
+      "vae/p-image-oss_vae_bf16.safetensors": "a1f2a7a98d0f2d1e761656fc5701dd43d7cf46d1bbdaa5d866a3e961e97487d7"
+    },
+    "mlx-text": {
+      "exit_code": 0,
+      "elapsed_seconds": 2.5301874591968954,
+      "artifact_present": true,
+      "peak_rss_bytes": 854540288,
+      "peak_footprint_bytes": 879510944
+    },
+    "mlx-dit": {
+      "exit_code": 0,
+      "elapsed_seconds": 606.0462764590047,
+      "artifact_present": true,
+      "peak_rss_bytes": 2747678720,
+      "peak_footprint_bytes": 4015163096
+    },
+    "mlx-vae": {
+      "exit_code": 0,
+      "elapsed_seconds": 47.22519137477502,
+      "artifact_present": true,
+      "peak_rss_bytes": 5446975488,
+      "peak_footprint_bytes": 5521232480
+    },
+    "external_mlx": {
+      "completed": true,
+      "elapsed_seconds": 655.8230074588209,
+      "peak_rss_bytes": 5446975488,
+      "peak_footprint_bytes": 5521232480
+    },
+    "metal": {
+      "exit_code": 0,
+      "elapsed_seconds": 470.7359994580038,
+      "artifact_present": true,
+      "peak_rss_bytes": 2316845056,
+      "peak_footprint_bytes": 3061090464
+    }
+  },
+  "metal_request": {
+    "condition_seconds": 2.66293975,
+    "decode_seconds": 47.471520083,
+    "denoise_seconds": 420.284060042,
+    "evaluated_layers": 400,
+    "height": 2304,
+    "max_rss_bytes": 2316845056,
+    "memory_high_water_by_stage": {
+      "condition": {
+        "max_rss_bytes": 690192384,
+        "peak_footprint_bytes": 1059587440
+      },
+      "decode": {
+        "max_rss_bytes": 2316845056,
+        "peak_footprint_bytes": 3061090464
+      },
+      "denoise": {
+        "max_rss_bytes": 2316845056,
+        "peak_footprint_bytes": 3033503312
+      }
+    },
+    "peak_footprint_bytes": 3061090464,
+    "prepare_seconds": 0.161485375,
+    "q4_cpu_mode": 5,
+    "q4_prefetch": false,
+    "request_seconds": 470.677028292,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 173,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      50.384467875,
+      52.583893125,
+      52.551414125,
+      52.385750291,
+      52.151934875,
+      53.706339792,
+      53.371466416,
+      52.975074
+    ],
+    "tokens": 215,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 216,
+    "width": 3456
+  },
+  "image_comparison": {
+    "exact_pixels_percent": 0.0014065715020576133,
+    "height": 2304,
+    "luma_ssim": 0.4700387218018616,
+    "max_channel_error": 255,
+    "p95_channel_error": 140,
+    "p99_channel_error": 174,
+    "pixels": 7962624,
+    "psnr_db": 11.597729108247758,
+    "region_xywh": null,
+    "rgb_mae": 50.06916409297572,
+    "rgb_rmse": 67.0893717535244,
+    "width": 3456,
+    "within_2_rgb_levels_percent": 0.20772047003600824
+  },
+  "image_sha256": {
+    "image.png": "35b6abd17da4be8e26dd686ab13e9c38ccbee72dfadaf64d533f6f4f76940e2b",
+    "metal.png": "2680140316ecfd4a5b52b8b0335983babdf635af346b06f82d236f6381fc2612"
+  },
+  "host_memory_free_percent": [
+    81,
+    81,
+    78,
+    85,
+    84
+  ],
+  "host_swap_used_mib": [
+    1231.25,
+    1231.25,
+    1231.25,
+    1231.25,
+    1231.25
+  ],
+  "measurement": "One sequential paired run, macOS /usr/bin/time -l, max of sequential upstream stage peaks; external elapsed includes stage startup and image write.",
+  "visual_review": "Both scenes coherent; composition and details differ visibly. No equal-quality or equal-precision claim. Metal PNG is byte-identical to prior Q4 Fast run."
+}

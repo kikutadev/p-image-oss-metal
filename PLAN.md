@@ -95,7 +95,9 @@ continues after release; arbitrary speed targets do not block it.
   resident 675.45 s / 14.36 GiB, Metal Fast 448.94 s / 2.85 GiB,
   Low Memory 611.17 s / 2.39 GiB. Same Q4 weights and 8MP workload.
   Phosphene modes pixel-identical; Metal Q4 presets byte-identical;
-  cross-engine SSIM 0.8923. README Q4 group updated. Anionex INT8 pending.
+  cross-engine SSIM 0.8923. Anionex INT8 completed: 655.82 s / 5.14 GiB
+  versus paired Metal Q4 Fast 470.74 s / 2.85 GiB; Metal PNG byte-identical
+  to prior run, cross-precision SSIM 0.470. README quantized group updated.
   Preserve BF16-to-BF16 separately; record VAE differences and RSS.
 - README: external MLX versus native Metal only. Never display our
   Rust/MLX comparisons there. Retain previous measurements in the

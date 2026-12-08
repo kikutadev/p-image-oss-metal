@@ -10,7 +10,7 @@ M1 Max · 32 GiB · 3456 × 2304 · 8ステップ
 
 [![外部MLXとの生成時間比較](assets/readme-mlx.ja.svg)](docs/benchmarks.md#external-mlx-baseline)
 
-Q4は同じG64のDiT重みで比較しています。[Q4の実測値](docs/benchmarks.md#matched-q4-external-baseline)通常のBF16とSpeedの生成画像は完全に一致し、Q4と実験的なReuseでは変化します。[設定と実測値](docs/benchmarks.md#native-metal-speed-and-memory-profiles)
+Q4同士は同一のDiT重みを使用し、INT8とは量子化方式が異なります。[Q4](docs/benchmarks.md#matched-q4-external-baseline) · [INT8](docs/benchmarks.md#anionex-int8-external-baseline) · [Metalの設定と画質](docs/benchmarks.md#native-metal-speed-and-memory-profiles)
 
 ## Metal専用カーネル
 
