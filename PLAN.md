@@ -85,6 +85,14 @@ continues after release; arbitrary speed targets do not block it.
   611.17 s / 2.39 GiB (exact Q4 PNG). Same 8MP case and binary.
   README graphs include all five profiles and both external MLX engines.
   Six-step remains research-only. See the benchmark document for scope.
+- Quantized comparison is the primary release benchmark: run stock Phosphene
+  streaming with the identical G64 Q4 checkpoint used by Metal (matching
+  all tensor keys/shapes, sampled interleaved QKV row correlations >0.99).
+  Add Anionex official INT8 ConvRot DiT/text encoder and BF16 VAE using
+  its documented stream/prefetch/async configuration. Distinguish INT8
+  vs Q4 as a cross-precision comparison, never an equal-precision speedup.
+  Compare same 8MP prompt, seed, eight steps and VAE differences, and
+  preserve BF16-to-BF16 separately. Measure output fidelity and peak RSS.
 - README: external MLX versus native Metal only. Never display our
   Rust/MLX comparisons there. Retain previous measurements in the
   benchmark document for engineering use.

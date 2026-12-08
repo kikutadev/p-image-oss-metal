@@ -21,6 +21,11 @@ FILES = {
     "text_encoders/p-image-oss_text_encoder_bf16.safetensors": (9138027824, "ae0c83cb35207dcc0a81361768094a5d1e3f92d1a95b8ff75a0328dfefbbc3d8"),
     "vae/p-image-oss_vae_bf16.safetensors": (5559036680, "a1f2a7a98d0f2d1e761656fc5701dd43d7cf46d1bbdaa5d866a3e961e97487d7"),
 }
+INT8_FILES = {
+    "diffusion_models/p-image-oss_int8_convrot.safetensors": (21213068840, "b156fd4fe9d169e58cb2b07f9594ec740ff8f0e052d62b009e6dd034de5865e7"),
+    "text_encoders/p-image-oss_text_encoder_int8_convrot.safetensors": (5120870504, "fb42c9ff0597e61729475d0b48b69b591ffe06d0b442a79dde22b14fadbe1c0f"),
+    "vae/p-image-oss_vae_bf16.safetensors": FILES["vae/p-image-oss_vae_bf16.safetensors"],
+}
 SIGMAS = "1.0,0.984753,0.967905,0.951688,0.925372,0.881923,0.810083,0.528718,0.0"
 
 def main():
@@ -29,6 +34,8 @@ def main():
     ap.add_argument("model_root", type=Path, help="directory containing source/comfy and source/diffusers")
     ap.add_argument("metal", type=Path)
     ap.add_argument("output", type=Path)
+    ap.add_argument("--precision", choices=("bf16", "int8"), default="bf16")
+    ap.add_argument("--external-only", action="store_true", help="measure upstream without rerunning Metal")
     ap.add_argument("--check", action="store_true", help="validate inputs without inference")
     args = ap.parse_args()
     upstream, model, metal, output = (x.resolve() for x in (args.upstream, args.model_root, args.metal, args.output))
@@ -40,7 +47,8 @@ def main():
     if not Path(h3_image_mlx.__file__).resolve().is_relative_to(upstream):
         raise SystemExit("Run with the pinned upstream Python environment")
     comfy, diffusers = model / "source/comfy", model / "source/diffusers"
-    for name, (size, _) in FILES.items():
+    files = INT8_FILES if args.precision == "int8" else FILES
+    for name, (size, _) in files.items():
         path = comfy / name
         if not path.is_file() or path.stat().st_size != size:
             raise SystemExit(f"Missing or incomplete publisher weight: {name}")
@@ -53,7 +61,7 @@ def main():
         return
     output.mkdir()
     # Verify original publisher bytes once, outside timed inference.
-    for name, (_, expected) in FILES.items():
+    for name, (_, expected) in files.items():
         with (comfy / name).open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != expected:
                 raise SystemExit(f"Publisher SHA-256 mismatch: {name}")
@@ -61,14 +69,18 @@ def main():
     case = json.loads((repo / "assets/independent-metal-highres-benchmark.json").read_text())["artwork_case"]
     width, height, seed, prompt = (case[k] for k in ("width", "height", "seed", "prompt"))
     request = dict(prompt=prompt, models=str(diffusers), width=width, height=height,
-                   seed=seed, references=[], backend="auto", dit_mode="auto", precision="bf16")
+                   seed=seed, references=[], backend="auto",
+                   dit_mode="stream" if args.precision == "int8" else "auto", precision=args.precision)
     (output / "request.json").write_text(json.dumps(request))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("H3_", "P_IMAGE_"))}
-    env.update(H3_TEXT=str(comfy / "text_encoders/p-image-oss_text_encoder_bf16.safetensors"),
-               H3_DIT=str(comfy / "diffusion_models/p-image-oss_bf16.safetensors"),
+    suffix = "int8_convrot" if args.precision == "int8" else "bf16"
+    env.update(H3_TEXT=str(comfy / f"text_encoders/p-image-oss_text_encoder_{suffix}.safetensors"),
+               H3_DIT=str(comfy / f"diffusion_models/p-image-oss_{suffix}.safetensors"),
                H3_VAE=str(comfy / "vae/p-image-oss_vae_bf16.safetensors"),
                H3_TOKENIZER=str(diffusers / "tokenizer/tokenizer.json"), H3_SIGMAS=SIGMAS)
-    records = {}
+    if args.precision == "int8":
+        env.update(H3_ASYNC="1", H3_PREFETCH="1")
+    records = {"precision": args.precision, "weight_sha256": {name: sha for name, (_, sha) in files.items()}}
     def run(label, cmd, environment, artifact):
         with (output / "context.txt").open("a") as context:
             context.write(label + "\n")
@@ -111,9 +123,11 @@ def main():
     (output / "results.json").write_text(json.dumps(records, indent=2) + "\n")
     if not completed:
         raise SystemExit("External MLX render failed; see stage log")
+    if args.external_only:
+        return
     metal_env = {k: v for k, v in env.items() if not k.startswith("H3_")}
     metal_env.update(P_IMAGE_MODEL_DIR=str(model), P_IMAGE_GALLERY_DIR=str(output / "gallery"))
-    if not run("metal", [str(metal), "generate", prompt, "--preset", "bf16", "--size", f"{width}x{height}",
+    if not run("metal", [str(metal), "generate", prompt, "--preset", "q4-fast" if args.precision == "int8" else "bf16", "--size", f"{width}x{height}",
                          "--seed", str(seed), "-o", str(output / "metal.png"), "--json"], metal_env, output / "metal.png"):
         raise SystemExit("Metal render failed")
     with Image.open(output / "metal.png") as im:

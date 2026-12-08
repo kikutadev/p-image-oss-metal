@@ -83,7 +83,7 @@ def prepare(upstream, model, prepared):
     print("Prepared 52 exact QKV permutations and upstream decoder layout", flush=True)
 
 
-def run(prepared, output):
+def run(prepared, output, checkpoint=None, dit_mode="stream"):
     import mlx.core as mx
     from PIL import Image
     from minimax_h3_mlx.ph3_image import denoise_image, SAMPLE_SIGMAS
@@ -107,16 +107,19 @@ def run(prepared, output):
     mx.clear_cache()
     print("Text stage finished", flush=True)
     phase = time.perf_counter()
-    policy = StreamPolicy(pipeline=True)
-    dit = load_dit(prepared / "dit-interleaved.safetensors", verbose=True, stream=policy)
+    policy = StreamPolicy(pipeline=True) if dit_mode == "stream" else None
+    dit = load_dit(checkpoint or prepared / "dit-interleaved.safetensors", verbose=True, stream=policy)
     metrics["dit_load_seconds"] = time.perf_counter() - phase
-    metrics["stream_policy"] = policy.describe()
+    metrics["stream_policy"] = policy.describe() if policy else None
+    metrics["dit_mode"] = dit_mode
+    metrics["quantization"] = json.loads((checkpoint / "quant_config.json").read_text()) if checkpoint and (checkpoint / "quant_config.json").is_file() else None
     phase = time.perf_counter()
     try:
         latents = denoise_image(dit, cond, tags, h, w, seed=seed, verbose=True)
         mx.eval(latents)
     finally:
-        dit.streamer.close()
+        if policy:
+            dit.streamer.close()
     metrics["denoise_seconds"] = time.perf_counter() - phase
     metrics["step_seconds"] = list(denoise_image.last_step_seconds)
     assert len(metrics["step_seconds"]) == 8
@@ -143,6 +146,8 @@ def main():
     p.add_argument("prepared", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("--prepare", action="store_true")
+    p.add_argument("--dit-mode", choices=("stream", "resident"), default="stream")
+    p.add_argument("--checkpoint", type=Path, help="compatible prequantized MLX checkpoint directory")
     args = p.parse_args()
     up, model, prepared, out = (x.resolve() for x in (args.upstream, args.model_root, args.prepared, args.output))
     def git(*a):
@@ -152,7 +157,7 @@ def main():
     if args.prepare:
         prepare(up, model, prepared)
     else:
-        run(prepared, out)
+        run(prepared, out, args.checkpoint.resolve() if args.checkpoint else None, args.dit_mode)
 
 
 if __name__ == "__main__":
