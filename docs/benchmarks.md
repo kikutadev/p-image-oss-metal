@@ -149,8 +149,17 @@ across all stages. Do not substitute allocator peaks for footprint.
 No custom kernels or model optimizations from this project are applied.
 The CLI's default manifest checks unrelated MiniMax-H3 weights, so
 the comparison invokes its unchanged stage entrypoints with explicit
-P-Image-OSS component paths instead. The two additional BF16
-Comfy-format encoder and VAE files are not yet installed.
+P-Image-OSS component paths instead. Download the two additional BF16 components using the
+pinned publisher revision, reusing the existing DiT:
+
+```sh
+hf download PrunaAI/P-Image-OSS-Comfy   text_encoders/p-image-oss_text_encoder_bf16.safetensors   vae/p-image-oss_vae_bf16.safetensors   --revision 177745a635feb2f0adf3db3693297cb63fea3dda   --local-dir MODEL_ROOT/source/comfy
+UPSTREAM_PYTHON scripts/compare-external-mlx.py   UPSTREAM_ROOT MODEL_ROOT METAL_BIN NEW_OUTPUT_DIR
+```
+
+The script verifies publisher SHA-256 values before timing, measures
+the unchanged upstream stages separately and renders the same case
+with Metal. The external full render has not yet been qualified.
 The existing Rust/MLX figures are internal comparisons, not this baseline.
 
 ## BF16 8MP three-way comparison
