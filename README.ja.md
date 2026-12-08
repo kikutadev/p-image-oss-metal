@@ -10,7 +10,7 @@ M1 Max · 32 GiB · 3456 × 2304 · 8ステップ
 
 [![外部MLXとの生成時間比較](assets/readme-mlx.ja.svg)](docs/benchmarks.md#external-mlx-baseline)
 
-Q4とBF16は別々に比較しています。通常のBF16とSpeedの生成画像は完全に一致し、Q4と実験的なReuseでは変化します。[設定と実測値](docs/benchmarks.md#native-metal-speed-and-memory-profiles)
+Q4は同じG64のDiT重みで比較しています。[Q4の実測値](docs/benchmarks.md#matched-q4-external-baseline)通常のBF16とSpeedの生成画像は完全に一致し、Q4と実験的なReuseでは変化します。[設定と実測値](docs/benchmarks.md#native-metal-speed-and-memory-profiles)
 
 ## Metal専用カーネル
 

@@ -1,36 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 640 640" role="img" aria-label="Generation time: Q4: Metal Q4 Fast 448.9 s, Metal Q4 Low Memory 611.2 s; BF16: Phosphene / MLX 591.2 s, Anionex / MLX 676.6 s, Metal BF16 615.2 s, Metal BF16 Speed 576.4 s, Metal BF16 Reuse* 528.6 s">
-<rect width="640" height="640" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1140" viewBox="0 0 640 760" role="img" aria-label="Generation time: Q4: Phosphene Resident 675.5 s, Phosphene Stream 663.0 s, Metal Q4 Fast 448.9 s, Metal Q4 Low Memory 611.2 s; BF16: Phosphene / MLX 591.2 s, Anionex / MLX 676.6 s, Metal BF16 615.2 s, Metal BF16 Speed 576.4 s, Metal BF16 Reuse* 528.6 s">
+<rect width="640" height="760" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
 <text x="30" y="40" font-size="28" font-weight="700" fill="#f1f6fc">Generation time</text>
-<text x="30" y="77" font-size="20" font-weight="700" fill="#a2b3c4">Q4 · 4-bit quantized</text>
-<text x="30" y="112" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Fast</text>
-<text x="610" y="112" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">448.9 s</text>
-<rect x="30" y="120" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="120" width="426.044" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="171" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Low Memory</text>
-<text x="610" y="171" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">611.2 s</text>
-<rect x="30" y="179" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="179" width="580.000" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="248" font-size="20" font-weight="700" fill="#a2b3c4">BF16 · Unquantized</text>
-<text x="30" y="283" font-size="23" font-weight="600" fill="#f1f6fc">Phosphene / MLX</text>
-<text x="610" y="283" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">591.2 s</text>
-<rect x="30" y="291" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="291" width="506.823" height="13" rx="4" fill="#a2b3c4"/>
-<text x="30" y="342" font-size="23" font-weight="600" fill="#f1f6fc">Anionex / MLX</text>
-<text x="610" y="342" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">676.6 s</text>
-<rect x="30" y="350" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="350" width="580.000" height="13" rx="4" fill="#a2b3c4"/>
-<text x="30" y="401" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16</text>
-<text x="610" y="401" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">615.2 s</text>
-<rect x="30" y="409" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="409" width="527.363" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="460" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Speed</text>
-<text x="610" y="460" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">576.4 s</text>
-<rect x="30" y="468" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="468" width="494.127" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="519" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Reuse*</text>
-<text x="610" y="519" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">528.6 s</text>
-<rect x="30" y="527" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="527" width="453.116" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="619" font-size="16" fill="#a2b3c4">Separate scales by precision · * Experimental reuse</text>
+<text x="30" y="76" font-size="21" font-weight="700" fill="#a2b3c4">Q4 · Same Q4 G64 weights</text>
+<text x="30" y="111" font-size="23" font-weight="600" fill="#f1f6fc">Phosphene Resident</text>
+<text x="610" y="111" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">675.5 s</text>
+<rect x="30" y="119" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="119" width="580.000" height="13" rx="4" fill="#a2b3c4"/>
+<text x="30" y="170" font-size="23" font-weight="600" fill="#f1f6fc">Phosphene Stream</text>
+<text x="610" y="170" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">663.0 s</text>
+<rect x="30" y="178" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="178" width="569.292" height="13" rx="4" fill="#a2b3c4"/>
+<text x="30" y="229" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Fast</text>
+<text x="610" y="229" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">448.9 s</text>
+<rect x="30" y="237" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="237" width="385.499" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="288" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Low Memory</text>
+<text x="610" y="288" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">611.2 s</text>
+<rect x="30" y="296" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="296" width="524.804" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="365" font-size="21" font-weight="700" fill="#a2b3c4">BF16 · Unquantized</text>
+<text x="30" y="400" font-size="23" font-weight="600" fill="#f1f6fc">Phosphene / MLX</text>
+<text x="610" y="400" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">591.2 s</text>
+<rect x="30" y="408" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="408" width="506.823" height="13" rx="4" fill="#a2b3c4"/>
+<text x="30" y="459" font-size="23" font-weight="600" fill="#f1f6fc">Anionex / MLX</text>
+<text x="610" y="459" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">676.6 s</text>
+<rect x="30" y="467" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="467" width="580.000" height="13" rx="4" fill="#a2b3c4"/>
+<text x="30" y="518" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16</text>
+<text x="610" y="518" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">615.2 s</text>
+<rect x="30" y="526" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="526" width="527.363" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="577" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Speed</text>
+<text x="610" y="577" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">576.4 s</text>
+<rect x="30" y="585" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="585" width="494.127" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="636" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Reuse*</text>
+<text x="610" y="636" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">528.6 s</text>
+<rect x="30" y="644" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="644" width="453.116" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="739" font-size="16" fill="#a2b3c4">Separate scales by precision · * Experimental reuse</text>
 </g></svg>

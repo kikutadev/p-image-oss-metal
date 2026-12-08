@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-08",
+  "machine": "M1 Max / 32 GiB",
+  "resolution": [
+    3456,
+    2304
+  ],
+  "seed": 173,
+  "steps": 8,
+  "upstream_revision": "26010372e81af2224da97e6ea27e6be3bcb6d957",
+  "harness_revision": "62eaa1b",
+  "shared_q4_checkpoint_sha256": {
+    "config.json": "abbb0f144e89494d7ae2869fce95699276c6ccd1ba66662e2df0bd060717892b",
+    "model-00001.safetensors": "595aaf9ef9acd133a75dea95ddde77f1feeac53b6cbeb3c78e5ab5edf6e55972",
+    "model-00002.safetensors": "785709faed8cdb7339ced476a9aee0f09fdb1873b32b240604c2caa9c8539615",
+    "model-00003.safetensors": "7d3a79c86f12ca273e012dbd4d2740f65029b33ac6dc333f6dc8da923a7842e7",
+    "model-00004.safetensors": "5b35e1ba1f915e9efb54fefe0ade3b367f5b365d726e7128459c53fc6a85de25",
+    "model-00005.safetensors": "077a7f78e8d4752d7baacd055e020f99b903fb124269203e576009d8ed274226",
+    "model-00006.safetensors": "538c28af36a469c8f2b89b8a7c8fa4e477d09322695135e473f051c7197f1dd9",
+    "model-00007.safetensors": "e37bdabcee13ab9b86f43029479183f82e326a5b6a0061d00f2545f2fa086895",
+    "model-00008.safetensors": "9157640e5821be5f08eaaf675cf073ed8d0d7f534cfe6e5055bc09f74a0f1dfd",
+    "model-00009.safetensors": "5c29ebcfb6bde2584d3fae10631a122438a76a47616ecb145a78797d2c40f44c",
+    "model-00010.safetensors": "0cadae6f572006d27175d200070a3d5d8d4c7aa10c3c9ccd716e0764e210559e",
+    "model-00011.safetensors": "4f746e73d954264959a836bc9c00d02b456066ab75b773f36ab4987f5b6a5000",
+    "model-00012.safetensors": "0b194e980e3ea95a9c07eeeab0eeedb7905739e2ffdf400b11e527dfa90d69c6",
+    "model-00013.safetensors": "9bc76de4acbd3d8c02eaedd4b82b2a27487e0f99f6f72413115261eecab0fd88",
+    "model-00014.safetensors": "1d4e584caf5ecad84cb2e53a3639fa6c35f0b33f3a75e9ab07aecb7b49058ab3",
+    "model-00015.safetensors": "e57b7857cd15451a456d71e1120272aee1d884a91f968e1c7fe5193c357209ce",
+    "model.safetensors.index.json": "6ebc1c40ab9214a26d19935edb42949a532381b91fcdc445c349dfd233a005ab",
+    "quant_config.json": "d30e96f809e2eea66c3e56633c8299c47cb06c4969a065e69c9d449d14a22b33"
+  },
+  "metal_reference": "metal-speed-8mp-benchmark.json",
+  "phosphene": {
+    "stream": {
+      "metrics": {
+        "width": 3456,
+        "height": 2304,
+        "seed": 173,
+        "steps": 8,
+        "mlx": "0.32.5",
+        "text_seconds": 4.002896333113313,
+        "dit_load_seconds": 0.17962158285081387,
+        "stream_policy": {
+          "resident_blocks": [],
+          "resident_parts": [],
+          "resident_gb": null,
+          "prefetch": 1,
+          "workers": 4,
+          "nocache": true,
+          "pipeline": true
+        },
+        "dit_mode": "stream",
+        "quantization": {
+          "bits": 4,
+          "group_size": 64,
+          "quantize_adaln": false,
+          "source_revision": "177745a635feb2f0adf3db3693297cb63fea3dda",
+          "engine_revision": "4df59c71629d6c65a6473fee822ae498f66922d0"
+        },
+        "denoise_seconds": 615.6855128747411,
+        "step_seconds": [
+          77.0917907091789,
+          76.92132058413699,
+          76.87486374983564,
+          76.96196466684341,
+          76.99630954209715,
+          76.91733200009912,
+          76.929277415853,
+          76.94608800020069
+        ],
+        "decode_seconds": 42.61441995808855,
+        "elapsed_seconds": 662.5852901251055,
+        "peak_mlx_allocation_bytes": 8332658696
+      },
+      "elapsed_seconds": 662.98,
+      "peak_footprint_bytes": 8779406200,
+      "peak_rss_bytes": 7461191680,
+      "image_sha256": "2287119a787e4b835f320fcbe64c680e416aaa13b2270709c6de16b95c1903b0"
+    },
+    "resident": {
+      "metrics": {
+        "width": 3456,
+        "height": 2304,
+        "seed": 173,
+        "steps": 8,
+        "mlx": "0.32.5",
+        "text_seconds": 3.4741336251609027,
+        "dit_load_seconds": 3.0653536249883473,
+        "stream_policy": null,
+        "dit_mode": "resident",
+        "quantization": {
+          "bits": 4,
+          "group_size": 64,
+          "quantize_adaln": false,
+          "source_revision": "177745a635feb2f0adf3db3693297cb63fea3dda",
+          "engine_revision": "4df59c71629d6c65a6473fee822ae498f66922d0"
+        },
+        "denoise_seconds": 622.9342916249298,
+        "step_seconds": [
+          77.13526658294722,
+          76.7748639578931,
+          76.89368741586804,
+          76.71586262481287,
+          76.82072920817882,
+          77.76381708309054,
+          79.95655970880762,
+          80.79801062494516
+        ],
+        "decode_seconds": 44.743319999892265,
+        "elapsed_seconds": 675.1304825837724,
+        "peak_mlx_allocation_bytes": 13494174530
+      },
+      "elapsed_seconds": 675.45,
+      "peak_footprint_bytes": 15418008672,
+      "peak_rss_bytes": 9997697024,
+      "image_sha256": "2287119a787e4b835f320fcbe64c680e416aaa13b2270709c6de16b95c1903b0"
+    }
+  },
+  "quality_vs_metal_q4": {
+    "exact_pixels_percent": 1.9718123070987654,
+    "height": 2304,
+    "luma_ssim": 0.8923235331134989,
+    "max_channel_error": 235,
+    "p95_channel_error": 37,
+    "p99_channel_error": 91,
+    "pixels": 7962624,
+    "psnr_db": 22.80050291302008,
+    "region_xywh": null,
+    "rgb_mae": 8.296423683114176,
+    "rgb_rmse": 18.472047419381788,
+    "width": 3456,
+    "within_2_rgb_levels_percent": 30.646166389371142
+  },
+  "resident_vs_stream": {
+    "exact_pixels_percent": 100.0,
+    "height": 2304,
+    "luma_ssim": 1.0,
+    "max_channel_error": 0,
+    "p95_channel_error": 0,
+    "p99_channel_error": 0,
+    "pixels": 7962624,
+    "psnr_db": null,
+    "region_xywh": null,
+    "rgb_mae": 0.0,
+    "rgb_rmse": 0.0,
+    "width": 3456,
+    "within_2_rgb_levels_percent": 100.0
+  },
+  "visual_review": "Both produce coherent and closely matching observatory scenes; visible local detail differences; SSIM is not aesthetic quality.",
+  "scope": "Same Q4 G64 DiT pack, upstream source unmodified. Text encoder and VAE paths/arithmetic differ. One run per configuration, separate sessions from Metal; external wall, RSS and physical footprint from /usr/bin/time -l."
+}

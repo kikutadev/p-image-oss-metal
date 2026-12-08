@@ -91,8 +91,12 @@ continues after release; arbitrary speed targets do not block it.
   Add Anionex official INT8 ConvRot DiT/text encoder and BF16 VAE using
   its documented stream/prefetch/async configuration. Distinguish INT8
   vs Q4 as a cross-precision comparison, never an equal-precision speedup.
-  Compare same 8MP prompt, seed, eight steps and VAE differences, and
-  preserve BF16-to-BF16 separately. Measure output fidelity and peak RSS.
+  Matched Q4 completed: Phosphene stream 662.98 s / 8.18 GiB,
+  resident 675.45 s / 14.36 GiB, Metal Fast 448.94 s / 2.85 GiB,
+  Low Memory 611.17 s / 2.39 GiB. Same Q4 weights and 8MP workload.
+  Phosphene modes pixel-identical; Metal Q4 presets byte-identical;
+  cross-engine SSIM 0.8923. README Q4 group updated. Anionex INT8 pending.
+  Preserve BF16-to-BF16 separately; record VAE differences and RSS.
 - README: external MLX versus native Metal only. Never display our
   Rust/MLX comparisons there. Retain previous measurements in the
   benchmark document for engineering use.

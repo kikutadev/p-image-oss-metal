@@ -220,8 +220,8 @@ Same 3456×2304 prompt, seed 173 and eight steps as the external comparison.
 The five Metal runs used the identical pinned executable as the earlier
 BF16 benchmark, sequentially on December 8, 2026. External MLX timings
 are from separate sessions. The README separates Q4 and BF16, with
-independent bar scales for each precision. The matched external Q4
-comparison and documented Anionex INT8 configuration are in progress.
+independent bar scales for each precision. The matched external Q4 comparison is complete; the documented Anionex
+INT8 configuration is in progress.
 Do not attribute cross-precision differences to the runtime alone.
 
 | Configuration | Wall time | Peak physical footprint | Peak RSS | SSIM vs Metal BF16 |
@@ -246,6 +246,39 @@ Reproduce with the original Metal BF16 reference image:
 
 ```sh
 python3 scripts/compare-metal-presets.py METAL_BIN MODEL_ROOT BF16_PNG IMAGE_COMPARE_BIN q4-fast NEW_OUTPUT_DIR
+```
+
+## Matched Q4 external baseline
+
+Both Phosphene modes use the exact same affine Q4 G64 DiT checkpoint pack
+as Metal Q4, with the published model's non-quantized AdaLN. Tensor keys
+and shapes match upstream; sampled interleaved QKV rows match the BF16
+source. No upstream source or kernels are modified. The text encoder and
+VAE implementations and arithmetic differ.
+
+| Backend | Wall time | Peak physical footprint | Peak RSS |
+|---|---:|---:|---:|
+| Phosphene Q4 resident | 675.45 s | 14.36 GiB | 9.31 GiB |
+| Phosphene Q4 stream | 662.98 s | 8.18 GiB | 6.95 GiB |
+| Metal Q4 Fast | 448.94 s | 2.85 GiB | 2.15 GiB |
+| Metal Q4 Low Memory | 611.17 s | 2.39 GiB | 0.91 GiB |
+
+[Raw results and exact checkpoint hashes](../assets/external-q4-benchmark.json).
+Same Mac, 3456×2304, seed 173, eight steps and prompt. One observation per
+configuration, measured in separate sessions. Physical footprint and RSS
+are macOS process peaks. Metal Fast versus Phosphene stream: 32.3% shorter
+elapsed time and 65.2% lower physical footprint. Phosphene stream and
+resident images are pixel-identical; Metal Fast and Low Memory PNGs
+are byte-identical. Phosphene and Metal images look close with differences
+in details (SSIM 0.8923); this is not proof of equivalent aesthetic quality.
+Anionex's documented INT8 DiT/text encoder run is pending and is not
+an equal-precision Q4 comparison.
+
+Reproduce using the prepared P-H3 text/VAE components from the BF16
+comparison and the existing Metal Q4 checkpoint directory:
+
+```sh
+/usr/bin/time -l UPSTREAM_PYTHON scripts/compare-phosphene.py UPSTREAM_ROOT MODEL_ROOT PREPARED_DIR NEW_OUTPUT_DIR --checkpoint MODEL_ROOT/dit-q4 --dit-mode stream
 ```
 
 ## BF16 8MP three-way comparison
