@@ -8,6 +8,34 @@ use p_image_oss_metal::{
 mod io;
 use std::path::Path;
 
+/// Bounded phase observations at completed GPU boundaries. Allocation
+/// counters are not additive with unified-memory physical footprint.
+#[derive(Default, serde::Serialize)]
+struct PhaseMemory {
+    samples: u32,
+    missing_footprint_samples: u32,
+    max_sampled_footprint_bytes: Option<u64>,
+    max_sampled_metal_bytes: u64,
+    start: Option<serde_json::Value>,
+    end: Option<serde_json::Value>,
+}
+impl PhaseMemory {
+    fn sample(&mut self, gpu: &Runtime) {
+        let mut row = native_options::memory_metrics();
+        let metal = gpu.allocated_bytes();
+        row["metal_allocated_bytes"] = metal.into();
+        let footprint = row["current_footprint_bytes"].as_u64();
+        self.samples += 1;
+        self.missing_footprint_samples += u32::from(footprint.is_none());
+        self.max_sampled_footprint_bytes = self.max_sampled_footprint_bytes.max(footprint);
+        self.max_sampled_metal_bytes = self.max_sampled_metal_bytes.max(metal);
+        if self.start.is_none() {
+            self.start = Some(row.clone());
+        }
+        self.end = Some(row);
+    }
+}
+
 pub(super) fn resize_latent(args: &[String]) -> Result<()> {
     ensure!(
         args.len() == 7,
@@ -164,6 +192,8 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         if let Some((clean, _)) = initial {
             mix_refinement(&mut video, &clean, sigmas[0])?;
         }
+        let mut denoise_memory = PhaseMemory::default();
+        denoise_memory.sample(&gpu);
         let result = gpu.denoise_text(
             &cp,
             DenoiseInput {
@@ -175,10 +205,14 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
                 resident_blocks: resident_blocks()?,
                 sigmas: &sigmas,
             },
-            |i, s| eprintln!("denoise {i}/{steps}: {s:.3}s"),
+            |i, s| {
+                denoise_memory.sample(&gpu);
+                eprintln!("denoise {i}/{steps}: {s:.3}s");
+            },
         )?;
         let denoise_seconds = t.elapsed().as_secs_f64();
         let after_denoise = native_options::memory_metrics();
+        denoise_memory.sample(&gpu);
         drop(cp);
         drop(text);
         drop(video);
@@ -188,6 +222,8 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
             io::publish(io::stage_f32(path, &result.video)?, path)?;
         }
         let vae = root.join("vae");
+        let mut vae_memory = PhaseMemory::default();
+        vae_memory.sample(&gpu);
         let decoded = gpu.decode_image(
             &vae.join("diffusion_pytorch_model.safetensors"),
             &vae.join("config.json"),
@@ -195,6 +231,7 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
             h as usize / 16,
             w as usize / 16,
             |i| {
+                vae_memory.sample(&gpu);
                 if i % 12 == 0 {
                     eprintln!("VAE {i}/36")
                 }
@@ -202,6 +239,7 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         )?;
         let decode_seconds = decoded.seconds;
         let after_decode = native_options::memory_metrics();
+        vae_memory.sample(&gpu);
         // Publish the PNG only after encoding completes. Any requested
         // latent has already been saved for VAE-error recovery.
         let png = io::stage(&output, |w| {
@@ -211,6 +249,7 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         let mut metrics = serde_json::json!({"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decode_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"resident_blocks":result.resident_blocks,"q4_prefetch":result.q4_prefetch,"q4_cpu_mode":result.q4_cpu_mode,"prepare_seconds":result.prepare_seconds});
         // These are cumulative lifetime peaks, not independent phase peaks.
         metrics["memory_high_water_by_stage"] = serde_json::json!({"condition":after_condition,"denoise":after_denoise,"decode":after_decode});
+        metrics["phase_memory"] = serde_json::json!({"denoise":denoise_memory,"vae":vae_memory});
         let memory = native_options::memory_metrics();
         metrics
             .as_object_mut()
@@ -244,6 +283,8 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
     let v = io::read_latent(Path::new(&args[3]), w, h)?;
     objc::rc::autoreleasepool(|| {
         let gpu = Runtime::new()?;
+        let mut vae_memory = PhaseMemory::default();
+        vae_memory.sample(&gpu);
         let result = gpu.decode_image(
             Path::new(&args[1]),
             Path::new(&args[2]),
@@ -251,18 +292,20 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
             h / 16,
             w / 16,
             |i| {
+                vae_memory.sample(&gpu);
                 if i % 6 == 0 {
                     eprintln!("decoder layer {i}/36");
                 }
             },
         )?;
+        vae_memory.sample(&gpu);
         io::publish(
             io::stage(&output, |w| Ok(result.rgb.write_to(w, format)?))?,
             &output,
         )?;
         println!(
             "{}",
-            serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision})
+            serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision,"phase_memory":{"vae":vae_memory}})
         );
         Ok(())
     })

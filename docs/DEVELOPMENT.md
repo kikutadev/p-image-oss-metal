@@ -222,3 +222,5 @@ The opt-in DiT diagnostics are organized in `src/native_metal/denoise/tests/`:
 `render.rs` (full generation and schedules), `attention.rs`,
 `projection.rs`, and `residency.rs` (weight caching and streaming).
 Existing short test-name filters continue to work.
+
+Phase memory diagnostics: render and decode JSON include `phase_memory` with current process physical footprint and Metal allocation at the start, completed steps/layers and end of each observed phase. Maxima are sampled lower bounds, not exact phase peaks. Do not add the two memory counters or infer a safe VAE budget from denoise completion alone. Existing lifetime high-water metrics remain separate.

@@ -394,6 +394,10 @@ impl Runtime {
         )?;
         Ok(runtime)
     }
+    /// Current Metal resource allocation, not a physical-memory peak.
+    pub fn allocated_bytes(&self) -> u64 {
+        self.device.current_allocated_size()
+    }
     pub fn device_name(&self) -> &str {
         self.device.name()
     }

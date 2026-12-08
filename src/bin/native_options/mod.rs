@@ -425,7 +425,7 @@ pub fn memory_metrics() -> Value {
         )
     };
     let rss = unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) };
-    json!({"peak_footprint_bytes":(footprint==0).then_some(info.ri_lifetime_max_phys_footprint),"max_rss_bytes":(rss==0).then_some(usage.ru_maxrss)})
+    json!({"current_footprint_bytes":(footprint==0).then_some(info.ri_phys_footprint),"peak_footprint_bytes":(footprint==0).then_some(info.ri_lifetime_max_phys_footprint),"max_rss_bytes":(rss==0).then_some(usage.ru_maxrss)})
 }
 
 #[cfg(test)]
