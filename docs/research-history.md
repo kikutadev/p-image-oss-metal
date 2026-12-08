@@ -1084,3 +1084,17 @@ can be reproduced at commit `dcfe607`, using
 `P_IMAGE_TEST_ATTENTION_DROP=1` with the real Q4 attention diagnostic.
 Remove the experimental template parameter and dispatch from current
 source; existing production arithmetic stays unchanged.
+
+## Held-out 8MP six-step schedule
+
+[Evidence](../assets/independent-metal-sparse-pv.json), section
+`heldout_six_step`. Same original 3456×2304 Q4 observatory prompt
+and seed173; 300 layers, 344.532 s request, 299.351 s DiT, 42.772 s
+VAE, 2.813 GiB footprint, 1.936 GiB RSS. Historical reference
+478.224 s differs in revision, VAE batch and load. SSIM 0.795340,
+latent cosine 0.941956 / relative L2 0.340278. Face 0.732689,
+armillary 0.481349, foreground 0.626685, mountains 0.899013.
+Coherent scene with center column absent and changes to instrument
+and floor. Retain test-only; calibrate independently by input.
+First run ended during step4, no final output or underlying cause
+confirmed; retry finished.

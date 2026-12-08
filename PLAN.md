@@ -231,20 +231,31 @@ exact presets and qualify independent inputs before exposing approximation.
 57 default / 58 tuning / 3 comparator tests; Clippy clean.
 [Evidence](assets/independent-metal-residency-batch.json).
 
-## Current experiment: held-out high-resolution schedule
+## Held-out six-step and sparse-PV screening
 
-Qualify the calibrated 3+5 omission on the independent 3456×2304
-observatory prompt, seed173, against the retained exact Q4 reference.
-Measure all 300 evaluated layers, final PNG/latent, memory and regional
-fidelity. Keep exact presets intact. Review attention scheduling for
-a larger throughput gain rather than repeating failed weight residency
-or tiny projection tile sweeps.
+Real 8MP independent seed173, omit3+5: 300 layers, 344.532 s
+request / 299.351 s DiT / 42.772 s VAE (batch8), 2.813 GiB footprint.
+Historical 8-step reference 478.224 s; different revision, VAE
+batch and host load, not a matched speed comparison. SSIM 0.79534,
+latent relative L2 0.34028; coherent subject but composition and
+instrument details change. Fixed omissions remain test-only.
+Initial attempt interrupted during step4 without a final image;
+retry completed. Runtime failed status, underlying cause unknown.
+
+Real 8MP first-layer sparse PV thresholds: 0.24–7.52% skipped
+tiles; 0.0026–4.62% relative output error; no established GPU gain.
+Rejected code retained at dcfe607 and removed from active source.
+DiT diagnostics separated into render/attention/projection/residency
+modules. No production shader or preset changes. 57 default / 58
+tuning / 3 comparator tests passed.
+[Evidence](assets/independent-metal-sparse-pv.json).
 
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
-Use the exact trajectory probe to screen Q4 skip schedules. Validate
-step4 omission and held-out step3+5 omissions on independent prompts/resolutions
+Use the exact trajectory probe to screen Q4 skip schedules; fixed
+3+5 was materially less faithful at 8MP. Validate
+step4 omission and per-input calibrated schedules on independent prompts/resolutions
 with final PNG/latent and face/detail metrics, then compare matched-load
 full timings before considering an experimental user setting. Do not
 silently approximate the exact presets. Retain

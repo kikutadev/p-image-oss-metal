@@ -261,5 +261,185 @@
       "median_queue_ms": 11
     }
   },
-  "decision": "Do not use this sparse-PV approach in production; thresholds preserving small local error skip too few tiles, no established throughput improvement. Retain evidence and experimental source in Git history, remove rejected code from current source."
+  "decision": "Do not use this sparse-PV approach in production; thresholds preserving small local error skip too few tiles, no established throughput improvement. Retain evidence and experimental source in Git history, remove rejected code from current source.",
+  "heldout_six_step": {
+    "scope": "3456x2304 seed173 independent observatory prompt, test-only native Q4 fragment six-step route, half8 VAE batch8 overlap64. Historical reference is retained 8-step Metal PNG and latent, batch4, different revision and host load; not controlled speed comparison.",
+    "result": {
+      "condition_seconds": 2.3152775,
+      "decode_seconds": 42.77159825,
+      "denoise_seconds": 299.350753209,
+      "evaluated_layers": 300,
+      "height": 2304,
+      "omitted_steps": [
+        3,
+        5
+      ],
+      "prepare_seconds": 0.153900875,
+      "request_seconds": 344.53214325,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "route": "native",
+      "seed": 173,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.951688,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 6,
+      "steps_seconds": [
+        49.324987375,
+        49.738553417,
+        49.278358291,
+        49.723504041,
+        50.45646925,
+        50.660499083
+      ],
+      "tokens": 215,
+      "vae_batch": 8,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 216,
+      "width": 3456,
+      "wall_seconds": 344.56,
+      "peak_footprint_bytes": 3020851384,
+      "max_rss_bytes": 2078982144,
+      "png_sha256": "0a0f3fdbf706cc8e19b2c14ea29dfd49ffe60e4e186747088d302e20ba01f354",
+      "latent_sha256": "da6af6570bdfe1dfc7a42630263df566103987a07b9dfd8aada11b4409e738d5"
+    },
+    "load": {
+      "succeeded": 1,
+      "gpu_samples": 343,
+      "cpu_samples": 342,
+      "mean_sampled_gpu_busy_pct": 98.05830903790087,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_run_ms": 344567,
+      "median_queue_ms": 6
+    },
+    "reference": {
+      "request_seconds": 478.22413,
+      "evaluated_layers": 400,
+      "png_sha256": "2680140316ecfd4a5b52b8b0335983babdf635af346b06f82d236f6381fc2612",
+      "latent_sha256": "010eba969d1235b3f7ec9a331698020862951b978b39dc95982415b9ddcb9c00"
+    },
+    "quality": {
+      "image": {
+        "exact_pixels_percent": 0.36231774852109055,
+        "height": 2304,
+        "luma_ssim": 0.795340444188923,
+        "max_channel_error": 249,
+        "p95_channel_error": 65,
+        "p99_channel_error": 113,
+        "pixels": 7962624,
+        "psnr_db": 19.340813288459458,
+        "region_xywh": null,
+        "rgb_mae": 14.722553687494642,
+        "rgb_rmse": 27.510565391400043,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 13.78126105163323
+      },
+      "latent": {
+        "cosine_similarity": 0.9419557895636742,
+        "elements": 746496,
+        "layout": "Metal 2x2 patch-major, compared in NCTHW order",
+        "max_abs": 3.3692060708999634,
+        "mean_abs": 0.20867567547419522,
+        "relative_l2": 0.3402784949068682
+      },
+      "face": {
+        "exact_pixels_percent": 0.4319526627218935,
+        "height": 260,
+        "luma_ssim": 0.7326891378505389,
+        "max_channel_error": 222,
+        "p95_channel_error": 70,
+        "p99_channel_error": 134,
+        "pixels": 67600,
+        "psnr_db": 18.552361081744987,
+        "region_xywh": [
+          900,
+          630,
+          260,
+          260
+        ],
+        "rgb_mae": 14.581395463510848,
+        "rgb_rmse": 30.12465808361702,
+        "width": 260,
+        "within_2_rgb_levels_percent": 20.0103550295858
+      },
+      "armillary": {
+        "exact_pixels_percent": 0.02261904761904762,
+        "height": 900,
+        "luma_ssim": 0.4813493940719037,
+        "max_channel_error": 249,
+        "p95_channel_error": 112,
+        "p99_channel_error": 159,
+        "pixels": 504000,
+        "psnr_db": 14.544326738689477,
+        "region_xywh": [
+          1040,
+          990,
+          560,
+          900
+        ],
+        "rgb_mae": 31.27338492063492,
+        "rgb_rmse": 47.7885489150634,
+        "width": 560,
+        "within_2_rgb_levels_percent": 2.1132936507936506
+      },
+      "foreground": {
+        "exact_pixels_percent": 0.27586206896551724,
+        "height": 500,
+        "luma_ssim": 0.6266845781838326,
+        "max_channel_error": 239,
+        "p95_channel_error": 85,
+        "p99_channel_error": 121,
+        "pixels": 725000,
+        "psnr_db": 16.42926115960066,
+        "region_xywh": [
+          650,
+          1750,
+          1450,
+          500
+        ],
+        "rgb_mae": 26.04740367816092,
+        "rgb_rmse": 38.46600843079122,
+        "width": 1450,
+        "within_2_rgb_levels_percent": 5.153655172413793
+      },
+      "mountains": {
+        "exact_pixels_percent": 0.40273504273504274,
+        "height": 650,
+        "luma_ssim": 0.8990131963459138,
+        "max_channel_error": 222,
+        "p95_channel_error": 37,
+        "p99_channel_error": 109,
+        "pixels": 585000,
+        "psnr_db": 21.650598002564536,
+        "region_xywh": [
+          2500,
+          1050,
+          900,
+          650
+        ],
+        "rgb_mae": 10.140100284900285,
+        "rgb_rmse": 21.086780644487153,
+        "width": 900,
+        "within_2_rgb_levels_percent": 17.145299145299145
+      }
+    },
+    "visual_review": "800px previews: coherent woman, instrument, terrace and sunset; center column absent, armillary rings/base, fingers and floor ornament changed. Reference fidelity differs, not an aesthetic score.",
+    "decision": "Keep six-step approximation test-only. Fixed omission generalizes poorly to this input compared with 4MP reference. Prioritize exact held-out trajectory calibration and per-input policy; no production schedule change."
+  },
+  "checks": {
+    "default_tests": 57,
+    "tuning_tests": 58,
+    "image_comparator_tests": 3,
+    "clippy_warnings": 0,
+    "dependencies_added": 0
+  }
 }
