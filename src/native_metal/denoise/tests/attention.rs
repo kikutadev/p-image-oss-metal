@@ -58,6 +58,29 @@ fn q4_attention_stage_real() -> Result<()> {
                 &opts,
             )
             .map_err(anyhow::Error::msg)?;
+        if std::env::var("P_IMAGE_TEST_QKV_GROUP").as_deref() == Ok("1") {
+            let specs = [
+                ("qkv_group4", 4),
+                ("qkv_group8", 8),
+                ("qkv_shuffle4", 4),
+                ("qkv_shuffle8", 8),
+            ];
+            let pipelines = specs
+                .iter()
+                .map(|(name, _)| {
+                    let f = l.get_function(name).map_err(anyhow::Error::msg)?;
+                    gpu.device
+                        .new_compute_pipeline_state_with_function(&f)
+                        .map_err(anyhow::Error::msg)
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let candidates = specs
+                .iter()
+                .zip(&pipelines)
+                .map(|((name, g), p)| (*name, p, *g))
+                .collect::<Vec<_>>();
+            return gpu.benchmark_qkv_rope(&b, &candidates);
+        }
         let wider = std::env::var("P_IMAGE_TEST_ATTENTION_WIDER").as_deref() == Ok("1");
         let specs = if wider {
             [

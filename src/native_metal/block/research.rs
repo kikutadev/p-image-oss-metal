@@ -254,6 +254,88 @@ impl Runtime {
         Ok(())
     }
     #[cfg(all(test, not(feature = "native-gemm-tuning")))]
+    pub(in crate::native_metal) fn benchmark_qkv_rope(
+        &self,
+        b: &CoreBlock,
+        candidates: &[(&str, &ComputePipelineState, u32)],
+    ) -> Result<()> {
+        ensure!(b.ready && !b.compact, "retained real QKV required");
+        let m = b.tokens;
+        let sh = Shape {
+            m,
+            n: HEADS,
+            k: if b.format == Format::PublisherBf16 {
+                A
+            } else {
+                D
+            },
+        };
+        let output = [
+            self.buffer((m * A * 2) as usize)?,
+            self.buffer((m * A * 2) as usize)?,
+            self.buffer((m * A * 2) as usize)?,
+        ];
+        let run = |p: &ComputePipelineState, g: u32| -> Result<(f64, f64)> {
+            let t = Instant::now();
+            let cb = self
+                .queue
+                .new_command_buffer()
+                .context("Metal command allocation failed")?;
+            Self::encode(
+                &cb,
+                p,
+                &[
+                    &b.qkv,
+                    &b.norms[2],
+                    &b.norms[3],
+                    &b.cos,
+                    &b.sin,
+                    &output[0],
+                    &output[1],
+                    &output[2],
+                ],
+                sh,
+                groups(m.div_ceil(g), HEADS),
+                u64::from(g * 32),
+            );
+            cb.commit();
+            cb.wait_until_completed();
+            ensure!(
+                cb.status() == MTLCommandBufferStatus::Completed,
+                "QKV timing: {}",
+                Self::command_error(&cb)
+            );
+            let (a, z) = cb.gpu_times();
+            Ok(((z - a) * 1000., t.elapsed().as_secs_f64() * 1000.))
+        };
+        run(&self.core.qkv, 1)?;
+        let expected = output.each_ref().map(|x| read_words(x).to_vec());
+        for round in 0..6 {
+            for j in 0..=candidates.len() {
+                let i = if round % 2 == 0 {
+                    j
+                } else {
+                    candidates.len() - j
+                };
+                let (name, p, g) = if i == 0 {
+                    ("baseline", &self.core.qkv, 1)
+                } else {
+                    candidates[i - 1]
+                };
+                let (gpu_ms, wall_ms) = run(p, g)?;
+                for (a, z) in expected.iter().zip(&output) {
+                    ensure!(a == read_words(z), "{name} changed QKV output");
+                }
+                println!(
+                    "{}",
+                    serde_json::json!({"route":name,"tokens":m,"gpu_ms":gpu_ms,"wall_ms":wall_ms,"exact_words":m as u64*u64::from(A)*3,"groups_per_workgroup":g})
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(all(test, not(feature = "native-gemm-tuning")))]
     pub(in crate::native_metal) fn benchmark_attention_staging(
         &self,
         b: &CoreBlock,

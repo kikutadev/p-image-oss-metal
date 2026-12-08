@@ -129,3 +129,57 @@ kernel void qkv_norm_rope_half(device const ushort* qkv [[buffer(0)]],
     uint lane [[thread_index_in_simdgroup]]) {qkv_norm_rope_impl<true>(qkv,qn,kn,cosine,sine,q,k,v,s,group,lane);}
 #endif
 
+
+// Each SIMD group owns a token/head pair; no threadgroup synchronization.
+#ifdef NATIVE_GEMM_TUNING
+template<bool Shuffle>
+inline void qkv_grouped_impl(device const ushort* qkv,device const ushort* qn,device const ushort* kn,
+ device const ushort* cosine,device const ushort* sine,device ushort* q,device ushort* k,device ushort* v,
+ constant Shape& s,uint2 group,uint lane){
+    if(group.x>=s.m)return;
+    if constexpr(!Shuffle){
+        qkv_norm_rope_impl<false>(qkv,qn,kn,cosine,sine,q,k,v,s,group,lane);
+    }else{
+        uint t=group.x,h=group.y,stride=s.k,d0=lane*4;
+        uint base=t*s.n*384+h*(stride==128?384:128);
+        ushort4 qa=*reinterpret_cast<device const ushort4*>(qkv+base+d0);
+        ushort4 ka=*reinterpret_cast<device const ushort4*>(qkv+base+stride+d0);
+        float4 a=as_type<float4>(uint4(qa)<<16),b=as_type<float4>(uint4(ka)<<16);
+        float qs=0.0f,ks=0.0f;
+        for(uint j=0;j<4;j++){qs+=a[j]*a[j];ks+=b[j]*b[j];}
+        float qi=precise::rsqrt(simd_sum(qs)/128.0f+1e-5f);
+        float ki=precise::rsqrt(simd_sum(ks)/128.0f+1e-5f);
+        for(uint j=0;j<4;j++){
+            a[j]=rounded(rounded(a[j]*qi)*bf(qn[d0+j]));
+            b[j]=rounded(rounded(b[j]*ki)*bf(kn[d0+j]));
+        }
+        // Split-half rotary partners are exactly twelve lanes away.
+        // All lanes participate in the shuffle, including nonrotary lanes.
+        uint partner=lane<12?lane+12:(lane<24?lane-12:lane);
+        float4 ar=simd_shuffle(a,partner),br=simd_shuffle(b,partner);
+        ushort4 qo,ko;
+        for(uint j=0;j<4;j++){
+            uint d=d0+j;
+            if(d<96){
+                float c=bf(cosine[t*96+d]),sn=bf(sine[t*96+d])*(d<48?-1.0f:1.0f);
+                a[j]=rounded(rounded(a[j]*c)+rounded(ar[j]*sn));
+                b[j]=rounded(rounded(b[j]*c)+rounded(br[j]*sn));
+            }
+            qo[j]=to_bf(a[j]);ko[j]=to_bf(b[j]);
+        }
+        uint dst=(h*s.m+t)*128+d0;
+        *reinterpret_cast<device ushort4*>(q+dst)=qo;
+        *reinterpret_cast<device ushort4*>(k+dst)=ko;
+        *reinterpret_cast<device ushort4*>(v+dst)=*reinterpret_cast<device const ushort4*>(qkv+base+2*stride+d0);
+    }
+}
+#define QKV_GROUP(NAME,G,SHUFFLE) \
+kernel void NAME(device const ushort* qkv [[buffer(0)]],device const ushort* qn [[buffer(1)]],device const ushort* kn [[buffer(2)]],device const ushort* cosine [[buffer(3)]],device const ushort* sine [[buffer(4)]],device ushort* q [[buffer(5)]],device ushort* k [[buffer(6)]],device ushort* v [[buffer(7)]],constant Shape& s [[buffer(8)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]]){ \
+ qkv_grouped_impl<SHUFFLE>(qkv,qn,kn,cosine,sine,q,k,v,s,uint2(group.x*G+sg,group.y),lane); \
+}
+QKV_GROUP(qkv_group4,4,false)
+QKV_GROUP(qkv_group8,8,false)
+QKV_GROUP(qkv_shuffle4,4,true)
+QKV_GROUP(qkv_shuffle8,8,true)
+#undef QKV_GROUP
+#endif
