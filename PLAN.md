@@ -231,6 +231,15 @@ exact presets and qualify independent inputs before exposing approximation.
 57 default / 58 tuning / 3 comparator tests; Clippy clean.
 [Evidence](assets/independent-metal-residency-batch.json).
 
+## Current experiment: held-out high-resolution schedule
+
+Qualify the calibrated 3+5 omission on the independent 3456×2304
+observatory prompt, seed173, against the retained exact Q4 reference.
+Measure all 300 evaluated layers, final PNG/latent, memory and regional
+fidelity. Keep exact presets intact. Review attention scheduling for
+a larger throughput gain rather than repeating failed weight residency
+or tiny projection tile sweeps.
+
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
