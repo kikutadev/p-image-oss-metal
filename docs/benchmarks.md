@@ -183,6 +183,19 @@ PSNR 12.80 dB). No pixel parity or equivalent-quality claim.
 Original output images remain local. The historical Rust/MLX figures
 below are internal engineering data, not this external baseline.
 
+## Phosphene / mrbizarro external baseline
+
+The original project used [mrbizarro/minimax-h3-mlx at 4df59c7](https://github.com/mrbizarro/minimax-h3-mlx/tree/4df59c71629d6c65a6473fee822ae498f66922d0). Its P-H3 runner loads the DiT fully resident and expects interleaved QKV and an unmerged adapter in the documented CLI. The original merged BF16 file is not directly compatible. The DiT alone is 37.69 GiB, larger than installed RAM; this is checkpoint capacity, not a measured peak or proven OOM.
+
+For a matched BF16 comparison, use the same project's [low-memory revision 2601037](https://github.com/mrbizarro/minimax-h3-mlx/tree/26010372e81af2224da97e6ea27e6be3bcb6d957). Header preflight found all expected tensors and matching shapes (only recomputed rope.inv_freq is extra). The harness calls unmodified upstream stage functions and block streamer, with lossless QKV and upstream VAE layout conversion outside the measured render.
+
+```sh
+UPSTREAM_PYTHON scripts/compare-phosphene.py UPSTREAM_ROOT MODEL_ROOT PREPARED_DIR NEW_OUTPUT_DIR --prepare
+/usr/bin/time -l UPSTREAM_PYTHON scripts/compare-phosphene.py UPSTREAM_ROOT MODEL_ROOT PREPARED_DIR NEW_OUTPUT_DIR
+```
+
+Matched Phosphene full render is pending. Compare alongside Anionex and Metal, not our own MLX implementation.
+
 ## BF16 8MP three-way comparison
 
 Reproduce the historical 12 GiB partial-residency MLX profile, streamed
