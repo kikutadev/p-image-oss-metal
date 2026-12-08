@@ -164,8 +164,8 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         Err(std::env::VarError::NotPresent) => SIGMAS[first_step..].to_vec(),
         Err(e) => return Err(e.into()),
     };
-    objc::rc::autoreleasepool(|| {
-        let start = std::time::Instant::now();
+    let start = std::time::Instant::now();
+    let (rgb, mut metrics) = objc::rc::autoreleasepool(|| -> Result<_> {
         let gpu = Runtime::new()?;
         let ids = Runtime::tokenize_text(root, &args[3])?;
         ensure!(
@@ -240,35 +240,40 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         let decode_seconds = decoded.seconds;
         let after_decode = native_options::memory_metrics();
         vae_memory.sample(&gpu);
-        // Publish the PNG only after encoding completes. Any requested
-        // latent has already been saved for VAE-error recovery.
-        let png = io::stage(&output, |w| {
-            Ok(decoded.rgb.write_to(w, image::ImageFormat::Png)?)
-        })?;
-        io::publish(png, &output)?;
-        let mut metrics = serde_json::json!({"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decode_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"resident_blocks":result.resident_blocks,"q4_prefetch":result.q4_prefetch,"q4_cpu_mode":result.q4_cpu_mode,"prepare_seconds":result.prepare_seconds});
+        let mut metrics = serde_json::json!({"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decode_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision,"steps_seconds":result.steps_seconds,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"resident_blocks":result.resident_blocks,"q4_prefetch":result.q4_prefetch,"q4_cpu_mode":result.q4_cpu_mode,"prepare_seconds":result.prepare_seconds});
         // These are cumulative lifetime peaks, not independent phase peaks.
         metrics["memory_high_water_by_stage"] = serde_json::json!({"condition":after_condition,"denoise":after_denoise,"decode":after_decode});
         metrics["phase_memory"] = serde_json::json!({"denoise":denoise_memory,"vae":vae_memory});
-        let memory = native_options::memory_metrics();
-        metrics
-            .as_object_mut()
-            .unwrap()
-            .extend(memory.as_object().unwrap().clone());
-        if let Some(mut metadata) = publication {
-            metadata["metrics"] = metrics.clone();
-            let id = gallery::Gallery::open()?.register(
-                Path::new(&args[7]),
-                gallery::Source::current(),
-                metadata,
-                None,
-            )?;
-            metrics["gallery_id"] = serde_json::json!(id);
-            metrics["output"] = serde_json::json!(args[7]);
-        }
-        println!("{metrics}");
-        Ok(())
-    })
+        Ok((decoded.rgb, metrics))
+    })?;
+    // GPU runtime, checkpoints, command buffers and their autoreleased
+    // references are gone before CPU image compression starts.
+    let encode_start_memory = native_options::memory_metrics();
+    let encode_start = std::time::Instant::now();
+    let png = io::stage(&output, |w| Ok(rgb.write_to(w, image::ImageFormat::Png)?))?;
+    io::publish(png, &output)?;
+    drop(rgb);
+    metrics["encode_seconds"] = encode_start.elapsed().as_secs_f64().into();
+    metrics["encode_start_memory"] = encode_start_memory;
+    metrics["request_seconds"] = start.elapsed().as_secs_f64().into();
+    let memory = native_options::memory_metrics();
+    metrics
+        .as_object_mut()
+        .unwrap()
+        .extend(memory.as_object().unwrap().clone());
+    if let Some(mut metadata) = publication {
+        metadata["metrics"] = metrics.clone();
+        let id = gallery::Gallery::open()?.register(
+            Path::new(&args[7]),
+            gallery::Source::current(),
+            metadata,
+            None,
+        )?;
+        metrics["gallery_id"] = serde_json::json!(id);
+        metrics["output"] = serde_json::json!(args[7]);
+    }
+    println!("{metrics}");
+    Ok(())
 }
 
 pub(super) fn decode(args: &[String]) -> Result<()> {
@@ -281,7 +286,7 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
     let output = io::new_output(Path::new(&args[6]))?;
     let format = image::ImageFormat::from_path(&output)?;
     let v = io::read_latent(Path::new(&args[3]), w, h)?;
-    objc::rc::autoreleasepool(|| {
+    let (rgb, mut metrics) = objc::rc::autoreleasepool(|| -> Result<_> {
         let gpu = Runtime::new()?;
         let mut vae_memory = PhaseMemory::default();
         vae_memory.sample(&gpu);
@@ -299,14 +304,25 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
             },
         )?;
         vae_memory.sample(&gpu);
-        io::publish(
-            io::stage(&output, |w| Ok(result.rgb.write_to(w, format)?))?,
-            &output,
-        )?;
-        println!(
-            "{}",
-            serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision,"phase_memory":{"vae":vae_memory}})
-        );
-        Ok(())
-    })
+        let metrics = serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision,"phase_memory":{"vae":vae_memory}});
+        Ok((result.rgb, metrics))
+    })?;
+    drop(v);
+    let encode_start_memory = native_options::memory_metrics();
+    let encode_start = std::time::Instant::now();
+    io::publish(
+        io::stage(&output, |w| Ok(rgb.write_to(w, format)?))?,
+        &output,
+    )?;
+    drop(rgb);
+    metrics["encode_seconds"] = encode_start.elapsed().as_secs_f64().into();
+    metrics["encode_start_memory"] = encode_start_memory;
+    metrics.as_object_mut().unwrap().extend(
+        native_options::memory_metrics()
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    println!("{metrics}");
+    Ok(())
 }
