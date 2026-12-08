@@ -64,6 +64,6 @@
 <rect x="490" y="484" width="104" height="6" rx="3" fill="#30404f"/>
 <rect x="490" y="484" width="49.74" height="6" rx="3" fill="#86c9ea"/>
 <path d="M24 493 H616" stroke="#394a5a" stroke-width="1.5"/>
-<text x="24" y="521" font-size="19" font-weight="400" text-anchor="start" fill="#bdcddd">* 別計測。4MPは負荷条件が異なります。</text>
+<text x="24" y="521" font-size="19" font-weight="400" text-anchor="start" fill="#bdcddd">* 別セッションの計測</text>
 <text x="24" y="545" font-size="19" font-weight="400" text-anchor="start" fill="#bdcddd">Fast同士のSSIM：4MP 0.975 / 8MP 0.859</text>
 </g></svg>

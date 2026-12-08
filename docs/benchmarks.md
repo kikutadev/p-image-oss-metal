@@ -71,6 +71,8 @@ reordering the patch-major Metal latent into MLX layout.
 | Metal Q4 Fast (earlier quiet-start) | 191.24 s | 2.395 GiB | 2.065 GiB |
 | Metal Q4 Fast (concurrent GPU workload) | 352.52 s | 2.355 GiB | 2.065 GiB |
 
+The README comparison includes the earlier Q4 Low Memory request time (258.70 s), rather than external wall time; the Fast rows use external wall time.
+
 The quiet-start sessions show 1.24× observed throughput, not a
 matched-load speed ratio. Metal's overlapped run took longer than MLX;
 steps 1–3 averaged 20.62 s, step 8 took 94.38 s. Footprint is similar and

@@ -2,7 +2,7 @@
 
 ![8MP BF16：DiT重み37.69 GiB、ピーク物理メモリ3.26 GiB。Q4 Low Memoryの4MP生成は1.71 GiB](assets/readme-hero.ja.svg)
 
-重みを順次読み込むApple Silicon向けのRust / Metal画像生成エンジンです。
+Apple Silicon向けにGPUカーネルとメモリ管理を独自実装したRust / Metal画像生成エンジンです。
 
 [English](README.md) · [インストール](#インストール) · [計測の詳細](docs/benchmarks.md) · [開発ガイド](docs/DEVELOPMENT.md)
 
@@ -12,21 +12,13 @@
 
 ![MLX版とMetal版のピーク物理メモリ・RSS・生成時間の比較](assets/readme-mlx.ja.svg)
 
-4MPの比較は同一負荷ではありません。Low Memoryはリクエスト時間、MLX・Metal Fastは経過時間です。GPU競合時のMetal Fastは352.52秒でした。
-
 [測定条件・出力の比較・再現手順](docs/benchmarks.md)
 
 ## 独自推論エンジン
 
-![テキストエンコーダー、拡散Transformer、VAE、重みの読み込み](assets/readme-engine.ja.svg)
+![演算融合、タイル単位の重み変換、SIMD行列積、分割デコードによる最適化](assets/readme-engine.ja.svg)
 
-[ソース構成とGPUカーネルの実装](docs/DEVELOPMENT.md#source-layout)
-
-## ローカルGUI
-
-[![実測結果を比較して設定を選ぶ画面](assets/native-gui-benchmarks-detail.png)](assets/native-gui-benchmarks.png)
-
-ブラウザから画像生成、キャンセル、ギャラリー管理、設定の選択、保存したlatentからの高解像度化ができます。GUIはループバックでのみ動作します。掲載した画面は以前のバージョンです。
+[実装](docs/DEVELOPMENT.md#source-layout) · [カーネル別の検証結果](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
 
 ## インストール
 
@@ -40,10 +32,9 @@ cd p-image-oss-metal
 cargo install --path . --locked
 p-image-oss-metal setup --model q4 --accept-license
 p-image-oss-metal setup --model q4 --verify-only
-p-image-oss-metal ui
 ```
 
-GUIでは Q4 Fast または Q4 Low Memory を選べます。セットアップでは固定リビジョンのBF16を取得し、元の重みを残したままQ4に変換します。BF16のみ使う場合は `setup --model bf16 --accept-license` を実行してください。既存の互換モデルは `P_IMAGE_MODEL_DIR` または `--model-dir DIR` で指定できます。`hf` がPATHにない場合は `P_IMAGE_HF_CLI` で指定できます。
+セットアップでは固定リビジョンのBF16を取得し、元の重みを残したままQ4に変換します。BF16のみ使う場合は `setup --model bf16 --accept-license` を実行してください。既存の互換モデルは `P_IMAGE_MODEL_DIR` または `--model-dir DIR` で指定できます。`hf` がPATHにない場合は `P_IMAGE_HF_CLI` で指定できます。
 
 ## CLI
 
@@ -61,7 +52,7 @@ p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
 ```
 
-BF16 Reuseは出力が変わる実験設定です。任意画像の編集や参照画像のエンコードには対応していません。重いGPU処理が競合すると生成が中断される場合があります。
+[その他の設定・動作条件](docs/DEVELOPMENT.md#runtime-options)
 
 ## 開発
 

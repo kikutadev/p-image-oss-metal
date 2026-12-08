@@ -49,6 +49,15 @@ The decoder preserves committed input and only swaps tentative output
 on successful layer completion. A failed GPU command may have written
 part of its destination; only replay work with intact inputs.
 
+## Runtime options
+
+Run `p-image-oss-metal presets` to list presets, or `p-image-oss-metal ui`
+to open the loopback-only browser interface. It supports generation,
+cancellation, gallery management, measured preset selection and refinement
+from saved latents. BF16 Reuse is experimental and changes output.
+Arbitrary-image editing and reference-image encoding are not supported.
+Competing heavy GPU workloads can cause Metal to abort long commands.
+
 ## Build and tests
 
 ```sh

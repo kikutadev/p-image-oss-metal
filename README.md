@@ -2,7 +2,7 @@
 
 ![8MP BF16 from 37.69 GiB DiT weights at 3.26 GiB peak physical footprint; Q4 Low Memory 4MP at 1.71 GiB](assets/readme-hero.svg)
 
-Native Rust / Metal image generation with streamed model weights.
+Native Rust / Metal image generation with model-specific GPU kernels and memory management.
 
 [日本語](README.ja.md) · [Install](#install) · [Benchmarks](docs/benchmarks.md) · [Development](docs/DEVELOPMENT.md)
 
@@ -12,21 +12,13 @@ Native Rust / Metal image generation with streamed model weights.
 
 ![Metal and MLX comparison: peak physical footprint, RSS and generation time at 4MP and 8MP](assets/readme-mlx.en.svg)
 
-4MP sessions were not load-matched. Low Memory shows request time; MLX and Metal Fast show elapsed wall time. Metal Fast under GPU contention took 352.52 s.
-
 [Measurement conditions, output comparisons and reproduction](docs/benchmarks.md)
 
 ## Native engine
 
-![Text encoder, diffusion transformer, tiled VAE decoder and weight streaming](assets/readme-engine.en.svg)
+![Kernel fusion, tile-local weight packing, SIMD matrix multiplication and tiled decoding](assets/readme-engine.en.svg)
 
-[Source layout and GPU kernel implementation](docs/DEVELOPMENT.md#source-layout)
-
-## Local UI
-
-[![Actual benchmark selection in the local UI](assets/native-gui-benchmarks-detail.png)](assets/native-gui-benchmarks.png)
-
-Generate, cancel, manage a gallery, apply measured presets and refine saved latents from your browser. The UI binds to loopback only. The screenshot is from an earlier measured build.
+[Implementation](docs/DEVELOPMENT.md#source-layout) · [Kernel benchmarks](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
 
 ## Install
 
@@ -40,10 +32,9 @@ cd p-image-oss-metal
 cargo install --path . --locked
 p-image-oss-metal setup --model q4 --accept-license
 p-image-oss-metal setup --model q4 --verify-only
-p-image-oss-metal ui
 ```
 
-Select Q4 Fast or Q4 Low Memory in the UI. Setup downloads pinned BF16 weights and converts them to Q4 locally, retaining the original checkpoint. BF16-only: use `setup --model bf16 --accept-license`. To reuse compatible local weights, set `P_IMAGE_MODEL_DIR` or pass `--model-dir DIR`. Set `P_IMAGE_HF_CLI` if `hf` is not on PATH.
+Setup downloads pinned BF16 weights and converts them to Q4 locally, retaining the original checkpoint. BF16-only: use `setup --model bf16 --accept-license`. To reuse compatible local weights, set `P_IMAGE_MODEL_DIR` or pass `--model-dir DIR`. Set `P_IMAGE_HF_CLI` if `hf` is not on PATH.
 
 ## CLI
 
@@ -61,7 +52,7 @@ p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
 p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
 ```
 
-BF16 Reuse is experimental and changes the output. Arbitrary-image editing and reference-image encoding are not supported. Avoid competing heavy GPU jobs; Metal may abort long commands under contention.
+[Other options and runtime notes](docs/DEVELOPMENT.md#runtime-options)
 
 ## Development
 
