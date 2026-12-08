@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 350" role="img">
-<rect width="1000" height="350" rx="18" fill="#10151d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" role="img">
+<rect width="1000" height="510" rx="18" fill="#10151d"/>
 <g font-family="Arial, Hiragino Sans, sans-serif" fill="#f2f4f8">
 <text x="32" y="43" font-size="27" font-weight="600">4 MP generation · measured</text>
 <text x="32" y="70" font-size="15" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · seed 42</text>
@@ -21,13 +21,13 @@
 <rect x="810" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="151" width="145.1" height="7" rx="3.5" fill="#76b9ff"/>
 <circle cx="39" cy="190" r="5" fill="#f1bc74"/><text x="52" y="195" font-size="17" font-weight="600">Q4 Fast</text>
-<text x="222" y="195" font-size="17">199.47 s</text>
+<text x="222" y="195" font-size="17">198.71 s</text>
 <rect x="222" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="204" width="76.8" height="7" rx="3.5" fill="#f1bc74"/>
-<text x="418" y="195" font-size="17">2.37 GiB</text>
+<rect x="222" y="204" width="76.5" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="418" y="195" font-size="17">2.20 GiB</text>
 <rect x="418" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="418" y="204" width="121.8" height="7" rx="3.5" fill="#f1bc74"/>
-<text x="614" y="195" font-size="17">2.08 GiB</text>
+<rect x="418" y="204" width="113.0" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="614" y="195" font-size="17">2.07 GiB</text>
 <rect x="614" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="614" y="204" width="53.3" height="7" rx="3.5" fill="#f1bc74"/>
 <text x="810" y="195" font-size="17">10.86 GiB</text>
@@ -48,4 +48,18 @@
 <rect x="810" y="257" width="41.8" height="7" rx="3.5" fill="#83cda5"/>
 <text x="32" y="309" font-size="14">Q4 routes match the reference PNG and latent. Q4 vs BF16 luminance SSIM: 0.703.</text>
 <text x="32" y="332" font-size="13" fill="#aeb9ca">Separate-session measurements; memory is per-process.</text>
+<path d="M32 355 H968" stroke="#344354"/>
+<text x="32" y="386" font-size="22" fill="#f2f4f8" font-weight="600">8MP · 3456 × 2304 · 8 steps</text>
+<text x="222" y="408" font-size="13" fill="#b6c1d2">Time</text><text x="418" y="408" font-size="13" fill="#b6c1d2">Peak footprint</text><text x="614" y="408" font-size="13" fill="#b6c1d2">Peak RSS</text><text x="810" y="408" font-size="13" fill="#b6c1d2">DiT weights</text>
+<text x="52" y="428" font-size="17" fill="#f2f4f8" font-weight="600">Q4 Fast</text>
+<text x="222" y="428" font-size="17" fill="#f2f4f8" font-weight="400">471.57 s</text>
+<text x="418" y="428" font-size="17" fill="#f2f4f8" font-weight="400">3.15 GiB</text>
+<text x="614" y="428" font-size="17" fill="#f2f4f8" font-weight="400">2.17 GiB</text>
+<text x="810" y="428" font-size="17" fill="#f2f4f8" font-weight="400">10.86 GiB</text>
+<text x="52" y="467" font-size="17" fill="#f2f4f8" font-weight="600">BF16</text>
+<text x="222" y="467" font-size="17" fill="#f2f4f8" font-weight="400">920.32 s</text>
+<text x="418" y="467" font-size="17" fill="#f2f4f8" font-weight="400">3.26 GiB</text>
+<text x="614" y="467" font-size="17" fill="#f2f4f8" font-weight="400">5.04 GiB</text>
+<text x="810" y="467" font-size="17" fill="#f2f4f8" font-weight="400">37.69 GiB</text>
+<text x="32" y="494" font-size="13" fill="#aeb9ca" font-weight="400">Historical measurements under varying load; footprint is not minimum RAM.</text>
 </g></svg>

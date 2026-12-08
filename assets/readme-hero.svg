@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 300" role="img" aria-label="P-Image-OSS Metal / Apple silicon">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b121c"/><stop offset="1" stop-color="#182638"/></linearGradient></defs>
+<rect width="1080" height="300" rx="16" fill="url(#bg)"/>
+<g font-family="Arial, Hiragino Sans, sans-serif" fill="#eef4fc">
+<text x="45" y="52" font-size="16" font-weight="700" text-anchor="start" fill="#87ccea">APPLE SILICON  /  LOCAL INFERENCE</text>
+<text x="43" y="125" font-size="54" font-weight="700" text-anchor="start" fill="#f4f8ff">P-Image-OSS</text>
+<text x="43" y="185" font-size="62" font-weight="700" text-anchor="start" fill="#a6d8f5">Metal</text>
+<text x="47" y="236" font-size="22" font-weight="400" text-anchor="start" fill="#c5d6e7">Rust + Metal Shading Language</text>
+<text x="47" y="269" font-size="18" font-weight="400" text-anchor="start" fill="#a5b8cd">BF16  /  G64 Q4  /  CLI + local UI</text>
+<rect x="745" y="42" width="260" height="216" rx="20" fill="#23374c"/>
+<rect x="769" y="66" width="212" height="168" rx="13" fill="#0b1621"/>
+<rect x="787" y="84" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="787" y="110" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="787" y="136" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="787" y="162" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="787" y="188" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="813" y="84" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="813" y="110" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="813" y="136" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="813" y="162" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="813" y="188" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="839" y="84" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="839" y="110" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="839" y="136" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="839" y="162" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="839" y="188" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="865" y="84" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="865" y="110" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="865" y="136" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="865" y="162" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="865" y="188" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="891" y="84" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="891" y="110" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="891" y="136" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="891" y="162" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="891" y="188" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="917" y="84" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="917" y="110" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="917" y="136" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="917" y="162" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="917" y="188" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="943" y="84" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<rect x="943" y="110" width="19" height="19" rx="3" fill="#345e7d"/>
+<rect x="943" y="136" width="19" height="19" rx="3" fill="#27465e"/>
+<rect x="943" y="162" width="19" height="19" rx="3" fill="#477b9b"/>
+<rect x="943" y="188" width="19" height="19" rx="3" fill="#8ed1ef"/>
+<path d="M745 69 H710 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 69 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 89 H696 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 89 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 109 H682 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 109 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 129 H710 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 129 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 149 H696 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 149 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 169 H682 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 169 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 189 H710 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 189 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 209 H696 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 209 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M745 229 H682 l-20 -15 h-43" stroke="#41637e" fill="none" stroke-width="2"/>
+<path d="M1005 229 h20 l20 15 h15" stroke="#41637e" fill="none" stroke-width="2"/>
+<text x="875" y="283" font-size="12" font-weight="700" text-anchor="middle" fill="#a5b8cd">MODEL-SPECIFIC GPU KERNELS</text>
+</g></svg>

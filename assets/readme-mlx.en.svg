@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 375" role="img" aria-label="Metal and MLX full generation comparison">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b121c"/><stop offset="1" stop-color="#182638"/></linearGradient></defs>
+<rect width="1080" height="375" rx="16" fill="url(#bg)"/>
+<g font-family="Arial, Hiragino Sans, sans-serif" fill="#eef4fc">
+<text x="36" y="49" font-size="29" font-weight="700" text-anchor="start" fill="#eef4fc">Metal / MLX</text>
+<text x="36" y="78" font-size="17" font-weight="400" text-anchor="start" fill="#a5b8cd">M1 Max · 32 GiB · G64 Q4 · 8 steps</text>
+<text x="36" y="120" font-size="21" font-weight="700" text-anchor="start" fill="#eef4fc">1664 × 2432 · 4MP</text>
+<text x="36" y="158" font-size="19" font-weight="400" text-anchor="start" fill="#eef4fc">MLX</text>
+<text x="505" y="158" font-size="20" font-weight="700" text-anchor="end" fill="#eef4fc">237.70 s</text>
+<rect x="36" y="168" width="469" height="12" rx="6" fill="#253449"/>
+<rect x="36" y="168" width="469.0" height="12" rx="6" fill="#75879c"/>
+<text x="36" y="219" font-size="19" font-weight="400" text-anchor="start" fill="#eef4fc">Metal</text>
+<text x="505" y="219" font-size="20" font-weight="700" text-anchor="end" fill="#eef4fc">191.24 s</text>
+<rect x="36" y="229" width="469" height="12" rx="6" fill="#253449"/>
+<rect x="36" y="229" width="377.3309213294068" height="12" rx="6" fill="#79cceb"/>
+<text x="36" y="279" font-size="20" font-weight="600" text-anchor="start" fill="#c0d2e5">Luminance SSIM 0.975</text>
+<text x="556" y="120" font-size="21" font-weight="700" text-anchor="start" fill="#eef4fc">3456 × 2304 · 8MP</text>
+<text x="556" y="158" font-size="19" font-weight="400" text-anchor="start" fill="#eef4fc">MLX</text>
+<text x="1025" y="158" font-size="20" font-weight="700" text-anchor="end" fill="#eef4fc">516.82 s</text>
+<rect x="556" y="168" width="469" height="12" rx="6" fill="#253449"/>
+<rect x="556" y="168" width="469.0" height="12" rx="6" fill="#75879c"/>
+<text x="556" y="219" font-size="19" font-weight="400" text-anchor="start" fill="#eef4fc">Metal</text>
+<text x="1025" y="219" font-size="20" font-weight="700" text-anchor="end" fill="#eef4fc">478.27 s</text>
+<rect x="556" y="229" width="469" height="12" rx="6" fill="#253449"/>
+<rect x="556" y="229" width="434.0169304593475" height="12" rx="6" fill="#79cceb"/>
+<text x="556" y="279" font-size="20" font-weight="600" text-anchor="start" fill="#c0d2e5">Luminance SSIM 0.859</text>
+<text x="36" y="322" font-size="17" font-weight="400" text-anchor="start" fill="#a5b8cd">4MP: separate sessions; Metal with GPU contention: 352.52 s.</text>
+<text x="36" y="349" font-size="16" font-weight="400" text-anchor="start" fill="#a5b8cd">8MP: same input. SSIM measures similarity, not artistic quality.</text>
+</g></svg>

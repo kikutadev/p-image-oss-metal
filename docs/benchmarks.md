@@ -11,6 +11,7 @@ retains experimental routes, failures and component-level measurements.
 | Configuration | Resolution | Request time | Peak physical footprint | RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | BF16 | 1664×2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
+| Q4 Fast (tile-local packing) | 1664×2432 | 198.71 s | 2.203 GiB | 2.068 GiB | 10.86 GiB |
 | Q4 Fast (native SDK binding) | 1664×2432 | 199.47 s | 2.372 GiB | 2.076 GiB | 10.86 GiB |
 | Q4 Fast (earlier) | 1664×2432 | 190.81 s | 2.395 GiB | 2.065 GiB | 10.86 GiB |
 | Q4 Fast (source refactor) | 1664×2432 | 217.23 s | 2.373 GiB | 2.076 GiB | 10.86 GiB |
@@ -18,7 +19,7 @@ retains experimental routes, failures and component-level measurements.
 | Q4 Fast (native SDK binding) | 3456×2304 | 471.57 s | 3.153 GiB | 2.169 GiB | 10.86 GiB |
 | BF16 | 3456×2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
-The two 4MP Q4 modes reproduce the same reference PNG and latent. BF16 and Q4
+The two 4MP Q4 modes reproduce the same reference PNG and latent. The 198.71 s streaming run uses tile-local packing at revision `772d009`; see [residency and batch measurements](../assets/independent-metal-residency-batch.json). BF16 and Q4
 have different numerical outputs. Host load varied; do not treat the rows
 as a controlled speed ranking. The native SDK binding passes full 4MP Q4 Fast generation, all 400
 layers, byte-identical PNG and latent. Elapsed wall 199.83 s; DiT 172.22 s,
