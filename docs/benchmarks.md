@@ -130,6 +130,29 @@ not the VAE. The precise source (conditioning, noise, or DiT arithmetic)
 requires further stage-wise comparison.
 
 
+## External MLX baseline
+
+The primary external comparison is Anionex/h3-image-mlx at
+`31d2ad6b62c1b1f791e635faac114c2416ecf7c4`
+([source](https://github.com/Anionex/h3-image-mlx/tree/31d2ad6b62c1b1f791e635faac114c2416ecf7c4)).
+Its experimental P-H3-Image support is documented for INT8; the
+implementation also has a BF16 streaming path. BF16 compatibility for
+this exact model still needs a full render. The publisher's pinned
+Comfy-format P-H3-Image and P-Image-OSS BF16 DiT, encoder and VAE names
+are aliases with identical SHA-256 values.
+
+Use original publisher BF16 components, 3456×2304, seed 173, the
+same expanded prompt and eight sigmas. The stock pipeline launches
+separate text, DiT and VAE processes; measure each stage's peak
+physical footprint and RSS with macOS time, and total elapsed time
+across all stages. Do not substitute allocator peaks for footprint.
+No custom kernels or model optimizations from this project are applied.
+The CLI's default manifest checks unrelated MiniMax-H3 weights, so
+the comparison invokes its unchanged stage entrypoints with explicit
+P-Image-OSS component paths instead. The two additional BF16
+Comfy-format encoder and VAE files are not yet installed.
+The existing Rust/MLX figures are internal comparisons, not this baseline.
+
 ## BF16 8MP three-way comparison
 
 Reproduce the historical 12 GiB partial-residency MLX profile, streamed

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="348" viewBox="0 0 640 232" role="img" aria-label="8MP Q4: MLX Fast 3.00 GiB, Metal Fast 3.18 GiB peak physical footprint">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="348" viewBox="0 0 640 232" role="img" aria-label="8MP Q4: 自作MLX 3.00 GiB, Metal Fast 3.18 GiB peak physical footprint">
 <rect width="640" height="232" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
 <text x="30" y="47" font-size="34" fill="#f1f6fc" font-weight="700">8MP Q4 · ピーク物理メモリ</text>
@@ -6,7 +6,7 @@
 <text x="610" y="96" font-size="32" fill="#86e3ca" font-weight="700" text-anchor="end">3.17 GiB</text>
 <rect x="30" y="110" width="580" height="14" rx="7" fill="#304151"/>
 <rect x="30" y="110" width="526.143" height="14" rx="7" fill="#86e3ca"/>
-<text x="30" y="174" font-size="27" fill="#f1f6fc" font-weight="600">MLX Fast</text>
+<text x="30" y="174" font-size="27" fill="#f1f6fc" font-weight="600">自作MLX</text>
 <text x="610" y="174" font-size="32" fill="#879aaf" font-weight="700" text-anchor="end">3.00 GiB</text>
 <rect x="30" y="188" width="580" height="14" rx="7" fill="#304151"/>
 <rect x="30" y="188" width="496.480" height="14" rx="7" fill="#879aaf"/>

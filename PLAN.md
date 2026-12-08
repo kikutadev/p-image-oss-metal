@@ -7,7 +7,7 @@ with practical speed, explicit memory ownership, reproducible numerical
 quality and a source tree that outside contributors can maintain.
 The Metal repository is authoritative; the Rust/MLX engine is a
 read-only comparison/reference. Reuse compatible installed weights.
-Use an unmodified external P-Image-OSS implementation as the primary release baseline, including official Diffusers or ComfyUI if no equivalent external MLX implementation is available. Retain our optimized Rust/MLX as a secondary comparison. Preserve the small CLI/UI preset catalog
+Compare MLX only: an unmodified external MLX implementation is the primary baseline; our optimized Rust/MLX is secondary. Preserve the small CLI/UI preset catalog
 and all supported custom controls. Distinguish exact optimizations from
 quality-changing experiments. Do not claim speedups from unmatched loads.
 
@@ -61,13 +61,14 @@ continues after release; arbitrary speed targets do not block it.
 
 ## Comparative release benchmark
 
-- Primary baseline: the original external implementation before any of
-  our optimizations. Verify exact model variant/checkpoint, prompt handling,
-  precision, resolution and step count before measuring. Prefer an independent
-  upstream MLX port if compatible; otherwise test the official publisher
-  Diffusers/MPS or ComfyUI path. Record an inability to run on the same
-  Mac as such, not a measured memory value or speed ratio. Publisher CUDA
-  figures are separate external reference data, not comparable Mac results.
+- Primary baseline: unmodified Anionex/h3-image-mlx
+  (`31d2ad6`), using the publisher BF16 P-Image-OSS weights (P-H3-Image
+  aliases share identical SHA-256 values). Its documented P-H3 path is
+  INT8; verify BF16 full generation before claiming a comparison.
+  Use the same Mac, dimensions, precision, prompt, seed and schedule.
+  Install only the missing Comfy-format BF16 encoder and VAE, reuse the
+  DiT, and invoke unchanged MLX stages with external timing. No PyTorch,
+  Diffusers or ComfyUI engine comparisons.
 - Our Rust/MLX Fast and the historical 12 GiB resident profile are both
   internally optimized implementations; neither is an original baseline.
   The existing three-way run is supplemental, not release-baseline evidence.
