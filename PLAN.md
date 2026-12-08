@@ -41,6 +41,24 @@ continues after release; arbitrary speed targets do not block it.
    preserve reproducible evidence. Prepare v0.1.0 tag/release notes;
    publish only on approval.
 
+## Release review (2026-12-08)
+
+- Private source repository confirmed. At `af4152b`, scanned 120 reachable
+  commits and 591 unique blobs: no common credential/key patterns, personal
+  Mac paths, model payload extensions, or blobs exceeding 1 MiB.
+  This is a pattern scan, not a comprehensive secret audit.
+- Existing Git author/committer metadata uses a Gmail address. Decide
+  whether to retain it publicly or replace it before changing visibility;
+  do not rewrite active shared history without agreement.
+- Source-only v0.1.0: Rust/Metal CLI and loopback UI, BF16 and G64 Q4,
+  model setup/verification, gallery and saved-latent refinement.
+  README benchmark figures refer to recorded revisions, not the current
+  experimental cache implementation. Retain model/source notices.
+- Final release: finish active residency work, select a stable commit,
+  install from its Git archive, run both test/Clippy configurations,
+  verify the remaining full renders and real UI workflow on that commit,
+  repeat history/payload audit, then tag and publish only on approval.
+
 ## Current qualification and pending work
 
 - Earlier fresh source install, both model checks, local UI generation,

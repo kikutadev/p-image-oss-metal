@@ -2,11 +2,13 @@
 
 **Apple Silicon向け、MLX・metal-rs不要のRust / Metal画像生成エンジン。**
 
-M1 Maxで4MPを約199秒。省メモリ設定ではピーク物理メモリ1.71GiB。同じQ4出力を維持したまま、速度とメモリを選べます。
+M1 Maxで4MPのQ4 Fast生成を199.47秒で実行した実績があります。Q4 Low Memoryは同じ入力でピーク物理メモリ1.71 GiBを記録し、Q4の出力も完全に一致しました。いずれも過去の実測値で、必要RAM容量を示すものではありません。
 
 [English](README.md)
 
 モデル重みは別途ダウンロードします。
+
+[インストール](#インストール) · [実測性能](#実測性能) · [開発](#開発)
 
 ## 特徴
 
@@ -15,8 +17,6 @@ M1 Maxで4MPを約199秒。省メモリ設定ではピーク物理メモリ1.71G
 - 推論のビルドにMLX、PyTorch、Python、Node.js、CMakeは不要。モデルのダウンロードにはHugging Face CLIを使用。
 - 実測結果に基づく設定比較をCLIとGUIに搭載。実験的な設定は区別して表示。
 
-
-既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。4MP・8MPのQ4 Fastは独自Metal接続層での実測、他の設定は過去の計測です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
 
 ## 実測性能
 
@@ -38,6 +38,8 @@ M1 Max・ユニファイドメモリ32GiB。各計測時点のプロンプトか
 
 **8MP・Q4:** MLX 516.82秒、Metal 478.27秒（経過時間7.5%短縮）。既知の競合生成は検出されず。SSIM 0.859、構図の一部に差があります。[詳細](docs/benchmarks.md#8mp-metal-vs-mlx)
 
+4MP・8MPのQ4 Fastは独自Metal接続層での計測です。個別カーネルの改善結果は[カーネルベンチマーク](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)にまとめています。
+
 ## 実際の設定比較画面
 
 ![Metal版の実測比較GUI](assets/native-gui-benchmarks.png)
@@ -55,12 +57,13 @@ git clone https://github.com/kikutadev/p-image-oss-metal.git
 cd p-image-oss-metal
 cargo install --path . --locked
 p-image-oss-metal setup --model q4 --accept-license
+p-image-oss-metal setup --model q4 --verify-only
 p-image-oss-metal ui
 ```
 
 GUIのInference Modeで **Q4 Fast** または **Q4 Low Memory** を選択します。固定リビジョンのBF16を取得します。必要に応じて`P_IMAGE_HF_CLI`で実行ファイルを指定できます。モデルの既定保存先はMetal専用のApplication Support内です。既存の互換モデルは`P_IMAGE_MODEL_DIR`または`--model-dir DIR`で利用できます。`setup --verify-only`はファイルと主要な投影層を検査します。
 
-**Q4について：** `p-image-oss-metal setup --model q4 --accept-license` でBF16からG64 Q4へローカル変換します。元のBF16は保持します。既存の互換G64チェックポイントも利用できます。[変換の実測と再現方法](docs/benchmarks.md)。
+**Q4について：** `p-image-oss-metal setup --model q4 --accept-license` でBF16からG64 Q4へローカル変換します。元のBF16は保持します。BF16のみを使う場合は `setup --model bf16 --accept-license` を実行してください。既存の互換G64チェックポイントも利用できます。[変換の実測と再現方法](docs/benchmarks.md)。
 
 ## GUI・CLI
 
@@ -82,7 +85,7 @@ BF16は元の重み精度を維持し、Q4 FastはQ4 SIMD fragment行列演算�
 
 ## 開発
 
-[開発ガイド](docs/DEVELOPMENT.md) にソース構成、回帰テスト、ベンチマークの再現手順をまとめています。
+[開発ガイド](docs/DEVELOPMENT.md) にソース構成、回帰テスト、ベンチマークの再現手順をまとめています。開発への参加方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
 ## ライセンス
 

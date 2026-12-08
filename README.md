@@ -2,11 +2,13 @@
 
 **Native Rust / Metal image generation on Apple silicon — no MLX runtime or metal-rs dependency.**
 
-4MP in about 199 seconds on M1 Max, or 1.71 GiB peak physical footprint in Low Memory mode. Both Q4 modes reproduce the same reference output.
+On M1 Max, a measured 4MP Q4 Fast render takes 199.47 seconds. Q4 Low Memory has reached a 1.71 GiB peak physical footprint on the same workload, with byte-identical Q4 output. These are historical runs, not minimum RAM requirements.
 
 [日本語](README.ja.md)
 
 Model weights are downloaded separately.
+
+[Install](#install) · [Performance](#performance) · [Local UI and CLI](#local-ui-and-cli) · [Development](#development)
 
 ## Why Metal?
 
@@ -36,7 +38,7 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG measurements across reco
 **8MP Q4:** MLX 516.82 s, Metal 478.27 s (7.5% shorter elapsed time). No other known renderer sampled; SSIM 0.859, with composition differences. [Details](docs/benchmarks.md#8mp-metal-vs-mlx)
 
 
-The default fragment kernel now uses wider-N SIMD ownership: about 3% less GPU projection time at 8MP, exact reference output. The 4MP and 8MP Q4 Fast rows use the native SDK binding; other rows use earlier revisions. [Details](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+The 4MP and 8MP Q4 Fast rows use the native SDK binding. See the [kernel benchmarks](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel) for individual optimization results.
 
 ## Actual performance comparison
 
@@ -55,12 +57,13 @@ git clone https://github.com/kikutadev/p-image-oss-metal.git
 cd p-image-oss-metal
 cargo install --path . --locked
 p-image-oss-metal setup --model q4 --accept-license
+p-image-oss-metal setup --model q4 --verify-only
 p-image-oss-metal ui
 ```
 
 Choose **Q4 Fast** or **Q4 Low Memory** in Inference Mode. Setup fetches pinned publisher BF16 weights; if needed, set `P_IMAGE_HF_CLI` to the installed executable. Models default to the Metal-specific Application Support directory. Set `P_IMAGE_MODEL_DIR` or use `--model-dir DIR` to reuse a compatible local model layout. `setup --verify-only` checks installed files and core projections.
 
-Q4 setup converts publisher BF16 weights locally and retains the original checkpoint. For BF16-only installation, omit `--model q4`. Compatible existing G64 checkpoints can also be reused. No weights are bundled. [Conversion measurements](docs/benchmarks.md).
+Q4 setup converts publisher BF16 weights locally and retains the original checkpoint. For BF16-only installation, use `setup --model bf16 --accept-license`. Compatible existing G64 checkpoints can also be reused. No weights are bundled. [Conversion measurements](docs/benchmarks.md).
 
 ## Local UI and CLI
 
@@ -82,7 +85,7 @@ BF16 preserves the original model weights; Q4 Fast uses barrier-free SIMD fragme
 
 ## Development
 
-See the [developer guide](docs/DEVELOPMENT.md) for source layout, regression tests and benchmark reproduction.
+See the [developer guide](docs/DEVELOPMENT.md) for source layout, regression tests and benchmark reproduction, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ## License
 

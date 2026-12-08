@@ -6,6 +6,8 @@ default-run = "p-image-oss-metal"
 publish = false
 license = "MIT"
 description = "Independent Rust and Metal image generation on Apple silicon"
+repository = "https://github.com/kikutadev/p-image-oss-metal"
+readme = "README.md"
 
 [features]
 default = []
