@@ -179,3 +179,8 @@ all-cached scheduler regression is:
 ```sh
 cargo test --release --locked --lib q4_all_cached_prefix_real -- --ignored --nocapture --test-threads=1
 ```
+
+The opt-in DiT diagnostics are organized in `src/native_metal/denoise/tests/`:
+`render.rs` (full generation and schedules), `attention.rs`,
+`projection.rs`, and `residency.rs` (weight caching and streaming).
+Existing short test-name filters continue to work.

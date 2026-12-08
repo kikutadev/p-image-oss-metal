@@ -161,17 +161,3 @@ ATTENTION_REUSE_STAGE(attention_reuse_stage8,8)
 ATTENTION_REUSE_STAGE(attention_reuse_stage4,4)
 #undef ATTENTION_REUSE_STAGE
 #endif
-
-#ifdef NATIVE_GEMM_TUNING
-// Approximate online block omission; same FP32 QK and retained PV.
-#define ATTENTION_DROP(NAME,BITS) \
-kernel void NAME(device const ushort* q [[buffer(0)]],device const ushort* k [[buffer(1)]],device const ushort* v [[buffer(2)]],device ushort* out [[buffer(3)]],device uint* stats [[buffer(4)]],constant Shape& s [[buffer(5)]],uint2 group [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint tid [[thread_index_in_threadgroup]]) { \
- threadgroup float dummy[1]; \
- threadgroup float4 kvec[16*136/4],vvec[16*136/4]; \
- attention_shared<128,16,true,true,8,8,false,1,false,float,float,1,1,1,false,true,float,false,false,float,false,false,false,false,BITS>(q,k,v,out,s,group,lane,sg,tid,dummy,dummy,dummy,kvec,vvec,stats); \
-}
-ATTENTION_DROP(attention_drop8,8)
-ATTENTION_DROP(attention_drop12,12)
-ATTENTION_DROP(attention_drop16,16)
-#undef ATTENTION_DROP
-#endif

@@ -1060,3 +1060,27 @@ L2 0.158545. Visually coherent subject and lighting; changed blossoms,
 fingers, ribbons and lace. Different run/harness from exact CLI, no
 controlled repeat. Better candidate than the prior step2 omission
 for this input, not yet a public preset.
+
+## Online sparse PV screening
+
+[Evidence](../assets/independent-metal-sparse-pv.json). Real 7995-token
+8MP first-layer input, four alternating samples per threshold. Independently
+implemented online softmax block omission after reviewing SpargeAttn
+AE5B629 ([paper](https://proceedings.mlr.press/v267/zhang25ch.html)).
+All eight rows in a SIMD group must pass the log2 maximum-gap threshold.
+The omitted contribution is not included in the running denominator.
+This is approximate; no QK computation is removed.
+
+| Threshold | Dropped tiles | Relative L2 | Median GPU ms |
+|---|---:|---:|---:|
+| Baseline | 0% | 0 | 454.744 |
+| 8 | 7.517% | 0.046189 | 445.463 |
+| 12 | 1.517% | 0.000289 | 462.625 |
+| 16 | 0.242% | 0.000026 | 461.192 |
+
+Variable load; no controlled speed improvement. Too few skipped tiles
+at useful fidelity. Counts include padded query groups. Rejected code
+can be reproduced at commit `dcfe607`, using
+`P_IMAGE_TEST_ATTENTION_DROP=1` with the real Q4 attention diagnostic.
+Remove the experimental template parameter and dispatch from current
+source; existing production arithmetic stays unchanged.
