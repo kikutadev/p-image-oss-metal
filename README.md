@@ -8,9 +8,11 @@ Native Rust / Metal image generation with streamed model weights.
 
 ## Memory and speed
 
-![Full 4MP and 8MP generation: elapsed time, physical footprint, RSS and DiT checkpoint capacity](assets/native-performance.en.svg)
+![Full 4MP and 8MP generation: physical footprint, RSS and request time](assets/native-performance.en.svg)
 
 ![Metal and MLX comparison: peak physical footprint, RSS and generation time at 4MP and 8MP](assets/readme-mlx.en.svg)
+
+4MP sessions were not load-matched. Low Memory shows request time; MLX and Metal Fast show elapsed wall time. Metal Fast under GPU contention took 352.52 s.
 
 [Measurement conditions, output comparisons and reproduction](docs/benchmarks.md)
 
@@ -22,7 +24,7 @@ Native Rust / Metal image generation with streamed model weights.
 
 ## Local UI
 
-![Actual benchmark selection in the local UI](assets/native-gui-benchmarks.png)
+[![Actual benchmark selection in the local UI](assets/native-gui-benchmarks-detail.png)](assets/native-gui-benchmarks.png)
 
 Generate, cancel, manage a gallery, apply measured presets and refine saved latents from your browser. The UI binds to loopback only. The screenshot is from an earlier measured build.
 

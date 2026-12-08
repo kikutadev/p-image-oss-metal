@@ -1,27 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 356" role="img" aria-label="Rust Metal inference pipeline">
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b121c"/><stop offset="1" stop-color="#182638"/></linearGradient></defs>
-<rect width="1080" height="356" rx="16" fill="url(#bg)"/>
-<g font-family="Arial, Hiragino Sans, sans-serif" fill="#eef4fc">
-<text x="36" y="49" font-size="29" font-weight="700" text-anchor="start" fill="#eef4fc">Inside the inference engine</text>
-<text x="36" y="78" font-size="17" font-weight="400" text-anchor="start" fill="#a5b8cd">Rust + Metal / native SDK bindings</text>
-<rect x="36" y="126" width="228" height="106" rx="10" fill="#20354a"/>
-<text x="150" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#eef4fc">Text encoder</text>
-<text x="150" y="195" font-size="16" font-weight="400" text-anchor="middle" fill="#b3cce2">Conditioning</text>
-<path d="M264 179 h27 l-8 -6 m8 6 l-8 6" stroke="#79cceb" stroke-width="2.5" fill="none"/>
-<rect x="296" y="126" width="228" height="106" rx="10" fill="#20354a"/>
-<text x="410" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#eef4fc">DiT</text>
-<text x="410" y="195" font-size="16" font-weight="400" text-anchor="middle" fill="#b3cce2">50 blocks × 8 steps</text>
-<path d="M524 179 h27 l-8 -6 m8 6 l-8 6" stroke="#79cceb" stroke-width="2.5" fill="none"/>
-<rect x="556" y="126" width="228" height="106" rx="10" fill="#20354a"/>
-<text x="670" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#eef4fc">VAE decoder</text>
-<text x="670" y="195" font-size="16" font-weight="400" text-anchor="middle" fill="#b3cce2">Tiled decoding</text>
-<path d="M784 179 h27 l-8 -6 m8 6 l-8 6" stroke="#79cceb" stroke-width="2.5" fill="none"/>
-<rect x="816" y="126" width="228" height="106" rx="10" fill="#20354a"/>
-<text x="930" y="166" font-size="21" font-weight="700" text-anchor="middle" fill="#eef4fc">PNG</text>
-<text x="930" y="195" font-size="16" font-weight="400" text-anchor="middle" fill="#b3cce2">Full-resolution output</text>
-<rect x="296" y="260" width="228" height="57" rx="8" fill="#10202e"/>
-<text x="410" y="284" font-size="18" font-weight="700" text-anchor="middle" fill="#9ad6f0">BF16 / G64 Q4</text>
-<text x="410" y="304" font-size="14" font-weight="400" text-anchor="middle" fill="#bdcde0">Stream model weights</text>
-<path d="M410 260 v-28 m-6 7 l6 -7 6 7" stroke="#79cceb" stroke-width="2" fill="none"/>
-<text x="36" y="342" font-size="16" font-weight="400" text-anchor="start" fill="#a5b8cd">MLX / PyTorch / Python / metal-rs: not required for inference</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="573" viewBox="0 0 640 382" role="img" aria-label="Native Rust Metal pipeline">
+<rect x="0" y="0" width="640" height="382" rx="14" fill="#101a25"/>
+<g font-family="Arial, Hiragino Sans, sans-serif">
+<text x="24" y="43" font-size="31" font-weight="700" text-anchor="start" fill="#ecf3fa">Native inference engine</text>
+<text x="24" y="76" font-size="22" font-weight="400" text-anchor="start" fill="#bdcddd">Rust + Metal / native SDK bindings</text>
+<rect x="24" y="105" width="284" height="94" rx="10" fill="#20354a"/>
+<text x="166" y="141" font-size="24" font-weight="700" text-anchor="middle" fill="#ecf3fa">Text encoder</text>
+<text x="166" y="175" font-size="21" font-weight="400" text-anchor="middle" fill="#bdcddd">Conditioning</text>
+<rect x="332" y="105" width="284" height="94" rx="10" fill="#20354a"/>
+<text x="474" y="141" font-size="24" font-weight="700" text-anchor="middle" fill="#ecf3fa">DiT</text>
+<text x="474" y="175" font-size="21" font-weight="400" text-anchor="middle" fill="#bdcddd">50 blocks × 8 steps</text>
+<rect x="332" y="231" width="284" height="94" rx="10" fill="#20354a"/>
+<text x="474" y="267" font-size="24" font-weight="700" text-anchor="middle" fill="#ecf3fa">VAE decoder</text>
+<text x="474" y="301" font-size="21" font-weight="400" text-anchor="middle" fill="#bdcddd">Tiled decoding</text>
+<rect x="24" y="231" width="284" height="94" rx="10" fill="#20354a"/>
+<text x="166" y="267" font-size="24" font-weight="700" text-anchor="middle" fill="#ecf3fa">PNG</text>
+<text x="166" y="301" font-size="21" font-weight="400" text-anchor="middle" fill="#bdcddd">Full-resolution output</text>
+<path d="M308 151 h24 m-8 -7 l8 7 -8 7 M474 199 v32 m-7 -8 l7 8 7 -8 M332 277 h-24 m8 -7 l-8 7 8 7" stroke="#86c9ea" stroke-width="3" fill="none"/>
+<text x="24" y="351" font-size="23" font-weight="600" text-anchor="start" fill="#85e0c9">BF16 / G64 Q4 · Streamed weights</text>
+<text x="24" y="375" font-size="19" font-weight="400" text-anchor="start" fill="#bdcddd">MLX / PyTorch / Python / metal-rs not required</text>
 </g></svg>

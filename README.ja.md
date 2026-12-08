@@ -8,9 +8,11 @@
 
 ## メモリと生成速度
 
-![4MP・8MP生成の時間、ピーク物理メモリ、RSS、DiT重み容量](assets/native-performance.ja.svg)
+![4MP・8MP生成の物理メモリ、RSS、生成時間](assets/native-performance.ja.svg)
 
 ![MLX版とMetal版のピーク物理メモリ・RSS・生成時間の比較](assets/readme-mlx.ja.svg)
+
+4MPの比較は同一負荷ではありません。Low Memoryはリクエスト時間、MLX・Metal Fastは経過時間です。GPU競合時のMetal Fastは352.52秒でした。
 
 [測定条件・出力の比較・再現手順](docs/benchmarks.md)
 
@@ -22,7 +24,7 @@
 
 ## ローカルGUI
 
-![実測結果を比較して設定を選ぶ画面](assets/native-gui-benchmarks.png)
+[![実測結果を比較して設定を選ぶ画面](assets/native-gui-benchmarks-detail.png)](assets/native-gui-benchmarks.png)
 
 ブラウザから画像生成、キャンセル、ギャラリー管理、設定の選択、保存したlatentからの高解像度化ができます。GUIはループバックでのみ動作します。掲載した画面は以前のバージョンです。
 

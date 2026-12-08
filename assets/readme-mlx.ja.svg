@@ -1,66 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 548" role="img" aria-label="Metal and MLX: physical footprint, RSS, elapsed time">
-<rect x="0" y="0" width="1080" height="548" rx="16" fill="#101a25"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="834" viewBox="0 0 640 556" role="img" aria-label="MLX版との比較">
+<rect x="0" y="0" width="640" height="556" rx="14" fill="#101a25"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="36" y="47" font-size="30" font-weight="700" text-anchor="start" fill="#ecf3fa">MLX版との比較</text>
-<text x="36" y="77" font-size="17" font-weight="400" text-anchor="start" fill="#a7bbcd">M1 Max · 32 GiB · G64 Q4 · 8 steps</text>
-<text x="350" y="108" font-size="17" font-weight="600" text-anchor="start" fill="#adbdce">ピーク物理メモリ</text>
-<text x="583" y="108" font-size="17" font-weight="600" text-anchor="start" fill="#adbdce">ピークRSS</text>
-<text x="816" y="108" font-size="17" font-weight="600" text-anchor="start" fill="#adbdce">生成時間</text>
-<text x="36" y="138" font-size="20" font-weight="700" text-anchor="start" fill="#ecf3fa">4MP  /  1664 × 2432</text>
-<text x="36" y="174" font-size="20" font-weight="600" text-anchor="start" fill="#ecf3fa">Metal Low Memory*</text>
-<text x="350" y="174" font-size="20" font-weight="700" text-anchor="start" fill="#85e0c9">1.71 GiB</text>
-<rect x="350" y="184" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="350" y="184" width="111.085" height="8" rx="6" fill="#85e0c9"/>
-<text x="583" y="174" font-size="20" font-weight="700" text-anchor="start" fill="#85e0c9">0.81 GiB</text>
-<rect x="583" y="184" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="583" y="184" width="63.258" height="8" rx="6" fill="#85e0c9"/>
-<text x="816" y="174" font-size="20" font-weight="700" text-anchor="start" fill="#85e0c9">258.70秒</text>
-<rect x="816" y="184" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="816" y="184" width="126.11625" height="8" rx="6" fill="#85e0c9"/>
-<text x="36" y="225" font-size="20" font-weight="600" text-anchor="start" fill="#ecf3fa">MLX Fast</text>
-<text x="350" y="225" font-size="20" font-weight="700" text-anchor="start" fill="#9cabc0">2.36 GiB</text>
-<rect x="350" y="235" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="350" y="235" width="153.27" height="8" rx="6" fill="#9cabc0"/>
-<text x="583" y="225" font-size="20" font-weight="700" text-anchor="start" fill="#9cabc0">1.14 GiB</text>
-<rect x="583" y="235" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="583" y="235" width="88.76399999999998" height="8" rx="6" fill="#9cabc0"/>
-<text x="816" y="225" font-size="20" font-weight="700" text-anchor="start" fill="#9cabc0">237.70秒</text>
-<rect x="816" y="235" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="816" y="235" width="115.87875" height="8" rx="6" fill="#9cabc0"/>
-<text x="36" y="276" font-size="20" font-weight="600" text-anchor="start" fill="#ecf3fa">Metal Fast</text>
-<text x="350" y="276" font-size="20" font-weight="700" text-anchor="start" fill="#86c9ea">2.40 GiB</text>
-<rect x="350" y="286" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="350" y="286" width="155.67499999999998" height="8" rx="6" fill="#86c9ea"/>
-<text x="583" y="276" font-size="20" font-weight="700" text-anchor="start" fill="#86c9ea">2.06 GiB</text>
-<rect x="583" y="286" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="583" y="286" width="161.07" height="8" rx="6" fill="#86c9ea"/>
-<text x="816" y="276" font-size="20" font-weight="700" text-anchor="start" fill="#86c9ea">191.24秒</text>
-<rect x="816" y="286" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="816" y="286" width="93.2295" height="8" rx="6" fill="#86c9ea"/>
-<path d="M36 307 H1044" stroke="#364554"/>
-<text x="36" y="338" font-size="20" font-weight="700" text-anchor="start" fill="#ecf3fa">8MP  /  3456 × 2304</text>
-<text x="36" y="374" font-size="20" font-weight="600" text-anchor="start" fill="#ecf3fa">MLX Fast</text>
-<text x="350" y="374" font-size="20" font-weight="700" text-anchor="start" fill="#9cabc0">3.00 GiB</text>
-<rect x="350" y="384" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="350" y="384" width="166.92000000000002" height="8" rx="6" fill="#9cabc0"/>
-<text x="583" y="374" font-size="20" font-weight="700" text-anchor="start" fill="#9cabc0">1.12 GiB</text>
-<rect x="583" y="384" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="583" y="384" width="87.36000000000001" height="8" rx="6" fill="#9cabc0"/>
-<text x="816" y="374" font-size="20" font-weight="700" text-anchor="start" fill="#9cabc0">516.82秒</text>
-<rect x="816" y="384" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="816" y="384" width="167.96650000000002" height="8" rx="6" fill="#9cabc0"/>
-<text x="36" y="425" font-size="20" font-weight="600" text-anchor="start" fill="#ecf3fa">Metal Fast</text>
-<text x="350" y="425" font-size="20" font-weight="700" text-anchor="start" fill="#86c9ea">3.17 GiB</text>
-<rect x="350" y="435" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="350" y="435" width="176.89285714285714" height="8" rx="6" fill="#86c9ea"/>
-<text x="583" y="425" font-size="20" font-weight="700" text-anchor="start" fill="#86c9ea">2.17 GiB</text>
-<rect x="583" y="435" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="583" y="435" width="168.87" height="8" rx="6" fill="#86c9ea"/>
-<text x="816" y="425" font-size="20" font-weight="700" text-anchor="start" fill="#86c9ea">478.27秒</text>
-<rect x="816" y="435" width="195" height="8" rx="6" fill="#30404f"/>
-<rect x="816" y="435" width="155.43775" height="8" rx="6" fill="#86c9ea"/>
-<text x="36" y="468" font-size="16" font-weight="400" text-anchor="start" fill="#bbcddd">Fast同士の輝度SSIM：4MP 0.975 / 8MP 0.859</text>
-<text x="36" y="492" font-size="15" font-weight="400" text-anchor="start" fill="#a7bbcd">* Low Memoryは別の計測時点。4MPの比較は同一負荷ではありません。</text>
-<text x="36" y="516" font-size="15" font-weight="400" text-anchor="start" fill="#a7bbcd">GPU競合時のMetal Fast（4MP）は352.52秒。8MPはMLXの方が省メモリです。</text>
-<text x="36" y="539" font-size="13" font-weight="400" text-anchor="start" fill="#a7bbcd">Low Memoryはリクエスト時間、Fastは経過時間。</text>
+<text x="24" y="44" font-size="32" font-weight="700" text-anchor="start" fill="#ecf3fa">MLX版との比較</text>
+<text x="24" y="77" font-size="22" font-weight="400" text-anchor="start" fill="#bdcddd">M1 Max · 32 GiB · 8 steps · Q4</text>
+<text x="24" y="119" font-size="25" font-weight="700" text-anchor="start" fill="#ecf3fa">4MP · 1664 × 2432</text>
+<text x="256" y="151" font-size="22" font-weight="600" text-anchor="end" fill="#bdcddd">物理メモリ</text>
+<text x="256" y="174" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">GiB</text>
+<text x="412" y="151" font-size="22" font-weight="600" text-anchor="end" fill="#bdcddd">RSS</text>
+<text x="412" y="174" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">GiB</text>
+<text x="594" y="151" font-size="22" font-weight="600" text-anchor="end" fill="#bdcddd">生成時間</text>
+<text x="594" y="174" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">秒</text>
+<text x="24" y="201" font-size="22" font-weight="600" text-anchor="start" fill="#ecf3fa">Metal Low</text>
+<text x="24" y="226" font-size="22" font-weight="600" text-anchor="start" fill="#ecf3fa">Memory*</text>
+<text x="256" y="211" font-size="30" font-weight="700" text-anchor="end" fill="#85e0c9">1.71</text>
+<rect x="152" y="221" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="152" y="221" width="50.81" height="6" rx="3" fill="#85e0c9"/>
+<text x="412" y="211" font-size="30" font-weight="700" text-anchor="end" fill="#85e0c9">0.81</text>
+<rect x="308" y="221" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="308" y="221" width="15.32" height="6" rx="3" fill="#85e0c9"/>
+<text x="594" y="211" font-size="30" font-weight="700" text-anchor="end" fill="#85e0c9">258.70</text>
+<rect x="490" y="221" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="490" y="221" width="67.26" height="6" rx="3" fill="#85e0c9"/>
+<text x="24" y="267" font-size="24" font-weight="600" text-anchor="start" fill="#ecf3fa">MLX Fast</text>
+<text x="256" y="267" font-size="30" font-weight="700" text-anchor="end" fill="#a4b5c8">2.36</text>
+<rect x="152" y="277" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="152" y="277" width="70.13" height="6" rx="3" fill="#a4b5c8"/>
+<text x="412" y="267" font-size="30" font-weight="700" text-anchor="end" fill="#a4b5c8">1.14</text>
+<rect x="308" y="277" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="308" y="277" width="21.56" height="6" rx="3" fill="#a4b5c8"/>
+<text x="594" y="267" font-size="30" font-weight="700" text-anchor="end" fill="#a4b5c8">237.70</text>
+<rect x="490" y="277" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="490" y="277" width="61.80" height="6" rx="3" fill="#a4b5c8"/>
+<text x="24" y="323" font-size="24" font-weight="600" text-anchor="start" fill="#ecf3fa">Metal Fast</text>
+<text x="256" y="323" font-size="30" font-weight="700" text-anchor="end" fill="#86c9ea">2.40</text>
+<rect x="152" y="333" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="152" y="333" width="71.31" height="6" rx="3" fill="#86c9ea"/>
+<text x="412" y="323" font-size="30" font-weight="700" text-anchor="end" fill="#86c9ea">2.06</text>
+<rect x="308" y="333" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="308" y="333" width="38.95" height="6" rx="3" fill="#86c9ea"/>
+<text x="594" y="323" font-size="30" font-weight="700" text-anchor="end" fill="#86c9ea">191.24</text>
+<rect x="490" y="333" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="490" y="333" width="49.72" height="6" rx="3" fill="#86c9ea"/>
+<path d="M24 341 H616" stroke="#394a5a" stroke-width="1.5"/>
+<text x="24" y="377" font-size="25" font-weight="700" text-anchor="start" fill="#ecf3fa">8MP · 3456 × 2304</text>
+<text x="24" y="421" font-size="24" font-weight="600" text-anchor="start" fill="#ecf3fa">MLX Fast</text>
+<text x="256" y="421" font-size="30" font-weight="700" text-anchor="end" fill="#a4b5c8">3.00</text>
+<rect x="152" y="431" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="152" y="431" width="89.14" height="6" rx="3" fill="#a4b5c8"/>
+<text x="412" y="421" font-size="30" font-weight="700" text-anchor="end" fill="#a4b5c8">1.12</text>
+<rect x="308" y="431" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="308" y="431" width="21.18" height="6" rx="3" fill="#a4b5c8"/>
+<text x="594" y="421" font-size="30" font-weight="700" text-anchor="end" fill="#a4b5c8">516.82</text>
+<rect x="490" y="431" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="490" y="431" width="53.75" height="6" rx="3" fill="#a4b5c8"/>
+<text x="24" y="474" font-size="24" font-weight="600" text-anchor="start" fill="#ecf3fa">Metal Fast</text>
+<text x="256" y="474" font-size="30" font-weight="700" text-anchor="end" fill="#86c9ea">3.18</text>
+<rect x="152" y="484" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="152" y="484" width="94.49" height="6" rx="3" fill="#86c9ea"/>
+<text x="412" y="474" font-size="30" font-weight="700" text-anchor="end" fill="#86c9ea">2.17</text>
+<rect x="308" y="484" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="308" y="484" width="41.03" height="6" rx="3" fill="#86c9ea"/>
+<text x="594" y="474" font-size="30" font-weight="700" text-anchor="end" fill="#86c9ea">478.27</text>
+<rect x="490" y="484" width="104" height="6" rx="3" fill="#30404f"/>
+<rect x="490" y="484" width="49.74" height="6" rx="3" fill="#86c9ea"/>
+<path d="M24 493 H616" stroke="#394a5a" stroke-width="1.5"/>
+<text x="24" y="521" font-size="19" font-weight="400" text-anchor="start" fill="#bdcddd">* 別計測。4MPは負荷条件が異なります。</text>
+<text x="24" y="545" font-size="19" font-weight="400" text-anchor="start" fill="#bdcddd">Fast同士のSSIM：4MP 0.975 / 8MP 0.859</text>
 </g></svg>
