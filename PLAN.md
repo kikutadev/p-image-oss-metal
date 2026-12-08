@@ -121,6 +121,14 @@ continues after release; arbitrary speed targets do not block it.
   Sparse PV gave no established throughput gain and was removed.
   [Held-out evidence](assets/independent-metal-sparse-pv.json).
 
+## Current experiment: split gate/value SIMD ownership
+
+Compare current fused FC1 against independent gate/value SIMD groups
+with a shared rounded gate tile. Keep K8 accumulation and BF16 output
+boundaries unchanged. Test real 7995-token Q4 input and partial rows,
+measure paired GPU time, and keep the candidate only if beneficial.
+Do not disrupt concurrent release baseline measurements.
+
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
