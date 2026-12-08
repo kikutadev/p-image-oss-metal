@@ -93,6 +93,15 @@ Next prioritize architectural memory-traffic reduction and latest full
 8MP/BF16 qualification, not more minor register variants. Dependency
 `block` 0.1.6 future-compatibility warning remains.
 
+## Current work: remove obsolete Metal binding dependency
+
+Replace `metal` 0.29 and its unused callback dependency `block` 0.1.6
+with a private, narrow Rust binding to the Metal SDK, using existing
+Objective-C runtime calls. Preserve shader code, dispatch order, GPU
+buffer ownership and error handling. Verify default and tuning builds,
+strict lints, actual GPU tests and exact reference PNG/latent. Do not
+suppress future-compatibility warnings or patch cached dependencies.
+
 ## Next performance work
 
 Prioritize reductions in intermediate memory traffic and major DiT
