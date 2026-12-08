@@ -4,16 +4,6 @@ Apple Silicon向けのRust / Metal画像生成エンジンです。
 
 [English](README.md) · [使い方](#インストール)
 
-M1 Max · 32 GiB · 8 steps
-
-[![4MP Q4のメモリ比較](assets/native-performance.ja.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
-
-[![8MP Q4のピーク物理メモリ比較](assets/readme-hero.ja.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
-
-[![8MP Q4の速度比較](assets/readme-mlx.ja.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
-
-[* 別セッション・全測定結果](docs/benchmarks.md)
-
 ## Metal専用カーネル
 
 [![演算融合とバッファ再利用](assets/readme-engine.ja.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)

@@ -4,16 +4,6 @@ Native Rust / Metal image generation on Apple silicon.
 
 [日本語](README.ja.md) · [Install](#install)
 
-M1 Max · 32 GiB · 8 steps
-
-[![4MP Q4 memory comparison](assets/native-performance.en.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
-
-[![8MP Q4 peak physical footprint comparison](assets/readme-hero.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
-
-[![8MP Q4 speed comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
-
-[* Separate run · full benchmarks](docs/benchmarks.md)
-
 ## Metal kernels
 
 [![Kernel fusion and buffer reuse](assets/readme-engine.en.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
