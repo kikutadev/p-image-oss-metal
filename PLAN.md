@@ -192,6 +192,16 @@ The step4 4MP render was queued but cancelled before execution because
 other inference occupied the GPU; no fresh image result. Normal presets
 unchanged. [Evidence](assets/independent-metal-q4-reuse.json).
 
+## Current performance work: residency
+
+Prioritize elapsed generation time over minimal memory. Compare current
+native Q4 fragment execution with and without a 16-block immutable
+prepared-weight cache on the real 4MP workload. Preserve all 400 layer
+evaluations and byte-identical output; record preparation, DiT, decode,
+wall time and physical footprint. Use the same decoder settings.
+Investigate larger caches only within the device memory budget.
+Keep low-memory presets unchanged.
+
 ## Next performance work
 
 Qualify the tile-local production path with an exact 4MP full render.
