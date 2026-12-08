@@ -391,7 +391,7 @@ impl Runtime {
                                         &a[off / 32..(off + len) / 32],
                                         &b[off / 32..(off + len) / 32],
                                     );
-                                    if matches!(self.q4_direct, 3 | 4 | 5)
+                                    if matches!(self.q4_direct, 3..=5)
                                         && let Some(factors) = factors.as_deref_mut()
                                     {
                                         factors[i * 8 + j] = if self.q4_direct == 5 {

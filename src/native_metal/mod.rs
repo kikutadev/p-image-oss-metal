@@ -7,6 +7,45 @@ use metal::{
 };
 use std::{ffi::c_void, time::Instant};
 
+// The same compile-time shader assembly is used in runtime and research.
+// Order matters: later kernels depend on earlier declarations.
+macro_rules! shader_parts {
+    ($($file:literal),+ $(,)?) => {
+        concat!($(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/native_metal/shaders/", $file))),+)
+    };
+}
+
+macro_rules! projection_source {
+    () => {
+        shader_parts!(
+            "common.metal",
+            "q4_expand.metal",
+            "q4_research.metal",
+            "gemm.metal",
+            "gemm_entries.metal",
+            "half_preparation.metal",
+            "fragment_research.metal",
+            "gemm_research.metal",
+            "dense_prepared.metal",
+            "swiglu.metal",
+            "dense.metal",
+        )
+    };
+}
+
+macro_rules! block_source {
+    () => {
+        shader_parts!(
+            "block_norm.metal",
+            "attention.metal",
+            "attention_research.metal",
+            "checked_attention.metal",
+            "checked_research.metal",
+            "condition_project.metal",
+        )
+    };
+}
+
 mod block;
 mod denoise;
 mod noise;
@@ -25,7 +64,8 @@ fn is_interactivity_error(error: &anyhow::Error) -> bool {
         .chain()
         .any(|cause| cause.to_string().contains("Impacting Interactivity"))
 }
-const RETRY_BACKOFF_MS: [u64; 3] = [250, 1000, 2500];
+// Zero marks the final attempt; no retry follows it.
+const RETRY_BACKOFF_MS: [u64; 4] = [250, 1000, 2500, 0];
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -226,9 +266,9 @@ impl Runtime {
         opts.set_language_version(MTLLanguageVersion::V3_1);
         opts.set_fast_math_enabled(false);
         let source = concat!(
-            include_str!("projection.metal"),
+            projection_source!(),
             "\n",
-            include_str!("block.metal"),
+            block_source!(),
             "\n",
             include_str!("denoise.metal"),
             "\n",
@@ -732,7 +772,7 @@ mod tests {
             opts.set_fast_math_enabled(false);
             let lib = runtime
                 .device
-                .new_library_with_source(include_str!("projection.metal"), &opts)
+                .new_library_with_source(projection_source!(), &opts)
                 .map_err(anyhow::Error::msg)?;
             let pipeline = |name: &str| -> Result<ComputePipelineState> {
                 let f = lib.get_function(name, None).map_err(anyhow::Error::msg)?;
@@ -899,10 +939,7 @@ mod tests {
             let lib = gpu
                 .device
                 .new_library_with_source(
-                    concat!(
-                        "#define NATIVE_GEMM_TUNING 1\n",
-                        include_str!("projection.metal")
-                    ),
+                    concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
                     &opts,
                 )
                 .map_err(anyhow::Error::msg)?;

@@ -401,10 +401,7 @@ fn fragment_stripes_cover_partial_final_workgroups() -> Result<()> {
         let lib = gpu
             .device
             .new_library_with_source(
-                concat!(
-                    "#define NATIVE_GEMM_TUNING 1\n",
-                    include_str!("../projection.metal")
-                ),
+                concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
                 &opts,
             )
             .map_err(anyhow::Error::msg)?;
@@ -918,9 +915,9 @@ fn lane_attention_preserves_padded_keys_and_batches() -> Result<()> {
             .new_library_with_source(
                 concat!(
                     "#define NATIVE_GEMM_TUNING 1\n",
-                    include_str!("../projection.metal"),
+                    projection_source!(),
                     "\n",
-                    include_str!("../block.metal")
+                    block_source!()
                 ),
                 &opts,
             )

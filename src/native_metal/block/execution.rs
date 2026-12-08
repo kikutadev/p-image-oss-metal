@@ -699,18 +699,16 @@ impl Runtime {
         if needs_split {
             // Restart the complete layer, not a partially written phase.
             // In particular the Q/K phase may already have packed its input.
-            for attempt in 0..=3 {
+            for (attempt, backoff) in RETRY_BACKOFF_MS.into_iter().enumerate() {
                 match split(force_fine || remaining > 0 || attempt > 0) {
                     Ok(()) => break,
-                    Err(error) if attempt < 3 && is_interactivity_error(&error) => {
+                    Err(error) if backoff != 0 && is_interactivity_error(&error) => {
                         eprintln!(
                             "Metal interactivity during split block; restarting layer (retry {}/3): {error:#}",
                             attempt + 1
                         );
                         remaining = 8;
-                        std::thread::sleep(std::time::Duration::from_millis(
-                            RETRY_BACKOFF_MS[attempt],
-                        ));
+                        std::thread::sleep(std::time::Duration::from_millis(backoff));
                     }
                     Err(error) => return Err(error.context("split block execution exhausted")),
                 }

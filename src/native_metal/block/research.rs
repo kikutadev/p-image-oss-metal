@@ -690,10 +690,7 @@ impl Runtime {
         let lib = self
             .device
             .new_library_with_source(
-                concat!(
-                    "#define NATIVE_GEMM_TUNING 1\n",
-                    include_str!("../projection.metal")
-                ),
+                concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
                 &opts,
             )
             .map_err(anyhow::Error::msg)?;

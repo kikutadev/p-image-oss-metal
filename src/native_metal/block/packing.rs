@@ -297,7 +297,12 @@ pub(super) fn fragment_weight_cpu(src: &[u16], dst: &mut [u16]) -> Result<()> {
         "invalid fragment stripe"
     );
     unsafe {
-        for (src, dst) in src.chunks_exact(512).zip(dst.chunks_exact_mut(512)) {
+        for (src, dst) in src
+            .as_chunks::<512>()
+            .0
+            .iter()
+            .zip(dst.as_chunks_mut::<512>().0.iter_mut())
+        {
             for side in 0..2 {
                 for fn_ in (0..8).step_by(2) {
                     let row = side * 8 + fn_;

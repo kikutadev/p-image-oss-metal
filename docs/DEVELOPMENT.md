@@ -18,9 +18,18 @@ additional research routes, not recommended user presets.
 | `src/native_metal/block/research.rs` | Feature/test-gated profiling and candidate pipeline overrides |
 | `src/native_metal/denoise.rs` | Denoising schedule, noise mixing and layer orchestration |
 | `src/native_metal/{text,vae,noise}.rs` | Conditioning, decoder and reproducible random noise |
-| `src/native_metal/*.metal` | Metal kernels, compiled with fast math disabled |
+| `src/native_metal/shaders/` | Shared types, GEMM, packed operand preparation, Attention and feature-gated research kernels |
+| `src/native_metal/{text,vae,noise,denoise}.metal` | Component-specific Metal kernels |
 | `src/bin/native_options/`, `src/web_ui/` | CLI settings, local UI and jobs |
 | `assets/native-presets.json`, `assets/native-configurations.json` | Shared configuration catalog and measured results |
+
+The shader assembly macros in `native_metal/mod.rs` are the single
+source of truth for runtime and diagnostic compilation. Keep shared
+arithmetic in `common.metal`, projection compute in `gemm.metal`, and
+experimental entry points in `*_research.metal`. These fragments are
+embedded in dependency order at compile time; no shader files are
+required at runtime. Metal fast math remains disabled. Research
+entry points are guarded by `NATIVE_GEMM_TUNING`.
 
 Block and denoiser tests live beside their production modules. The
 shader layout and dispatch dimensions are coupled: fragment weights
@@ -36,6 +45,8 @@ part of its destination; only replay work with intact inputs.
 
 ```sh
 cargo fmt --all -- --check
+cargo clippy --locked --all-targets --no-deps -- -D warnings
+cargo clippy --locked --all-targets --no-deps --features native-gemm-tuning -- -D warnings
 cargo test --release --locked -- --test-threads=1
 cargo test --release --locked --features native-gemm-tuning -- --test-threads=1
 cargo test --release --locked --example native_image_compare

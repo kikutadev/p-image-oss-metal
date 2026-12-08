@@ -145,10 +145,7 @@ fn q4_fragment_full_render() -> Result<()> {
             let lib = gpu
                 .device
                 .new_library_with_source(
-                    concat!(
-                        "#define NATIVE_GEMM_TUNING 1\n",
-                        include_str!("../projection.metal")
-                    ),
+                    concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
                     &opts,
                 )
                 .map_err(anyhow::Error::msg)?;
@@ -270,10 +267,7 @@ fn q4_wide_attention_native_real() -> Result<()> {
         let lib = gpu
             .device
             .new_library_with_source(
-                concat!(
-                    "#define NATIVE_GEMM_TUNING 1\n",
-                    include_str!("../projection.metal")
-                ),
+                concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
                 &opts,
             )
             .map_err(anyhow::Error::msg)?;
@@ -381,10 +375,7 @@ fn q4_tiled_staging_real() -> Result<()> {
         let lib = gpu
             .device
             .new_library_with_source(
-                concat!(
-                    "#define NATIVE_GEMM_TUNING 1\n",
-                    include_str!("../projection.metal")
-                ),
+                concat!("#define NATIVE_GEMM_TUNING 1\n", projection_source!()),
                 &opts,
             )
             .map_err(anyhow::Error::msg)?;
@@ -605,9 +596,9 @@ fn q4_tiled_staging_real() -> Result<()> {
                 .new_library_with_source(
                     concat!(
                         "#define NATIVE_GEMM_TUNING 1\n",
-                        include_str!("../projection.metal"),
+                        projection_source!(),
                         "\n",
-                        include_str!("../block.metal")
+                        block_source!()
                     ),
                     &opts,
                 )
@@ -635,9 +626,9 @@ fn q4_tiled_staging_real() -> Result<()> {
                 .new_library_with_source(
                     concat!(
                         "#define NATIVE_GEMM_TUNING 1\n",
-                        include_str!("../projection.metal"),
+                        projection_source!(),
                         "\n",
-                        include_str!("../block.metal")
+                        block_source!()
                     ),
                     &opts,
                 )
@@ -693,9 +684,9 @@ fn q4_tiled_staging_real() -> Result<()> {
                 .new_library_with_source(
                     concat!(
                         "#define NATIVE_GEMM_TUNING 1\n",
-                        include_str!("../projection.metal"),
+                        projection_source!(),
                         "\n",
-                        include_str!("../block.metal")
+                        block_source!()
                     ),
                     &opts,
                 )

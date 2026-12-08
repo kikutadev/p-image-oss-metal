@@ -119,15 +119,15 @@ fn retry_layer(mut run: impl FnMut(LayerPhase) -> Result<()>) -> Result<()> {
     }
     // Every attempt rewrites the tentative output from the committed
     // input. Never replay only the MLP after its in-place residual ran.
-    for attempt in 0..=3 {
+    for (attempt, backoff) in RETRY_BACKOFF_MS.into_iter().enumerate() {
         match run(LayerPhase::Attention).and_then(|()| run(LayerPhase::Mlp)) {
             Ok(()) => return Ok(()),
-            Err(e) if attempt < 3 && is_interactivity_error(&e) => {
+            Err(e) if backoff != 0 && is_interactivity_error(&e) => {
                 eprintln!(
                     "VAE interactivity error; restarting layer (retry {}/3): {e:#}",
                     attempt + 1
                 );
-                std::thread::sleep(std::time::Duration::from_millis(RETRY_BACKOFF_MS[attempt]));
+                std::thread::sleep(std::time::Duration::from_millis(backoff));
             }
             Err(e) => return Err(e.context("VAE split layer execution exhausted")),
         }
@@ -165,13 +165,18 @@ fn unpack_tile(patches: &[f32], th: usize, tw: usize) -> Result<Vec<f32>> {
     let mut tile = vec![0f32; th * tw * 3];
     let mut finite = true;
     for (py, patch_row) in patches.chunks_exact(lw * 768).enumerate() {
-        for (px, patch) in patch_row.chunks_exact(768).enumerate() {
+        for (px, patch) in patch_row.as_chunks::<768>().0.iter().enumerate() {
             let (r, rest) = patch.split_at(256);
             let (g, b) = rest.split_at(256);
             for y in 0..PATCH {
                 let src = y * PATCH;
                 let dst = ((py * PATCH + y) * tw + px * PATCH) * 3;
-                for (x, rgb) in tile[dst..dst + PATCH * 3].chunks_exact_mut(3).enumerate() {
+                for (x, rgb) in tile[dst..dst + PATCH * 3]
+                    .as_chunks_mut::<3>()
+                    .0
+                    .iter_mut()
+                    .enumerate()
+                {
                     let i = src + x;
                     rgb.copy_from_slice(&[r[i], g[i], b[i]]);
                     finite &= r[i].is_finite() & g[i].is_finite() & b[i].is_finite();
@@ -389,7 +394,7 @@ impl Runtime {
         w: usize,
         on_layer: impl FnMut(usize),
     ) -> Result<DecodedImage> {
-        self.decode_image_impl(weights, config, video, h, w, on_layer, |_, _, _| Ok(()))
+        self.decode_image_impl(weights, config, video, (h, w), on_layer, |_, _, _| Ok(()))
     }
 
     fn decode_image_impl(
@@ -397,8 +402,7 @@ impl Runtime {
         weights: &Path,
         config: &Path,
         video: &[f32],
-        h: usize,
-        w: usize,
+        (h, w): (usize, usize),
         mut on_layer: impl FnMut(usize),
         mut after_submit: impl FnMut(usize, usize, LayerPhase) -> Result<()>,
     ) -> Result<DecodedImage> {
@@ -881,8 +885,10 @@ mod tests {
                 "expected 4MP reference latent"
             );
             let video: Vec<f32> = raw
-                .chunks_exact(4)
-                .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
                 .collect();
             let reference = image::open(std::env::var("P_IMAGE_TEST_VAE_REFERENCE")?)?.to_rgb8();
             let gpu = Runtime::new()?;
@@ -891,8 +897,7 @@ mod tests {
                 &root.join("diffusion_pytorch_model.safetensors"),
                 &root.join("config.json"),
                 &video,
-                152,
-                104,
+                (152, 104),
                 |_| {},
                 |layer, batch, phase| {
                     // Last, partial batch: inject after completed GPU writes,
