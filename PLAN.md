@@ -79,6 +79,14 @@ continues after release; arbitrary speed targets do not block it.
   footprint / 8.03 GiB RSS; Metal 594.56 s / 3.12 GiB / 1.96 GiB.
   Luma SSIM 0.912, visually close. All three are in the README graphs.
   Distinguish separate sessions until repeated.
+- Speed/memory extension: measure current Metal BF16, Q4 Fast,
+  BF16 Custom (4 resident blocks / VAE batch16), BF16 Reuse (approximate)
+  and Q4 Low Memory using the same 8MP workload and pinned Metal binary
+  as the external comparison. Keep BF16 baseline separate from quantized
+  and approximate settings; compare all images to the BF16 reference.
+  Record external wall/footprint/RSS, per-stage metrics and quality;
+  only add successful, visually reviewed runs to README graphs.
+  Six-step generation remains research-only, not a public generate option.
 - README: external MLX versus native Metal only. Never display our
   Rust/MLX comparisons there. Retain previous measurements in the
   benchmark document for engineering use.
