@@ -3,46 +3,46 @@
 <g font-family="Arial, Hiragino Sans, sans-serif" fill="#f2f4f8">
 <text x="32" y="43" font-size="27" font-weight="600">4MP 生成 · 実測</text>
 <text x="32" y="70" font-size="15" fill="#aeb9ca">M1 Max · 32 GiB · 1664 × 2432 · 8 steps · seed 42</text>
-<text x="222" y="105" font-size="15" fill="#b6c1d2">生成時間</text>
-<text x="418" y="105" font-size="15" fill="#b6c1d2">ピーク物理メモリ</text>
-<text x="614" y="105" font-size="15" fill="#b6c1d2">ピークRSS</text>
+<text x="614" y="105" font-size="15" fill="#b6c1d2">生成時間</text>
+<text x="222" y="105" font-size="15" fill="#b6c1d2">ピーク物理メモリ</text>
+<text x="418" y="105" font-size="15" fill="#b6c1d2">ピークRSS</text>
 <text x="810" y="105" font-size="15" fill="#b6c1d2">DiT重み</text>
 <circle cx="39" cy="137" r="5" fill="#76b9ff"/><text x="52" y="142" font-size="17" font-weight="600">BF16</text>
-<text x="222" y="142" font-size="17">351.04秒</text>
-<rect x="222" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="151" width="135.2" height="7" rx="3.5" fill="#76b9ff"/>
-<text x="418" y="142" font-size="17">2.33 GiB</text>
-<rect x="418" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="418" y="151" width="119.6" height="7" rx="3.5" fill="#76b9ff"/>
-<text x="614" y="142" font-size="17">4.78 GiB</text>
+<text x="614" y="142" font-size="17">351.04秒</text>
 <rect x="614" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="614" y="151" width="122.7" height="7" rx="3.5" fill="#76b9ff"/>
+<rect x="614" y="151" width="135.2" height="7" rx="3.5" fill="#76b9ff"/>
+<text x="222" y="142" font-size="17">2.33 GiB</text>
+<rect x="222" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="222" y="151" width="119.6" height="7" rx="3.5" fill="#76b9ff"/>
+<text x="418" y="142" font-size="17">4.78 GiB</text>
+<rect x="418" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="418" y="151" width="122.7" height="7" rx="3.5" fill="#76b9ff"/>
 <text x="810" y="142" font-size="17">37.69 GiB</text>
 <rect x="810" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="151" width="145.1" height="7" rx="3.5" fill="#76b9ff"/>
 <circle cx="39" cy="190" r="5" fill="#f1bc74"/><text x="52" y="195" font-size="17" font-weight="600">Q4 Fast</text>
-<text x="222" y="195" font-size="17">198.71秒</text>
-<rect x="222" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="204" width="76.5" height="7" rx="3.5" fill="#f1bc74"/>
-<text x="418" y="195" font-size="17">2.20 GiB</text>
-<rect x="418" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="418" y="204" width="113.0" height="7" rx="3.5" fill="#f1bc74"/>
-<text x="614" y="195" font-size="17">2.07 GiB</text>
+<text x="614" y="195" font-size="17">198.71秒</text>
 <rect x="614" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="614" y="204" width="53.3" height="7" rx="3.5" fill="#f1bc74"/>
+<rect x="614" y="204" width="76.5" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="222" y="195" font-size="17">2.20 GiB</text>
+<rect x="222" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="222" y="204" width="113.0" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="418" y="195" font-size="17">2.07 GiB</text>
+<rect x="418" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="418" y="204" width="53.3" height="7" rx="3.5" fill="#f1bc74"/>
 <text x="810" y="195" font-size="17">10.86 GiB</text>
 <rect x="810" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="204" width="41.8" height="7" rx="3.5" fill="#f1bc74"/>
 <circle cx="39" cy="243" r="5" fill="#83cda5"/><text x="52" y="248" font-size="17" font-weight="600">Q4 Low Memory</text>
-<text x="222" y="248" font-size="17">258.70秒</text>
-<rect x="222" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="257" width="99.6" height="7" rx="3.5" fill="#83cda5"/>
-<text x="418" y="248" font-size="17">1.71 GiB</text>
-<rect x="418" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="418" y="257" width="87.8" height="7" rx="3.5" fill="#83cda5"/>
-<text x="614" y="248" font-size="17">0.81 GiB</text>
+<text x="614" y="248" font-size="17">258.70秒</text>
 <rect x="614" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="614" y="257" width="20.7" height="7" rx="3.5" fill="#83cda5"/>
+<rect x="614" y="257" width="99.6" height="7" rx="3.5" fill="#83cda5"/>
+<text x="222" y="248" font-size="17">1.71 GiB</text>
+<rect x="222" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="222" y="257" width="87.8" height="7" rx="3.5" fill="#83cda5"/>
+<text x="418" y="248" font-size="17">0.81 GiB</text>
+<rect x="418" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
+<rect x="418" y="257" width="20.7" height="7" rx="3.5" fill="#83cda5"/>
 <text x="810" y="248" font-size="17">10.86 GiB</text>
 <rect x="810" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="257" width="41.8" height="7" rx="3.5" fill="#83cda5"/>
@@ -50,16 +50,16 @@
 <text x="32" y="332" font-size="13" fill="#aeb9ca">各設定は別セッションの実測。メモリはプロセス単体。</text>
 <path d="M32 355 H968" stroke="#344354"/>
 <text x="32" y="386" font-size="22" fill="#f2f4f8" font-weight="600">8MP · 3456 × 2304 · 8 steps</text>
-<text x="222" y="408" font-size="13" fill="#b6c1d2">生成時間</text><text x="418" y="408" font-size="13" fill="#b6c1d2">ピーク物理メモリ</text><text x="614" y="408" font-size="13" fill="#b6c1d2">ピークRSS</text><text x="810" y="408" font-size="13" fill="#b6c1d2">DiT重み</text>
+<text x="614" y="408" font-size="13" fill="#b6c1d2">生成時間</text><text x="222" y="408" font-size="13" fill="#b6c1d2">ピーク物理メモリ</text><text x="418" y="408" font-size="13" fill="#b6c1d2">ピークRSS</text><text x="810" y="408" font-size="13" fill="#b6c1d2">DiT重み</text>
 <text x="52" y="428" font-size="17" fill="#f2f4f8" font-weight="600">Q4 Fast</text>
-<text x="222" y="428" font-size="17" fill="#f2f4f8" font-weight="400">471.57秒</text>
-<text x="418" y="428" font-size="17" fill="#f2f4f8" font-weight="400">3.15 GiB</text>
-<text x="614" y="428" font-size="17" fill="#f2f4f8" font-weight="400">2.17 GiB</text>
+<text x="614" y="428" font-size="17" fill="#f2f4f8" font-weight="400">471.57秒</text>
+<text x="222" y="428" font-size="17" fill="#f2f4f8" font-weight="400">3.15 GiB</text>
+<text x="418" y="428" font-size="17" fill="#f2f4f8" font-weight="400">2.17 GiB</text>
 <text x="810" y="428" font-size="17" fill="#f2f4f8" font-weight="400">10.86 GiB</text>
 <text x="52" y="467" font-size="17" fill="#f2f4f8" font-weight="600">BF16</text>
-<text x="222" y="467" font-size="17" fill="#f2f4f8" font-weight="400">920.32秒</text>
-<text x="418" y="467" font-size="17" fill="#f2f4f8" font-weight="400">3.26 GiB</text>
-<text x="614" y="467" font-size="17" fill="#f2f4f8" font-weight="400">5.04 GiB</text>
+<text x="614" y="467" font-size="17" fill="#f2f4f8" font-weight="400">920.32秒</text>
+<text x="222" y="467" font-size="17" fill="#f2f4f8" font-weight="400">3.26 GiB</text>
+<text x="418" y="467" font-size="17" fill="#f2f4f8" font-weight="400">5.04 GiB</text>
 <text x="810" y="467" font-size="17" fill="#f2f4f8" font-weight="400">37.69 GiB</text>
 <text x="32" y="494" font-size="13" fill="#aeb9ca" font-weight="400">計測時点・GPU負荷は異なります。物理メモリは必要RAM容量ではありません。</text>
 </g></svg>

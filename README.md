@@ -1,16 +1,16 @@
 # P-Image-OSS Metal
 
-![P-Image-OSS Metal — Rust and Metal on Apple silicon](assets/readme-hero.svg)
+![8MP BF16 from 37.69 GiB DiT weights at 3.26 GiB peak physical footprint; Q4 Low Memory 4MP at 1.71 GiB](assets/readme-hero.svg)
 
-Native image generation on Apple silicon, without an MLX or PyTorch runtime.
+Native Rust / Metal image generation with streamed model weights.
 
 [日本語](README.ja.md) · [Install](#install) · [Benchmarks](docs/benchmarks.md) · [Development](docs/DEVELOPMENT.md)
 
-## Performance
+## Memory and speed
 
 ![Full 4MP and 8MP generation: elapsed time, physical footprint, RSS and DiT checkpoint capacity](assets/native-performance.en.svg)
 
-![Full-generation comparison with MLX at 4MP and 8MP](assets/readme-mlx.en.svg)
+![Metal and MLX comparison: peak physical footprint, RSS and generation time at 4MP and 8MP](assets/readme-mlx.en.svg)
 
 [Measurement conditions, output comparisons and reproduction](docs/benchmarks.md)
 

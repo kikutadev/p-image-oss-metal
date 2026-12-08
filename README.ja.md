@@ -1,16 +1,16 @@
 # P-Image-OSS Metal
 
-![Apple Silicon向けRust / Metal画像生成エンジン](assets/readme-hero.svg)
+![8MP BF16：DiT重み37.69 GiB、ピーク物理メモリ3.26 GiB。Q4 Low Memoryの4MP生成は1.71 GiB](assets/readme-hero.ja.svg)
 
-Apple Silicon上でMLXやPyTorchを使わずに画像を生成します。
+重みを順次読み込むApple Silicon向けのRust / Metal画像生成エンジンです。
 
 [English](README.md) · [インストール](#インストール) · [計測の詳細](docs/benchmarks.md) · [開発ガイド](docs/DEVELOPMENT.md)
 
-## 実測性能
+## メモリと生成速度
 
 ![4MP・8MP生成の時間、ピーク物理メモリ、RSS、DiT重み容量](assets/native-performance.ja.svg)
 
-![MLX版とMetal版の4MP・8MP生成比較](assets/readme-mlx.ja.svg)
+![MLX版とMetal版のピーク物理メモリ・RSS・生成時間の比較](assets/readme-mlx.ja.svg)
 
 [測定条件・出力の比較・再現手順](docs/benchmarks.md)
 
