@@ -1,24 +1,28 @@
 # P-Image-OSS Metal
 
-![8MP BF16 from 37.69 GiB DiT weights at 3.26 GiB peak physical footprint; Q4 Low Memory 4MP at 1.71 GiB](assets/readme-hero.svg)
+Native image generation on Apple silicon, with model-specific GPU kernels and memory management in Rust / Metal.
 
-Native Rust / Metal image generation with model-specific GPU kernels and memory management.
+[日本語](README.ja.md) · [Install](#install) · [Benchmarks](docs/benchmarks.md)
 
-[日本語](README.ja.md) · [Install](#install) · [Benchmarks](docs/benchmarks.md) · [Development](docs/DEVELOPMENT.md)
+[![8MP BF16 at 3.26 GiB peak physical footprint](assets/readme-hero.svg)](docs/benchmarks.md#full-generation)
 
 ## Memory and speed
 
-![Full 4MP and 8MP generation: physical footprint, RSS and request time](assets/native-performance.en.svg)
+[![4MP Q4 peak physical footprint comparison](assets/native-performance.en.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
-![Metal and MLX comparison: peak physical footprint, RSS and generation time at 4MP and 8MP](assets/readme-mlx.en.svg)
+[![8MP Q4 generation time comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
 
-[Measurement conditions, output comparisons and reproduction](docs/benchmarks.md)
+[All presets: footprint, RSS, time and measurement conditions](docs/benchmarks.md)
 
-## Native engine
+## Metal-specific optimizations
 
-![Kernel fusion, tile-local weight packing, SIMD matrix multiplication and tiled decoding](assets/readme-engine.en.svg)
+[![FC1/SwiGLU fusion and buffer reuse](assets/readme-engine.en.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
 
-[Implementation](docs/DEVELOPMENT.md#source-layout) · [Kernel benchmarks](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
+- Q4 weight packing: tile-local conversion reduces the largest temporary stripe from 1.75 MiB to 8 KiB.
+- Wide-N SIMD GEMM: optimized synchronization and register layout.
+- Tiled VAE decoding: 0.61 GiB peak physical footprint for 4MP decoding.
+
+[Implementation](docs/DEVELOPMENT.md#source-layout) · [Optimization details](docs/research-history.md)
 
 ## Install
 

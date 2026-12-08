@@ -1,27 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="987" viewBox="0 0 640 658" role="img" aria-label="Native Metal kernel and memory optimizations">
-<rect x="0" y="0" width="640" height="658" rx="14" fill="#101a25"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="525" viewBox="0 0 640 350" role="img" aria-label="FC1/SwiGLU fusion and buffer reuse save 328 MiB of activation allocation at 8MP">
+<rect x="0" y="0" width="640" height="350" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="24" y="44" font-size="33" font-weight="700" text-anchor="start" fill="#ecf3fa">Optimized for Metal</text>
-<text x="24" y="78" font-size="22" font-weight="400" text-anchor="start" fill="#bdcddd">Rust + Metal Shading Language</text>
-<rect x="24" y="98" width="592" height="115" rx="8" fill="#1b2a38"/>
-<text x="40" y="126" font-size="23" font-weight="700" text-anchor="start" fill="#86c9ea">FC1 / SwiGLU</text>
-<text x="40" y="151" font-size="21" font-weight="400" text-anchor="start" fill="#bdcddd">Kernel fusion + buffer reuse</text>
-<text x="40" y="191" font-size="32" font-weight="700" text-anchor="start" fill="#85e0c9">−328 MiB</text>
-<text x="600" y="189" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">8MP · activation allocation</text>
-<rect x="24" y="227" width="592" height="115" rx="8" fill="#1b2a38"/>
-<text x="40" y="255" font-size="23" font-weight="700" text-anchor="start" fill="#86c9ea">G64 Q4 / 64×64</text>
-<text x="40" y="280" font-size="21" font-weight="400" text-anchor="start" fill="#bdcddd">Tile-local weight packing</text>
-<text x="40" y="320" font-size="32" font-weight="700" text-anchor="start" fill="#85e0c9">1.75 MiB → 8 KiB</text>
-<text x="600" y="318" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">Largest temporary stripe</text>
-<rect x="24" y="356" width="592" height="115" rx="8" fill="#1b2a38"/>
-<text x="40" y="384" font-size="23" font-weight="700" text-anchor="start" fill="#86c9ea">Wide-N SIMD GEMM</text>
-<text x="40" y="409" font-size="21" font-weight="400" text-anchor="start" fill="#bdcddd">Register-resident matrix multiply</text>
-<text x="40" y="449" font-size="32" font-weight="700" text-anchor="start" fill="#85e0c9">−3.04%</text>
-<text x="600" y="447" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">8MP · GPU time, 4 projections</text>
-<rect x="24" y="485" width="592" height="115" rx="8" fill="#1b2a38"/>
-<text x="40" y="513" font-size="23" font-weight="700" text-anchor="start" fill="#86c9ea">VAE / tiled decoder</text>
-<text x="40" y="538" font-size="21" font-weight="400" text-anchor="start" fill="#bdcddd">Tiled decoding + buffer reuse</text>
-<text x="40" y="578" font-size="32" font-weight="700" text-anchor="start" fill="#85e0c9">0.61 GiB</text>
-<text x="600" y="576" font-size="19" font-weight="400" text-anchor="end" fill="#bdcddd">4MP · decoder peak footprint</text>
-<text x="24" y="638" font-size="21" font-weight="400" text-anchor="start" fill="#bdcddd">MLX / PyTorch / Python / metal-rs not required</text>
+<text x="30" y="46" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">Less activation memory</text>
+<text x="30" y="80" font-size="24" fill="#b7c8d8" font-weight="400" text-anchor="start">8MP · Q4 · FC1 / SwiGLU</text>
+<rect x="30" y="105" width="120" height="48" rx="7" fill="#344759"/>
+<rect x="185" y="105" width="236" height="48" rx="7" fill="#344759"/>
+<rect x="456" y="105" width="154" height="48" rx="7" fill="#344759"/>
+<text x="90" y="137" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">FC1</text>
+<text x="303" y="137" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">Intermediate</text>
+<text x="533" y="137" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">SwiGLU</text>
+<path d="M150 129 H182 m-8 -6 l8 6 -8 6 M421 129 H453 m-8 -6 l8 6 -8 6" stroke="#879aaf" stroke-width="3" fill="none"/>
+<path d="M320 164 v24 m-7 -7 l7 7 7 -7" stroke="#86e3ca" stroke-width="3" fill="none"/>
+<rect x="30" y="198" width="580" height="52" rx="7" fill="#24473f"/>
+<text x="320" y="233" font-size="27" fill="#86e3ca" font-weight="700" text-anchor="middle">FC1 + SwiGLU  /  Buffer reuse</text>
+<text x="30" y="310" font-size="52" fill="#86e3ca" font-weight="700" text-anchor="start">−328 MiB</text>
+<text x="610" y="306" font-size="24" fill="#b7c8d8" font-weight="600" text-anchor="end">Allocated capacity</text>
 </g></svg>

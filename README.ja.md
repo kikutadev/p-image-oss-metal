@@ -1,24 +1,28 @@
 # P-Image-OSS Metal
 
-![8MP BF16：DiT重み37.69 GiB、ピーク物理メモリ3.26 GiB。Q4 Low Memoryの4MP生成は1.71 GiB](assets/readme-hero.ja.svg)
+Apple Silicon向けの画像生成エンジンです。GPUカーネルとメモリ管理をRust / Metalで独自実装しています。
 
-Apple Silicon向けにGPUカーネルとメモリ管理を独自実装したRust / Metal画像生成エンジンです。
+[English](README.md) · [インストール](#インストール) · [計測データ](docs/benchmarks.md)
 
-[English](README.md) · [インストール](#インストール) · [計測の詳細](docs/benchmarks.md) · [開発ガイド](docs/DEVELOPMENT.md)
+[![8MP BF16のピーク物理メモリ3.26 GiB](assets/readme-hero.ja.svg)](docs/benchmarks.md#full-generation)
 
-## メモリと生成速度
+## メモリと速度
 
-![4MP・8MP生成の物理メモリ、RSS、生成時間](assets/native-performance.ja.svg)
+[![4MP Q4のピーク物理メモリ比較](assets/native-performance.ja.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
-![MLX版とMetal版のピーク物理メモリ・RSS・生成時間の比較](assets/readme-mlx.ja.svg)
+[![8MP Q4の生成時間比較](assets/readme-mlx.ja.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
 
-[測定条件・出力の比較・再現手順](docs/benchmarks.md)
+[全設定のメモリ・RSS・生成時間・測定条件](docs/benchmarks.md)
 
-## 独自推論エンジン
+## Metal専用の最適化
 
-![演算融合、タイル単位の重み変換、SIMD行列積、分割デコードによる最適化](assets/readme-engine.ja.svg)
+[![FC1とSwiGLUの演算融合・バッファ再利用](assets/readme-engine.ja.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
 
-[実装](docs/DEVELOPMENT.md#source-layout) · [カーネル別の検証結果](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
+- Q4重み変換：タイル単位の処理で最大一時領域を1.75 MiBから8 KiBに削減。
+- Wide-N SIMD行列積：GPUの同期とレジスタ配置を最適化。
+- VAE分割デコード：4MP復号時のピーク物理メモリ0.61 GiB。
+
+[実装](docs/DEVELOPMENT.md#source-layout) · [最適化の詳細](docs/research-history.md)
 
 ## インストール
 
