@@ -136,8 +136,7 @@ The primary external comparison is Anionex/h3-image-mlx at
 `31d2ad6b62c1b1f791e635faac114c2416ecf7c4`
 ([source](https://github.com/Anionex/h3-image-mlx/tree/31d2ad6b62c1b1f791e635faac114c2416ecf7c4)).
 Its experimental P-H3-Image support is documented for INT8; the
-implementation also has a BF16 streaming path. BF16 compatibility for
-this exact model still needs a full render. The publisher's pinned
+implementation also has a BF16 streaming path. BF16 generation for this exact model succeeded on the M1 Max. The publisher's pinned
 Comfy-format P-H3-Image and P-Image-OSS BF16 DiT, encoder and VAE names
 are aliases with identical SHA-256 values.
 
@@ -159,8 +158,30 @@ UPSTREAM_PYTHON scripts/compare-external-mlx.py   UPSTREAM_ROOT MODEL_ROOT METAL
 
 The script verifies publisher SHA-256 values before timing, measures
 the unchanged upstream stages separately and renders the same case
-with Metal. The external full render has not yet been qualified.
-The existing Rust/MLX figures are internal comparisons, not this baseline.
+with Metal. Both engines completed the full 3456×2304 render on December 8, 2026.
+
+| Metric | External h3-image-mlx | Native Metal | Reduction |
+|---|---:|---:|---:|
+| Peak physical footprint | 5.14 GiB | 3.12 GiB | 39.3% |
+| Peak RSS | 5.08 GiB | 1.96 GiB | 61.3% |
+| End-to-end elapsed | 676.58 s | 594.56 s | 12.1% |
+
+[Measurement record](../assets/external-mlx-bf16-benchmark.json).
+One sequential run per backend, same Mac and BF16 DiT weights, prompt,
+seed, dimensions and eight sigmas. MLX 0.32.5 uses the original BF16 VAE;
+Metal's BF16 preset uses half8 VAE arithmetic. Text and VAE checkpoint
+formats differ. These are engine-preset comparisons, not identical
+arithmetic. Physical footprint and RSS use the maximum of the three
+non-overlapping MLX stage processes versus the Metal process.
+The MLX VAE was the peak memory stage (5.14 GiB); its DiT peaked
+at 3.30 GiB. The measured reduction
+is a single-run result, not a stable throughput guarantee.
+
+Both outputs show the requested observatory scene with coherent details.
+Composition and pixels differ (luminance SSIM 0.513,
+PSNR 12.80 dB). No pixel parity or equivalent-quality claim.
+Original output images remain local. The historical Rust/MLX figures
+below are internal engineering data, not this external baseline.
 
 ## BF16 8MP three-way comparison
 

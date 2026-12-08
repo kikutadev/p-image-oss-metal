@@ -1,13 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="348" viewBox="0 0 640 232" role="img" aria-label="8MP Q4 · Generation time">
-<rect x="0" y="0" width="640" height="232" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="405" viewBox="0 0 640 270" role="img" aria-label="Generation time: h3-image-mlx 676.6 s, Rust Metal 594.6 s">
+<rect width="640" height="270" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="30" y="47" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">8MP Q4 · Generation time</text>
-<text x="30" y="96" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Fast</text>
-<text x="610" y="96" font-size="32" fill="#86e3ca" font-weight="700" text-anchor="end">478.27 s</text>
-<rect x="30" y="110" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="110" width="504.3574545454545" height="14" rx="7" fill="#86e3ca"/>
-<text x="30" y="174" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Our MLX</text>
-<text x="610" y="174" font-size="32" fill="#879aaf" font-weight="700" text-anchor="end">516.82 s</text>
-<rect x="30" y="188" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="188" width="545.0101818181819" height="14" rx="7" fill="#879aaf"/>
+<text x="30" y="42" font-size="29" font-weight="700" fill="#f1f6fc">Generation time</text>
+<text x="610" y="42" text-anchor="end" font-size="29" font-weight="700" fill="#86e3ca">12.1% lower</text>
+<text x="30" y="103" font-size="30" font-weight="600" fill="#f1f6fc">h3-image-mlx</text>
+<text x="610" y="103" text-anchor="end" font-size="34" font-weight="700" fill="#879aaf">676.6 s</text>
+<rect x="30" y="117" width="580" height="20" rx="6" fill="#304151"/>
+<rect x="30" y="117" width="580.000" height="20" rx="6" fill="#879aaf"/>
+<text x="30" y="199" font-size="30" font-weight="600" fill="#f1f6fc">Rust / Metal</text>
+<text x="610" y="199" text-anchor="end" font-size="34" font-weight="700" fill="#86e3ca">594.6 s</text>
+<rect x="30" y="213" width="580" height="20" rx="6" fill="#304151"/>
+<rect x="30" y="213" width="509.686" height="20" rx="6" fill="#86e3ca"/>
 </g></svg>

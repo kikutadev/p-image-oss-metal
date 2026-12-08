@@ -4,6 +4,12 @@ Apple Silicon向けのRust / Metal画像生成エンジンです。
 
 [English](README.md) · [使い方](#インストール)
 
+M1 Max · 32 GiB · 3456 × 2304 · BF16 DiT · 8 steps
+
+[![外部MLXとの物理メモリ比較](assets/readme-hero.ja.svg)](docs/benchmarks.md#external-mlx-baseline)
+
+[![外部MLXとの生成時間比較](assets/readme-mlx.ja.svg)](docs/benchmarks.md#external-mlx-baseline)
+
 ## Metal専用カーネル
 
 [![演算融合とバッファ再利用](assets/readme-engine.ja.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)

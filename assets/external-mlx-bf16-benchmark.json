@@ -1,0 +1,142 @@
+{
+  "date": "2026-12-08",
+  "machine": "M1 Max / 32 GiB",
+  "macos": "27.2 (26B118)",
+  "upstream_revision": "31d2ad6b62c1b1f791e635faac114c2416ecf7c4",
+  "mlx_version": "0.32.5",
+  "metal_binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+  "harness_revision": "a60b5e0",
+  "publisher_revision": "177745a635feb2f0adf3db3693297cb63fea3dda",
+  "width": 3456,
+  "height": 2304,
+  "seed": 173,
+  "steps": 8,
+  "dit_precision": "BF16",
+  "mlx_vae_precision": "BF16",
+  "metal_vae_precision": "half8",
+  "runs_per_backend": 1,
+  "measurement": "macOS /usr/bin/time -l; external elapsed seconds, max physical footprint and RSS across sequential upstream stages",
+  "results": {
+    "mlx-text": {
+      "exit_code": 0,
+      "elapsed_seconds": 3.7590705421753228,
+      "artifact_present": true,
+      "peak_rss_bytes": 899022848,
+      "peak_footprint_bytes": 860538272
+    },
+    "mlx-dit": {
+      "exit_code": 0,
+      "elapsed_seconds": 617.6574746668339,
+      "artifact_present": true,
+      "peak_rss_bytes": 2505719808,
+      "peak_footprint_bytes": 3538618264
+    },
+    "mlx-vae": {
+      "exit_code": 0,
+      "elapsed_seconds": 55.1426499588415,
+      "artifact_present": true,
+      "peak_rss_bytes": 5449940992,
+      "peak_footprint_bytes": 5524345416
+    },
+    "external_mlx": {
+      "completed": true,
+      "elapsed_seconds": 676.5826506656595,
+      "peak_rss_bytes": 5449940992,
+      "peak_footprint_bytes": 5524345416
+    },
+    "metal": {
+      "exit_code": 0,
+      "elapsed_seconds": 594.5599121660925,
+      "artifact_present": true,
+      "peak_rss_bytes": 2108030976,
+      "peak_footprint_bytes": 3353039744
+    }
+  },
+  "metal_request": {
+    "condition_seconds": 2.850507084,
+    "decode_seconds": 55.72142375,
+    "denoise_seconds": 535.011588583,
+    "evaluated_layers": 400,
+    "height": 2304,
+    "max_rss_bytes": 2108030976,
+    "memory_high_water_by_stage": {
+      "condition": {
+        "max_rss_bytes": 1054162944,
+        "peak_footprint_bytes": 973358640
+      },
+      "decode": {
+        "max_rss_bytes": 2108030976,
+        "peak_footprint_bytes": 3353039744
+      },
+      "denoise": {
+        "max_rss_bytes": 2108030976,
+        "peak_footprint_bytes": 3353039744
+      }
+    },
+    "peak_footprint_bytes": 3353039744,
+    "prepare_seconds": 0.250783417,
+    "q4_cpu_mode": null,
+    "q4_prefetch": false,
+    "request_seconds": 594.237951917,
+    "resident_blocks": 0,
+    "residual_head_relative_l2": null,
+    "residual_reuse_requested": null,
+    "residual_reuse_step": null,
+    "seed": 173,
+    "sigmas": [
+      1.0,
+      0.984753,
+      0.967905,
+      0.951688,
+      0.925372,
+      0.881923,
+      0.810083,
+      0.528718,
+      0.0
+    ],
+    "steps": 8,
+    "steps_seconds": [
+      65.235267792,
+      66.332992375,
+      65.565213959,
+      66.205112333,
+      65.617786542,
+      68.893965667,
+      69.11606025,
+      67.771336375
+    ],
+    "tokens": 215,
+    "vae_batch": 4,
+    "vae_overlap": 64,
+    "vae_precision": "half8",
+    "vae_tiles": 216,
+    "width": 3456
+  },
+  "image_comparison": {
+    "exact_pixels_percent": 0.017155148855452676,
+    "height": 2304,
+    "luma_ssim": 0.5130374062498075,
+    "max_channel_error": 249,
+    "p95_channel_error": 128,
+    "p99_channel_error": 165,
+    "pixels": 7962624,
+    "psnr_db": 12.802135815453092,
+    "region_xywh": null,
+    "rgb_mae": 41.15808235241716,
+    "rgb_rmse": 58.4027624417979,
+    "width": 3456,
+    "within_2_rgb_levels_percent": 1.4816095799575617
+  },
+  "image_sha256": {
+    "image.png": "026957211896402dec88a2448cf7d928cdddfd927a9baa8ab657c73de9758d1f",
+    "metal.png": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b"
+  },
+  "visual_review": "Both images match the prompt and have coherent scene geometry and detail; composition differs. No pixel-parity or equivalent-quality claim.",
+  "host_free_percent_before_mlx_stages": [
+    84,
+    86,
+    87
+  ],
+  "host_free_percent_before_metal": 87,
+  "swap_used_mib_at_stage_boundaries": 1136.81
+}

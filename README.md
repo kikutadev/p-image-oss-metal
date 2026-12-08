@@ -4,6 +4,12 @@ Native Rust / Metal image generation on Apple silicon.
 
 [日本語](README.ja.md) · [Install](#install)
 
+M1 Max · 32 GiB · 3456 × 2304 · BF16 DiT · 8 steps
+
+[![External MLX peak footprint comparison](assets/readme-hero.svg)](docs/benchmarks.md#external-mlx-baseline)
+
+[![External MLX generation time comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#external-mlx-baseline)
+
 ## Metal kernels
 
 [![Kernel fusion and buffer reuse](assets/readme-engine.en.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)

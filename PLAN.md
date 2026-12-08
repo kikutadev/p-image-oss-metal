@@ -64,11 +64,12 @@ continues after release; arbitrary speed targets do not block it.
 - Primary baseline: unmodified Anionex/h3-image-mlx
   (`31d2ad6`), using the publisher BF16 P-Image-OSS weights (P-H3-Image
   aliases share identical SHA-256 values). Its documented P-H3 path is
-  INT8; verify BF16 full generation before claiming a comparison.
-  Use the same Mac, dimensions, precision, prompt, seed and schedule.
+  INT8; BF16 8MP full generation now verified for both engines.
+  Use the same Mac, dimensions, DiT precision, prompt, seed and schedule; record distinct VAE arithmetic.
   Install only the missing Comfy-format BF16 encoder and VAE, reuse the
   DiT, and invoke unchanged MLX stages with external timing. No PyTorch,
   Diffusers or ComfyUI engine comparisons.
+- First paired result: 5.14 → 3.12 GiB physical footprint and 676.58 → 594.56 s elapsed; both outputs visually reviewed. Repeat under comparable load for stable speed estimates.
 - README: external MLX versus native Metal only. Never display our
   Rust/MLX comparisons there. Retain previous measurements in the
   benchmark document for engineering use.
