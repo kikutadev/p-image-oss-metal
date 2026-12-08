@@ -69,17 +69,17 @@ def main():
                H3_VAE=str(comfy / "vae/p-image-oss_vae_bf16.safetensors"),
                H3_TOKENIZER=str(diffusers / "tokenizer/tokenizer.json"), H3_SIGMAS=SIGMAS)
     records = {}
-    def run(label, cmd, environment):
+    def run(label, cmd, environment, artifact):
         with (output / "context.txt").open("a") as context:
             context.write(label + "\n")
-            for cmd in (["memory_pressure", "-Q"], ["sysctl", "vm.swapusage"]):
-                subprocess.run(cmd, stdout=context, stderr=subprocess.STDOUT)
+            for probe in (["memory_pressure", "-Q"], ["sysctl", "vm.swapusage"]):
+                subprocess.run(probe, stdout=context, stderr=subprocess.STDOUT)
         before = time.monotonic()
         with (output / (label + ".stdout")).open("wb") as out, (output / (label + ".log")).open("wb") as err:
             code = subprocess.run(["/usr/bin/time", "-l", *cmd], stdout=out, stderr=err, env=environment).returncode
         elapsed = time.monotonic() - before
         log = (output / (label + ".log")).read_text(errors="replace")
-        result = {"exit_code": code, "elapsed_seconds": elapsed}
+        result = {"exit_code": code, "elapsed_seconds": elapsed, "artifact_present": artifact.is_file() and artifact.stat().st_size > 0}
         for key, pattern in (("peak_rss_bytes", r"(\d+)\s+maximum resident set size"),
                              ("peak_footprint_bytes", r"(\d+)\s+peak memory footprint")):
             matches = re.findall(pattern, log)
@@ -88,7 +88,7 @@ def main():
         records[label] = result
         (output / "results.json").write_text(json.dumps(records, indent=2) + "\n")
         print(label, result, flush=True)
-        return code == 0
+        return code == 0 and result["artifact_present"]
     with (output / "context.txt").open("w") as f:
         for cmd in (["sw_vers"], ["sysctl", "-n", "hw.model", "hw.memsize"],
                     ["memory_pressure", "-Q"], ["sysctl", "vm.swapusage"]):
@@ -97,8 +97,8 @@ def main():
         with metal.open("rb") as binary:
             f.write("Metal executable SHA-256 " + hashlib.file_digest(binary, "sha256").hexdigest() + "\n")
     began = time.monotonic()
-    completed = all(run("mlx-" + stage, [sys.executable, "-m", "h3_image_mlx._stage", stage, str(output)], env)
-                    for stage in ("text", "dit", "vae"))
+    completed = all(run("mlx-" + stage, [sys.executable, "-m", "h3_image_mlx._stage", stage, str(output)], env, output / artifact)
+                    for stage, artifact in (("text", "embedding.safetensors"), ("dit", "latent.safetensors"), ("vae", "image.png")))
     records["external_mlx"] = {"completed": completed, "elapsed_seconds": time.monotonic() - began}
     if completed:
         from PIL import Image
@@ -114,7 +114,7 @@ def main():
     metal_env = {k: v for k, v in env.items() if not k.startswith("H3_")}
     metal_env.update(P_IMAGE_MODEL_DIR=str(model), P_IMAGE_GALLERY_DIR=str(output / "gallery"))
     if not run("metal", [str(metal), "generate", prompt, "--preset", "bf16", "--size", f"{width}x{height}",
-                         "--seed", str(seed), "-o", str(output / "metal.png"), "--json"], metal_env):
+                         "--seed", str(seed), "-o", str(output / "metal.png"), "--json"], metal_env, output / "metal.png"):
         raise SystemExit("Metal render failed")
     with Image.open(output / "metal.png") as im:
         if im.size != (width, height):
