@@ -5,49 +5,31 @@ use p_image_oss_metal::{
     checkpoint::Checkpoint,
     native_metal::{DenoiseInput, Runtime},
 };
-use std::{
-    io::{BufWriter, Write},
-    path::Path,
-};
+mod io;
+use std::path::Path;
 
 pub(super) fn resize_latent(args: &[String]) -> Result<()> {
     ensure!(
         args.len() == 7,
         "usage: p-image-oss-metal resize-latent INPUT_F32 SOURCE_WIDTH SOURCE_HEIGHT WIDTH HEIGHT OUTPUT_F32"
     );
-    let size = |i: usize| -> Result<usize> {
-        let n = args[i].parse::<usize>()?;
-        ensure!(
-            (32..=8192).contains(&n) && n.is_multiple_of(32),
-            "invalid latent geometry"
-        );
-        Ok(n / 16)
-    };
-    let (iw, ih, ow, oh) = (size(2)?, size(3)?, size(4)?, size(5)?);
-    ensure!(
-        std::fs::metadata(&args[1])?.len() == (24 * ih * iw * 4) as u64,
-        "invalid latent input length"
+    let (sw, sh, dw, dh) = (
+        args[2].parse()?,
+        args[3].parse()?,
+        args[4].parse()?,
+        args[5].parse()?,
     );
-    let raw = std::fs::read(&args[1])?;
-    ensure!(raw.len() == 24 * ih * iw * 4, "latent length changed");
-    let src = raw
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|x| f32::from_le_bytes(*x))
-        .collect::<Vec<_>>();
+    let (iw, ih) = io::geometry(sw, sh)?;
+    let (ow, oh) = io::geometry(dw, dh)?;
+    let output = io::new_output(Path::new(&args[6]))?;
+    let src = io::read_latent(Path::new(&args[1]), sw, sh)?;
     let start = std::time::Instant::now();
-    let out = p_image_oss_metal::resample::resize_patchified(&src, ih, iw, oh, ow)?;
-    let mut f = BufWriter::new(
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&args[6])?,
-    );
-    for x in &out {
-        f.write_all(&x.to_le_bytes())?;
-    }
-    f.flush()?;
+    let out = if (iw, ih) == (ow, oh) {
+        src
+    } else {
+        p_image_oss_metal::resample::resize_patchified(&src, ih, iw, oh, ow)?
+    };
+    io::publish(io::stage_f32(&output, &out)?, &output)?;
     println!(
         "{}",
         serde_json::json!({"elements":out.len(),"seconds":start.elapsed().as_secs_f64()})
@@ -61,21 +43,13 @@ pub(super) fn condition(args: &[String]) -> Result<()> {
         "usage: p-image-oss-metal condition ROOT PROMPT OUTPUT_F32"
     );
     let root = Path::new(&args[1]);
+    let output = io::new_output(Path::new(&args[3]))?;
     objc::rc::autoreleasepool(|| {
         let start = std::time::Instant::now();
         let gpu = Runtime::new()?;
         let ids = Runtime::tokenize_text(root, &args[2])?;
         let cond = gpu.condition_text(root, &ids, |_| {})?;
-        let mut f = BufWriter::new(
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&args[3])?,
-        );
-        for v in cond {
-            f.write_all(&v.to_le_bytes())?;
-        }
-        f.flush()?;
+        io::publish(io::stage_f32(&output, &cond)?, &output)?;
         println!(
             "{}",
             serde_json::json!({"tokens":ids.len(),"condition_seconds":start.elapsed().as_secs_f64(),"ids":ids})
@@ -109,13 +83,15 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
             && h.is_multiple_of(32),
         "invalid image geometry"
     );
-    ensure!(!Path::new(&args[7]).exists(), "output already exists");
-    if let Some(p) = args.get(latent_output_index) {
-        ensure!(
-            p != &args[7] && !Path::new(p).exists(),
-            "latent output must be a distinct new file"
-        );
-    }
+    let output = io::new_output(Path::new(&args[7]))?;
+    let latent_output = args
+        .get(latent_output_index)
+        .map(|p| io::new_output(Path::new(p)))
+        .transpose()?;
+    ensure!(
+        latent_output.as_ref() != Some(&output),
+        "latent output must be a distinct new file"
+    );
     let initial = if refine {
         let steps = args[9].parse::<usize>()?;
         ensure!((1..=7).contains(&steps), "refinement requires 1..=7 steps");
@@ -124,36 +100,18 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         } else {
             (w, h)
         };
-        ensure!(
-            [sw, sh]
-                .iter()
-                .all(|v| (32..=8192).contains(v) && v.is_multiple_of(32)),
-            "invalid source geometry"
-        );
-        let expected = sw as usize * sh as usize / 256 * 24 * 4;
-        ensure!(
-            std::fs::metadata(&args[8])?.len() == expected as u64,
-            "initial latent geometry mismatch"
-        );
-        let raw = std::fs::read(&args[8])?;
-        ensure!(raw.len() == expected, "initial latent length changed");
-        let clean = raw
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|x| f32::from_le_bytes(*x))
-            .collect::<Vec<_>>();
-        ensure!(
-            clean.iter().all(|x| x.is_finite()),
-            "nonfinite initial latent"
-        );
-        let clean = p_image_oss_metal::resample::resize_patchified(
-            &clean,
-            sh as usize / 16,
-            sw as usize / 16,
-            h as usize / 16,
-            w as usize / 16,
-        )?;
+        let clean = io::read_latent(Path::new(&args[8]), sw as usize, sh as usize)?;
+        let clean = if (sw, sh) == (w, h) {
+            clean
+        } else {
+            p_image_oss_metal::resample::resize_patchified(
+                &clean,
+                sh as usize / 16,
+                sw as usize / 16,
+                h as usize / 16,
+                w as usize / 16,
+            )?
+        };
         Some((clean, steps))
     } else {
         None
@@ -225,18 +183,6 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         drop(text);
         drop(video);
         drop(audio);
-        if let Some(p) = args.get(latent_output_index) {
-            let mut f = BufWriter::new(
-                std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(p)?,
-            );
-            for &x in &result.video {
-                f.write_all(&x.to_le_bytes())?;
-            }
-            f.flush()?;
-        }
         let vae = root.join("vae");
         let decoded = gpu.decode_image(
             &vae.join("diffusion_pytorch_model.safetensors"),
@@ -252,13 +198,16 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         )?;
         let decode_seconds = decoded.seconds;
         let after_decode = native_options::memory_metrics();
-        let file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&args[7])?;
-        let mut writer = BufWriter::new(file);
-        decoded.rgb.write_to(&mut writer, image::ImageFormat::Png)?;
-        writer.flush()?;
+        // Stage both complete outputs before publishing either. The PNG is the
+        // completion marker; a later PNG publication collision leaves a valid
+        // latent available for recovery, never a partial final image.
+        let png = io::stage(&output, |w| {
+            Ok(decoded.rgb.write_to(w, image::ImageFormat::Png)?)
+        })?;
+        if let Some(path) = &latent_output {
+            io::publish(io::stage_f32(path, &result.video)?, path)?;
+        }
+        io::publish(png, &output)?;
         let mut metrics = serde_json::json!({"width":w,"height":h,"seed":seed,"tokens":ids.len(),"steps":steps,"sigmas":sigmas,"condition_seconds":condition_seconds,"denoise_seconds":denoise_seconds,"decode_seconds":decode_seconds,"vae_tiles":decoded.tiles,"vae_overlap":decoded.overlap,"vae_batch":decoded.batch,"vae_precision":decoded.precision,"request_seconds":start.elapsed().as_secs_f64(),"steps_seconds":result.steps_seconds,"evaluated_layers":result.evaluated_layers,"residual_reuse_step":result.residual_reuse_step,"residual_reuse_requested":result.residual_reuse_requested,"residual_head_relative_l2":result.residual_head_relative_l2,"resident_blocks":result.resident_blocks,"q4_prefetch":result.q4_prefetch,"q4_cpu_mode":result.q4_cpu_mode,"prepare_seconds":result.prepare_seconds});
         // These are cumulative lifetime peaks, not independent phase peaks.
         metrics["memory_high_water_by_stage"] = serde_json::json!({"condition":after_condition,"denoise":after_denoise,"decode":after_decode});
@@ -289,18 +238,10 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
         "usage: p-image-oss-metal decode WEIGHTS CONFIG VIDEO_F32 WIDTH HEIGHT PNG"
     );
     let (w, h) = (args[4].parse::<usize>()?, args[5].parse::<usize>()?);
-    ensure!(
-        w.is_multiple_of(32) && h.is_multiple_of(32),
-        "expected 32 pixel alignment"
-    );
-    let raw = std::fs::read(&args[3])?;
-    ensure!(raw.len().is_multiple_of(4), "invalid latent bytes");
-    let v = raw
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|x| f32::from_le_bytes(*x))
-        .collect::<Vec<_>>();
+    io::geometry(w, h)?;
+    let output = io::new_output(Path::new(&args[6]))?;
+    let format = image::ImageFormat::from_path(&output)?;
+    let v = io::read_latent(Path::new(&args[3]), w, h)?;
     objc::rc::autoreleasepool(|| {
         let gpu = Runtime::new()?;
         let result = gpu.decode_image(
@@ -315,7 +256,10 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
                 }
             },
         )?;
-        result.rgb.save(&args[6])?;
+        io::publish(
+            io::stage(&output, |w| Ok(result.rgb.write_to(w, format)?))?,
+            &output,
+        )?;
         println!(
             "{}",
             serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision})

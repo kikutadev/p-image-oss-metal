@@ -1,38 +1,21 @@
 //! Shared CPU resampling arithmetic, independent of inference runtime.
 use anyhow::{Result, ensure};
 
-#[derive(Clone, Copy)]
-pub(crate) enum Filter {
-    Bilinear,
+struct Kernel {
+    start: usize,
+    weights: Vec<f64>,
 }
-impl Filter {
-    fn radius(self) -> f64 {
-        match self {
-            Self::Bilinear => 1.,
-        }
-    }
-    fn weight(self, x: f64) -> f64 {
-        let x = x.abs();
-        match self {
-            Self::Bilinear => (1. - x).max(0.),
-        }
-    }
-}
-pub(crate) struct Kernel {
-    pub(crate) start: usize,
-    pub(crate) weights: Vec<f64>,
-}
-pub(crate) fn kernels(input: usize, output: usize, filter: Filter) -> Vec<Kernel> {
+fn kernels(input: usize, output: usize) -> Vec<Kernel> {
     let scale = input as f64 / output as f64;
     let filter_scale = scale.max(1.);
-    let support = filter.radius() * filter_scale;
+    let support = filter_scale;
     (0..output)
         .map(|i| {
             let center = (i as f64 + 0.5) * scale;
             let start = ((center - support + 0.5) as isize).max(0) as usize;
             let end = ((center + support + 0.5) as usize).min(input);
             let mut weights = (start..end)
-                .map(|j| filter.weight((j as f64 - center + 0.5) * (1. / filter_scale)))
+                .map(|j| (1. - ((j as f64 - center + 0.5) * (1. / filter_scale)).abs()).max(0.))
                 .collect::<Vec<_>>();
             let sum: f64 = weights.iter().sum();
             if sum != 0. {
@@ -44,13 +27,8 @@ pub(crate) fn kernels(input: usize, output: usize, filter: Filter) -> Vec<Kernel
         })
         .collect()
 }
-pub(crate) fn resize_planes(
-    src: &[f32],
-    ih: usize,
-    iw: usize,
-    oh: usize,
-    ow: usize,
-) -> Result<Vec<f32>> {
+#[cfg(test)]
+fn resize_planes(src: &[f32], ih: usize, iw: usize, oh: usize, ow: usize) -> Result<Vec<f32>> {
     ensure!(
         [ih, iw, oh, ow].iter().all(|&n| (1..=512).contains(&n))
             && src.len() == 24 * ih * iw
@@ -60,8 +38,8 @@ pub(crate) fn resize_planes(
     if (ih, iw) == (oh, ow) {
         return Ok(src.to_vec());
     }
-    let kx = kernels(iw, ow, Filter::Bilinear);
-    let ky = kernels(ih, oh, Filter::Bilinear);
+    let kx = kernels(iw, ow);
+    let ky = kernels(ih, oh);
     let mut out = Vec::with_capacity(24 * ow * oh);
     for plane in src.chunks_exact(iw * ih) {
         let tmp = if iw == ow {
@@ -120,25 +98,46 @@ pub fn resize_patchified(
     if (ih, iw) == (oh, ow) {
         return Ok(src.to_vec());
     }
-    let mut planar = vec![0.; src.len()];
-    for y in 0..ih {
-        for x in 0..iw {
-            for c in 0..24 {
-                planar[(c * ih + y) * iw + x] =
-                    src[(y / 2 * (iw / 2) + x / 2) * 96 + c * 4 + (y % 2) * 2 + x % 2];
+    let kx = kernels(iw, ow);
+    let ky = kernels(ih, oh);
+    let mut out = vec![0f32; 24 * oh * ow];
+    // Process one channel at a time directly from/to 2x2 patch layout.
+    // Horizontal FP32 rounding and vertical F64 FMA order are unchanged.
+    // Only one horizontal plane is needed instead of full planar tensors.
+    let mut horizontal = vec![0f32; ih * ow];
+    for c in 0..24 {
+        for y in 0..ih {
+            let row = &mut horizontal[y * ow..(y + 1) * ow];
+            let base = (y / 2 * (iw / 2)) * 96 + c * 4 + (y % 2) * 2;
+            let at = |x: usize| src[base + x / 2 * 96 + x % 2];
+            if iw == ow {
+                for (x, v) in row.iter_mut().enumerate() {
+                    *v = at(x);
+                }
+            } else {
+                for (v, k) in row.iter_mut().zip(&kx) {
+                    let mut acc = 0f64;
+                    for (j, &a) in k.weights.iter().enumerate() {
+                        acc = a.mul_add(f64::from(at(k.start + j)), acc);
+                    }
+                    *v = acc as f32;
+                }
             }
         }
-    }
-    let resized = resize_planes(&planar, ih, iw, oh, ow)?;
-    let mut out = Vec::with_capacity(resized.len());
-    for y in (0..oh).step_by(2) {
-        for x in (0..ow).step_by(2) {
-            for c in 0..24 {
-                for dy in 0..2 {
-                    for dx in 0..2 {
-                        out.push(resized[(c * oh + y + dy) * ow + x + dx]);
+        for y in 0..oh {
+            let base = (y / 2 * (ow / 2)) * 96 + c * 4 + (y % 2) * 2;
+            let k = &ky[y];
+            for x in 0..ow {
+                let v = if ih == oh {
+                    horizontal[y * ow + x]
+                } else {
+                    let mut acc = 0f64;
+                    for (j, &a) in k.weights.iter().enumerate() {
+                        acc = a.mul_add(f64::from(horizontal[(k.start + j) * ow + x]), acc);
                     }
-                }
+                    acc as f32
+                };
+                out[base + x / 2 * 96 + x % 2] = v;
             }
         }
     }
@@ -152,6 +151,125 @@ pub fn resize_patchified(
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn reference(src: &[f32], ih: usize, iw: usize, oh: usize, ow: usize) -> Result<Vec<f32>> {
+        ensure!(
+            [ih, iw, oh, ow]
+                .iter()
+                .all(|&n| (2..=512).contains(&n) && n.is_multiple_of(2)),
+            "invalid latent dimensions"
+        );
+        ensure!(
+            src.len() == 24 * ih * iw && src.iter().all(|v| v.is_finite()),
+            "invalid source latent"
+        );
+        ensure!(
+            ((iw as f64 / ih as f64) / (ow as f64 / oh as f64) - 1.).abs() <= 0.01,
+            "initial latent and output aspect ratios must match"
+        );
+        if (ih, iw) == (oh, ow) {
+            return Ok(src.to_vec());
+        }
+        let mut planar = vec![0.; src.len()];
+        for y in 0..ih {
+            for x in 0..iw {
+                for c in 0..24 {
+                    planar[(c * ih + y) * iw + x] =
+                        src[(y / 2 * (iw / 2) + x / 2) * 96 + c * 4 + (y % 2) * 2 + x % 2];
+                }
+            }
+        }
+        let resized = resize_planes(&planar, ih, iw, oh, ow)?;
+        let mut out = Vec::with_capacity(resized.len());
+        for y in (0..oh).step_by(2) {
+            for x in (0..ow).step_by(2) {
+                for c in 0..24 {
+                    for dy in 0..2 {
+                        for dx in 0..2 {
+                            out.push(resized[(c * oh + y + dy) * ow + x + dx]);
+                        }
+                    }
+                }
+            }
+        }
+        ensure!(
+            out.iter().all(|v| v.is_finite()),
+            "nonfinite resized latent"
+        );
+        Ok(out)
+    }
+
+    #[test]
+    fn direct_patch_resize_is_exact_for_noninteger_and_downscale() -> Result<()> {
+        for (ih, iw, oh, ow) in [
+            (8, 12, 12, 18),
+            (12, 18, 8, 12),
+            (152, 104, 304, 208),
+            (144, 216, 96, 144),
+            (200, 200, 512, 512),
+            (512, 512, 200, 200),
+            (512, 512, 2, 2),
+            (512, 512, 510, 512),
+            (512, 512, 512, 510),
+        ] {
+            let src = (0..24 * ih * iw)
+                .map(|i| ((i * 17 % 104729) as f32 - 52364.) / 31711.)
+                .collect::<Vec<_>>();
+            let expected = reference(&src, ih, iw, oh, ow)?;
+            let actual = resize_patchified(&src, ih, iw, oh, ow)?;
+            assert_eq!(actual.len(), expected.len());
+            assert!(
+                actual
+                    .iter()
+                    .zip(&expected)
+                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                "{iw}x{ih} to {ow}x{oh}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "CPU timing comparison"]
+    fn benchmark_patch_resize() -> Result<()> {
+        for (ih, iw, oh, ow) in [
+            (152, 104, 304, 208),
+            (144, 216, 288, 432),
+            (256, 256, 512, 512),
+            (512, 512, 256, 256),
+        ] {
+            let src = (0..24 * ih * iw)
+                .map(|i| ((i * 17 % 104729) as f32 - 52364.) / 31711.)
+                .collect::<Vec<_>>();
+            let mut timings = [Vec::new(), Vec::new()];
+            for mode in [0, 1, 1, 0, 0, 1, 1, 0] {
+                let start = std::time::Instant::now();
+                let out = if mode == 0 {
+                    reference(&src, ih, iw, oh, ow)?
+                } else {
+                    resize_patchified(&src, ih, iw, oh, ow)?
+                };
+                timings[mode].push(start.elapsed().as_secs_f64() * 1000.);
+                std::hint::black_box(out);
+            }
+            for t in &mut timings {
+                t.sort_by(f64::total_cmp);
+            }
+            let median = |t: &[f64]| (t[1] + t[2]) / 2.;
+            println!(
+                "{{\"source\":\"{}x{}\",\"target\":\"{}x{}\",\"baseline_ms\":{},\"candidate_ms\":{},\"baseline_work_bytes\":{},\"candidate_work_bytes\":{}}}",
+                iw * 16,
+                ih * 16,
+                ow * 16,
+                oh * 16,
+                median(&timings[0]),
+                median(&timings[1]),
+                (24 * ih * iw + 48 * oh * ow) * 4,
+                (24 * oh * ow + ih * ow) * 4
+            );
+        }
+        Ok(())
+    }
+
     #[test]
     fn full_16mp_twofold_resize_matches_independent_bilinear() -> Result<()> {
         let (h, w) = (152usize, 104usize);

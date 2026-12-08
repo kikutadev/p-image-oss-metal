@@ -22,7 +22,8 @@ additional research routes, not recommended user presets.
 | `src/native_metal/shaders/` | Shared types, GEMM, packed operand preparation, Attention and feature-gated research kernels |
 | `src/native_metal/{text,vae,noise,denoise}.metal` | Component-specific Metal kernels |
 | `src/bin/p_image_oss_metal.rs`, `src/bin/native_options/` | CLI routing and validated settings |
-| `src/bin/render/`, `src/bin/diagnostics/` | Rendering/latent commands and developer diagnostics |
+| `src/bin/render/`, `src/bin/diagnostics/` | Rendering/latent commands, bounded file I/O and developer diagnostics |
+| `src/resample.rs` | Patch-native, separable bilinear latent resampling; FP64 accumulation with FP32 rounding between axes |
 | `src/gallery.rs`, `src/web_ui/`, `ui/` | Image index, local server and frontend |
 | `assets/native-presets.json`, `assets/native-configurations.json` | Shared configuration catalog and measured results |
 
@@ -57,6 +58,16 @@ cargo build --release --locked
 ```
 
 The `ui_http` integration test starts the actual loopback server with an isolated empty model directory and gallery. It checks the model catalog, preset/benchmark responses, image import, unsupported operations and origin/Host enforcement; no model download or GPU is needed.
+
+The `latent_cli` integration test exercises invalid dimensions, truncated and nonfinite inputs, and no-clobber output publication before model/GPU work. Latent files contain little-endian FP32 values in 2×2 patch order. Each completed file is staged in its destination directory before no-clobber publication; the PNG is published after the optional latent. This is not a two-file transaction or a power-loss durability guarantee. If PNG publication fails after the latent is published, the complete latent can still be used. Forced process termination during file writing can leave a hidden `.p-image-*` temporary file.
+
+To compare the previous planar resampling path and direct patch resampling (CPU only):
+
+```sh
+cargo test --release --locked --lib benchmark_patch_resize -- --ignored --nocapture --test-threads=1
+```
+
+These timings measure only the resize operation, not diffusion generation. The larger synthetic geometries are resampling tests, not supported generation presets.
 
 Default tests use small synthetic fixtures; ignored actual-weight tests
 require installed checkpoints. Run GPU tests sequentially. Set
