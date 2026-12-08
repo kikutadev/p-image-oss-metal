@@ -13,7 +13,7 @@ quality-changing experiments. Do not claim speedups from unmatched loads.
 
 First release: source-only MIT code, separate publisher model terms,
 no bundled weights or generated artwork. Stay on main, keep visibility
-private until explicit publication approval. Further performance work
+private until explicit publication approval (received 2026-12-09). Further performance work
 continues after release; arbitrary speed targets do not block it.
 
 ## Release gates
@@ -47,9 +47,11 @@ continues after release; arbitrary speed targets do not block it.
   commits and 591 unique blobs: no common credential/key patterns, personal
   Mac paths, model payload extensions, or blobs exceeding 1 MiB.
   This is a pattern scan, not a comprehensive secret audit.
-- Existing Git author/committer metadata uses a Gmail address. Decide
-  whether to retain it publicly or replace it before changing visibility;
-  do not rewrite active shared history without agreement.
+- Publication approval received 2026-12-09. The existing author identity
+  is already used in public repositories; retain history unchanged.
+  At 8e348db, scanned 790 reachable blobs: no common credential patterns,
+  personal Mac paths, model payload extensions or blobs above 1 MiB.
+  Pattern scan only; not a comprehensive secret audit.
 - Source-only v0.1.0: Rust/Metal CLI and loopback UI, BF16 and G64 Q4,
   model setup/verification, gallery and saved-latent refinement.
   README benchmark figures refer to recorded revisions, not the current
