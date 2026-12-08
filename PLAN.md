@@ -59,6 +59,22 @@ continues after release; arbitrary speed targets do not block it.
   verify the remaining full renders and real UI workflow on that commit,
   repeat history/payload audit, then tag and publish only on approval.
 
+## Comparative release benchmark
+
+- Compare three original-BF16 3456×2304, eight-step, seed 173 renders
+  using the existing observatory prompt and checkpoint: Rust/MLX with
+  historical 12 GiB partial residency, Rust/MLX Fast streamed, and Rust/Metal BF16.
+  The resident configuration is a historical memory-heavy profile, not
+  an unoptimized upstream implementation.
+- Record external wall time, peak physical footprint and peak RSS from
+  the same macOS time tool, process exit, input/checkpoint identity,
+  pressure/load samples, image and latent similarity. Repeat under
+  comparable load before claiming a stable speed ratio. Do not compare
+  MLX allocator peaks with physical footprint. Keep failures as failures.
+- Reproduction: `scripts/compare-bf16.sh`. Until all three full renders
+  finish, use the existing paired Q4 benchmarks in the README and keep
+  the standalone BF16 result in the benchmark document.
+
 ## Current qualification and pending work
 
 - Native SDK binding, modular shader/runtime/CLI/UI, and independent Q4

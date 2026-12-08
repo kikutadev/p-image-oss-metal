@@ -6,9 +6,9 @@ Native Rust / Metal image generation on Apple silicon.
 
 M1 Max · 32 GiB · 8 steps
 
-[![8MP BF16 at 3.26 GiB peak physical footprint](assets/readme-hero.svg)](docs/benchmarks.md#full-generation)
-
 [![4MP Q4 memory comparison](assets/native-performance.en.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+
+[![8MP Q4 peak physical footprint comparison](assets/readme-hero.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
 
 [![8MP Q4 speed comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
 

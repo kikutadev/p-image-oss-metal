@@ -130,6 +130,23 @@ not the VAE. The precise source (conditioning, noise, or DiT arithmetic)
 requires further stage-wise comparison.
 
 
+## BF16 8MP three-way comparison
+
+Reproduce the historical 12 GiB partial-residency MLX profile, streamed
+MLX Fast and Metal BF16 with the original checkpoint and the observatory
+prompt. The historical 768×512 allocation results (14.686 GiB resident,
+1.585 GiB streamed) are MLX allocator measurements, not physical footprint.
+They must not be plotted against Metal process memory. The 8MP BF16
+Metal result above has no matched MLX BF16 result yet.
+
+```sh
+scripts/compare-bf16.sh MLX_BIN METAL_BIN MODEL_DIR 3456 2304 173 NEW_OUTPUT_DIRECTORY
+```
+
+The script records external wall time, RSS, physical footprint, exit
+status, load and output comparisons. Partial residency uses the historical
+12 GiB budget; it is not an unoptimized upstream implementation.
+
 ## Qualified wide-N production fragment kernel
 
 The saved exact 4MP wide-N latent from the interrupted render was
