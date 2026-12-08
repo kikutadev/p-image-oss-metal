@@ -78,8 +78,6 @@ struct Record {
     source: Source,
     created: u64,
     metadata: Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    origin: Option<PathBuf>,
 }
 impl Record {
     fn available_format(&self) -> Result<ImageFormat> {
@@ -153,7 +151,7 @@ impl Gallery {
         let format =
             ImageFormat::from_path(&path).context("unsupported image format (PNG, JPEG, WebP)")?;
         format.validate(&path)?;
-        self.write_record(path, source, metadata, name, None)
+        self.write_record(path, source, metadata, name)
     }
     fn write_record(
         &self,
@@ -161,7 +159,6 @@ impl Gallery {
         source: Source,
         metadata: Value,
         name: Option<&str>,
-        origin: Option<PathBuf>,
     ) -> Result<String> {
         let id = unique_id();
         let name = name
@@ -176,7 +173,6 @@ impl Gallery {
             source,
             created: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
             metadata,
-            origin,
         };
         let index = self.root.join("index");
         let mut tmp = tempfile::NamedTempFile::new_in(&index)?;
@@ -289,7 +285,6 @@ impl Gallery {
             Source::Gui,
             json!({"operation":"import"}),
             name,
-            None,
         )
     }
 
@@ -300,7 +295,6 @@ impl Gallery {
         source: Source,
         metadata: Value,
         name: Option<&str>,
-        origin: Option<PathBuf>,
     ) -> Result<String> {
         // Validate before publishing the final filename, then register the validated image.
         let format = ImageFormat::from_path(destination).context("unsupported image format")?;
@@ -309,74 +303,11 @@ impl Gallery {
         let result = destination
             .canonicalize()
             .map_err(anyhow::Error::from)
-            .and_then(|path| self.write_record(path, source, metadata, name, origin));
+            .and_then(|path| self.write_record(path, source, metadata, name));
         if result.is_err() {
             let _ = fs::remove_file(destination);
         }
         result
-    }
-
-    /// Preserve ordered inputs, reusing identical snapshots. Load the index once per render.
-    pub(crate) fn capture_references(&self, files: &[PathBuf]) -> Result<Vec<String>> {
-        if files.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut records = self.existing_records()?;
-        let mut ids = Vec::with_capacity(files.len());
-        for file in files {
-            let id = self.capture_one(file, &records)?;
-            if !records.iter().any(|r| r.id == id) {
-                records.insert(0, self.entry(&id)?);
-            }
-            ids.push(id);
-        }
-        Ok(ids)
-    }
-
-    fn capture_one(&self, file: &Path, records: &[Record]) -> Result<String> {
-        let path = file.canonicalize()?;
-        let format = ImageFormat::from_path(&path).context("unsupported reference format")?;
-        format.validate(&path)?;
-        if path.starts_with(self.image_dir()) {
-            if let Some(record) = records.iter().find(|r| r.path == path) {
-                return Ok(record.id.clone());
-            }
-            return self.register(
-                &path,
-                Source::current(),
-                json!({"operation":"reference"}),
-                None,
-            );
-        }
-        let parent = records
-            .iter()
-            .find(|r| r.path == path)
-            .map(|r| r.id.clone());
-        for record in records {
-            if record.origin.is_some()
-                && record.metadata["parent"] == json!(parent)
-                && same_bytes(&path, &record.path)?
-            {
-                return Ok(record.id.clone());
-            }
-        }
-        let ext = path
-            .extension()
-            .and_then(|s| s.to_str())
-            .context("invalid reference extension")?;
-        let destination = self
-            .image_dir()
-            .join(format!("reference-{}.{ext}", unique_id()));
-        let mut temp = tempfile::NamedTempFile::new_in(self.image_dir())?;
-        std::io::copy(&mut fs::File::open(&path)?, temp.as_file_mut())?;
-        self.commit_image(
-            temp,
-            &destination,
-            Source::current(),
-            json!({"operation":"reference","parent":parent}),
-            path.file_name().and_then(|s| s.to_str()),
-            Some(path.clone()),
-        )
     }
 
     pub(crate) fn list(&self) -> Result<Vec<GalleryImage>> {
@@ -394,29 +325,6 @@ pub(crate) fn latent_sidecar(path: &Path) -> PathBuf {
     name.push(".f32");
     PathBuf::from(name)
 }
-fn same_bytes(a: &Path, b: &Path) -> Result<bool> {
-    use std::io::{BufReader, Read};
-    let len = fs::metadata(a)?.len();
-    if len != fs::metadata(b)?.len() {
-        return Ok(false);
-    }
-    let mut a = BufReader::new(fs::File::open(a)?);
-    let mut b = BufReader::new(fs::File::open(b)?);
-    let mut left = [0; 65536];
-    let mut right = [0; 65536];
-    let mut remaining = len;
-    while remaining > 0 {
-        let n = remaining.min(left.len() as u64) as usize;
-        a.read_exact(&mut left[..n])?;
-        b.read_exact(&mut right[..n])?;
-        if left[..n] != right[..n] {
-            return Ok(false);
-        }
-        remaining -= n as u64;
-    }
-    Ok(a.read(&mut left[..1])? == 0 && b.read(&mut right[..1])? == 0)
-}
-
 fn valid_id(id: &str) -> bool {
     let b = id.as_bytes();
     b.len() == 50
@@ -526,35 +434,6 @@ mod tests {
         let id = gallery.import_image(&bytes[..], "png", Some("画像.png"), 1024)?;
         assert_eq!(fs::read(gallery.image(&id)?)?, bytes);
         assert_eq!(gallery.list()?[0].name, "画像.png");
-        Ok(())
-    }
-
-    #[test]
-    fn captures_external_references_once_and_survives_removal() -> Result<()> {
-        let dir = tempfile::tempdir()?;
-        let gallery = Gallery::at(&dir.path().join("gallery"))?;
-        let source = dir.path().join("reference.png");
-        image::RgbImage::new(8, 8).save(&source)?;
-        let second = dir.path().join("another-reference.png");
-        fs::copy(&source, &second)?;
-        let distinct = dir.path().join("distinct.png");
-        image::RgbImage::from_pixel(8, 8, image::Rgb([255, 0, 0])).save(&distinct)?;
-        let ids = gallery.capture_references(&[
-            source.clone(),
-            distinct.clone(),
-            second.clone(),
-            source.clone(),
-        ])?;
-        let id = ids[0].clone();
-        assert_ne!(ids[1], id);
-        assert_eq!(ids[2], id);
-        assert_eq!(ids[3], id);
-        assert_eq!(gallery.list()?.len(), 2);
-        fs::remove_file(source)?;
-        fs::remove_file(second)?;
-        assert!(gallery.image(&id)?.is_file());
-        let items = serde_json::to_string(&gallery.list()?)?;
-        assert!(!items.contains("origin") && !items.contains(dir.path().to_str().unwrap()));
         Ok(())
     }
 

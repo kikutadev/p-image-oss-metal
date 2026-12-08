@@ -1,6 +1,6 @@
 # P-Image-OSS Metal
 
-**Native Rust / Metal image generation on Apple silicon — no MLX runtime.**
+**Native Rust / Metal image generation on Apple silicon — no MLX runtime or metal-rs dependency.**
 
 4MP in about 191 seconds on M1 Max, or 1.71 GiB peak physical footprint in Low Memory mode. Both Q4 modes reproduce the same reference output.
 
@@ -19,7 +19,7 @@ Model weights are downloaded separately.
 
 ![4 MP generation · measured](assets/native-performance.en.svg)
 
-Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG renders, not kernel-only timings.
+Apple M1 Max, 32 GiB unified memory. Historical full prompt-to-PNG measurements, not kernel-only timings.
 
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -46,7 +46,7 @@ Compare measured time, physical memory, RSS, reference-image SSIM and checkpoint
 
 ## Install
 
-Apple silicon Mac, stable Rust (2024 edition), a working macOS developer toolchain and the Hugging Face CLI (`hf`) for downloading the models. Allow about 52 GiB for the original model components and another 11 GiB for Q4 conversion, plus temporary download/build space.
+Apple silicon Mac with macOS 14 or newer (Metal Shading Language 3.1), stable Rust (2024 edition), a working macOS developer toolchain and the Hugging Face CLI (`hf`) for downloading the models. Allow about 52 GiB for the original model components and another 11 GiB for Q4 conversion, plus temporary download/build space.
 
 Read the [model licenses](#license) before setup. Install the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) if needed, then:
 

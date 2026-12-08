@@ -9,6 +9,7 @@ outputs/
 .DS_Store
 *.safetensors
 *.npy
+*.f32
 *.npz
 *.log
 *.partial

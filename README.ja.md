@@ -1,6 +1,6 @@
 # P-Image-OSS Metal
 
-**Apple Silicon向け、MLX不要のRust / Metal画像生成エンジン。**
+**Apple Silicon向け、MLX・metal-rs不要のRust / Metal画像生成エンジン。**
 
 M1 Maxで4MPを約191秒。省メモリ設定ではピーク物理メモリ1.71GiB。同じQ4出力を維持したまま、速度とメモリを選べます。
 
@@ -16,13 +16,13 @@ M1 Maxで4MPを約191秒。省メモリ設定ではピーク物理メモリ1.71G
 - 実測結果に基づく設定比較をCLIとGUIに搭載。実験的な設定は区別して表示。
 
 
-既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。上記のフル生成時間は更新前の実測値です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。表のフル生成時間は更新前の実測値です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
 
 ## 実測性能
 
 ![4MP生成の実測](assets/native-performance.ja.svg)
 
-M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生成時間です。
+M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの過去の実測値です。
 
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -34,7 +34,7 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 同一4MP入力の実測。Q4 Fast・Q4 Low MemoryはVAE読み込み改善後、BF16は改善前の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
 
-**MLX版との比較（同一4MP・Q4）:** 最新MLX 237.70秒、別セッションのMetal 191.24秒（観測速度1.24倍）。他のGPU処理並行時のMetalは352.52秒。MLX基準との輝度SSIMは0.975。同一負荷での比較ではありません。[詳細](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+**MLX版との比較（同一4MP・Q4）:** MLX 237.70秒、別セッションのMetal 191.24秒（観測速度1.24倍）。他のGPU処理並行時のMetalは352.52秒。MLX基準との輝度SSIMは0.975。同一負荷での比較ではありません。[詳細](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
 **8MP・Q4:** MLX 516.82秒、Metal 478.27秒（経過時間7.5%短縮）。既知の競合生成は検出されず。SSIM 0.859、構図の一部に差があります。[詳細](docs/benchmarks.md#8mp-metal-vs-mlx)
 
@@ -46,7 +46,7 @@ M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの生
 
 ## インストール
 
-Apple Silicon Mac、Rust安定版（2024 edition対応）、macOS開発ツール、モデル取得用のHugging Face CLI（`hf`）が必要です。モデル一式に約52GiB、Q4変換には追加で約11GiBと、ダウンロード・ビルド用の作業容量を確保してください。
+macOS 14以降のApple Silicon Mac（Metal Shading Language 3.1）、Rust安定版（2024 edition対応）、macOS開発ツール、モデル取得用のHugging Face CLI（`hf`）が必要です。モデル一式に約52GiB、Q4変換には追加で約11GiBと、ダウンロード・ビルド用の作業容量を確保してください。
 
 [モデルライセンス](#ライセンス)を確認し、必要なら[Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli)を導入してから実行します。
 

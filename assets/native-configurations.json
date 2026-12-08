@@ -29,7 +29,7 @@
           "rss_bytes": 5131780096,
           "ssim": 1.0,
           "source": "independent-metal-presets-benchmark.json",
-          "note": "Historical 351.04 s reference; standalone GUI also completed with exact PNG/latent (655.37 s under H3/Anima, see release acceptance workload).",
+          "note": "Historical 351.04 s reference; standalone GUI also completed with exact PNG/latent (655.37 s under other GPU workloads, see release acceptance workload).",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -82,7 +82,7 @@
           "rss_bytes": 867975168,
           "ssim": 0.7025700242711873,
           "source": "independent-metal-vae-direct-read.json",
-          "note": "Current direct VAE loading, exact Q4 PNG/latent; H3 concurrent during some DiT steps. Previous Compact 260.30 s / 4.95 GiB RSS.",
+          "note": "Current direct VAE loading, exact Q4 PNG/latent; GPU contention during some DiT steps. Previous Compact 260.30 s / 4.95 GiB RSS.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -126,7 +126,7 @@
       "width": 1664,
       "height": 2432,
       "steps": 8,
-      "scope": "Same G64 Q4 weights, prompt, seed and 8 steps; external elapsed time. MLX and Metal ran sequentially, but H3 started during Metal step 4. Earlier Metal run is a separate quiet-start session. No matched-load speed claim.",
+      "scope": "Same G64 Q4 weights, prompt, seed and 8 steps; external elapsed time. MLX and Metal ran sequentially, but a competing GPU workload started during Metal step 4. Earlier Metal run is a separate quiet-start session. No matched-load speed claim.",
       "reference": "SSIM vs MLX PNG, not artistic quality. Each backend reproduced its own reference exactly.",
       "rows": [
         {
@@ -161,14 +161,14 @@
         },
         {
           "id": "metal-fast-overlap",
-          "label": "Metal Q4 Fast (H3 overlap)",
+          "label": "Metal Q4 Fast (GPU contention)",
           "settings": {},
           "seconds": 352.52,
           "footprint_bytes": 2529007352,
           "rss_bytes": 2217656320,
           "ssim": 0.974608997955076,
           "source": "independent-metal-v01-qa.json",
-          "note": "Current sequential rerun, H3 overlapped steps 4–8; same PNG and latent.",
+          "note": "Current sequential rerun, GPU contentionped steps 4–8; same PNG and latent.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -226,7 +226,7 @@
       "height": 2432,
       "operation": "generate",
       "steps": 8,
-      "scope": "Full actual GUI BF16 run with concurrent H3/Anima. Not a matched speed comparison; previous Q4 measurements remain in Curated presets.",
+      "scope": "Full actual GUI BF16 run with other GPU workloads running concurrently. Not a matched speed comparison; previous Q4 measurements remain in Curated presets.",
       "reference": "BF16 reference PNG and latent byte-identical.",
       "rows": [
         {
@@ -249,7 +249,7 @@
           "rss_bytes": 5128372224,
           "ssim": 1.0,
           "source": "independent-metal-release-acceptance.json",
-          "note": "Actual named preset through browser, same BF16 reference PNG and latent. Concurrent H3/Anima; not representative of isolated speed.",
+          "note": "Actual named preset through browser, same BF16 reference PNG and latent. Concurrent GPU workloads; not representative of isolated speed.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,
@@ -479,7 +479,7 @@
       "title": "4MP · Q4 latent refinement",
       "width": 1664,
       "height": 2432,
-      "scope": "One final step, 50 layers; same input latent, prompt and seed. H3 ran during denoise and ended during Compact decode. Not a controlled speed ranking.",
+      "scope": "One final step, 50 layers; same input latent, prompt and seed. A competing GPU workload ran during denoise and ended during Compact decode. Not a controlled speed ranking.",
       "reference": "GPU Q4 refinement reference PNG; all three tested PNGs and latents exact.",
       "rows": [
         {
@@ -731,7 +731,7 @@
           "rss_bytes": 5131255808,
           "ssim": 1.0,
           "source": "independent-metal-config-matrix-benchmark.json",
-          "note": "No competing H3/Anima process observed at sampled boundaries; not guaranteed isolated.",
+          "note": "No other known GPU renderer observed at sampled boundaries; not guaranteed isolated.",
           "samples": 1,
           "seconds_min": 53.157847583,
           "seconds_max": 53.157847583
@@ -749,7 +749,7 @@
           "rss_bytes": 3520520192.0,
           "ssim": 1.0,
           "source": "independent-metal-config-matrix-benchmark.json",
-          "note": "No competing H3/Anima process observed at sampled boundaries; not guaranteed isolated.",
+          "note": "No other known GPU renderer observed at sampled boundaries; not guaranteed isolated.",
           "samples": 2,
           "seconds_min": 57.008727125,
           "seconds_max": 58.015239709
@@ -828,7 +828,7 @@
       "width": 1664,
       "height": 2432,
       "operation": "stack",
-      "scope": "Actual 20 layers, two passes per process; setup separate. Per-process peak footprint/RSS. Concurrent Anima; compare memory, not speed ranking.",
+      "scope": "Actual 20 layers, two passes per process; setup separate. Per-process peak footprint/RSS. Concurrent GPU workload; compare memory, not speed ranking.",
       "reference": "Same 21,713,664 intermediate words hashed per pass. No image SSIM.",
       "rows": [
         {
@@ -1118,7 +1118,7 @@
       "height": 3360,
       "operation": "refine",
       "steps": 1,
-      "scope": "Actual GUI and CLI refine, identical 4MP source latent enlarged to 2304×3360, seed42, one step/50 layers, variable H3/Anima overlap. Not a controlled speed ranking.",
+      "scope": "Actual GUI and CLI refine, identical 4MP source latent enlarged to 2304×3360, seed42, one step/50 layers, variable GPU contention. Not a controlled speed ranking.",
       "reference": "Row-major and tiled final PNG and latent byte-identical.",
       "rows": [
         {
@@ -1487,7 +1487,7 @@
       "height": 2304,
       "operation": "stack",
       "diagnostic": true,
-      "scope": "Actual 50-layer first timestep; one separate-process sample per route. H3 started at baseline end and ran during lookahead; not a controlled speed ranking or full image generation.",
+      "scope": "Actual 50-layer first timestep; one separate-process sample per route. competing GPU workload started at baseline end and ran during lookahead; not a controlled speed ranking or full image generation.",
       "reference": "Matching FNV-1a output hashes, not direct byte comparison. Per-process peak footprint and RSS. No image SSIM.",
       "rows": [
         {
@@ -1500,7 +1500,7 @@
           "ssim": null,
           "samples": 1,
           "source": "independent-metal-projection-lookahead.json",
-          "note": "Matching output hash. H3 started at end."
+          "note": "Matching output hash. competing GPU workload started at end."
         },
         {
           "id": "lookahead",
@@ -1512,7 +1512,7 @@
           "ssim": null,
           "samples": 1,
           "source": "independent-metal-projection-lookahead.json",
-          "note": "Matching output hash. H3 concurrent; diagnostic only."
+          "note": "Matching output hash. competing GPU workload concurrent; diagnostic only."
         }
       ]
     },
@@ -1640,7 +1640,7 @@
       "width": 3456,
       "height": 2304,
       "operation": "stack",
-      "scope": "Actual first timestep, same 7995-token Q4 input. One sequential observation each; H3 started 11 s into baseline and continued during candidate. Not a controlled full-render ranking.",
+      "scope": "Actual first timestep, same 7995-token Q4 input. One sequential observation each; competing GPU workload started 11 s into baseline and continued during candidate. Not a controlled full-render ranking.",
       "reference": "42,981,120 BF16 output words directly equal. Combined footprint in evidence; no route-specific memory or image SSIM.",
       "rows": [
         {
@@ -1690,7 +1690,7 @@
       "height": 2432,
       "operation": "decode",
       "diagnostic": true,
-      "scope": "Actual 4MP decoder only, identical latent, 36 layers, batch 4, half8, overlap 64. One sample per route under concurrent H3. Not whole-generation memory or a controlled speed ranking.",
+      "scope": "Actual 4MP decoder only, identical latent, 36 layers, batch 4, half8, overlap 64. One sample per route under concurrent competing GPU workload. Not whole-generation memory or a controlled speed ranking.",
       "reference": "Byte-identical PNG. Peak RSS includes resident clean mapped files, while physical footprint measures process memory charge.",
       "rows": [
         {

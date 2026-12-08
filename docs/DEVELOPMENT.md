@@ -21,7 +21,9 @@ additional research routes, not recommended user presets.
 | `src/native_metal/{text,vae,noise}.rs` | Conditioning, decoder and reproducible random noise |
 | `src/native_metal/shaders/` | Shared types, GEMM, packed operand preparation, Attention and feature-gated research kernels |
 | `src/native_metal/{text,vae,noise,denoise}.metal` | Component-specific Metal kernels |
-| `src/bin/native_options/`, `src/web_ui/` | CLI settings, local UI and jobs |
+| `src/bin/p_image_oss_metal.rs`, `src/bin/native_options/` | CLI routing and validated settings |
+| `src/bin/render/`, `src/bin/diagnostics/` | Rendering/latent commands and developer diagnostics |
+| `src/gallery.rs`, `src/web_ui/`, `ui/` | Image index, local server and frontend |
 | `assets/native-presets.json`, `assets/native-configurations.json` | Shared configuration catalog and measured results |
 
 The shader assembly macros in `native_metal/mod.rs` are the single
@@ -75,7 +77,7 @@ Use `P_IMAGE_TEST_PROJECTION_SLICE=2048` only for the split diagnostic;
 it is not a full-render timing. Compare actual complete renders with
 `scripts/compare-mlx.sh` and `native_image_compare`. Report dimensions,
 seed, precision, steps, timings, memory, output equality and host load.
-Raw evidence and reproduction details are in [benchmarks.md](benchmarks.md).
+Raw evidence and reproduction details are in [benchmarks.md](benchmarks.md). Historical experiments remain in [research-history.md](research-history.md).
 
 Review upstream implementations for architectural ideas, with attribution
 where applicable. MLX Steel separates load/MMA/epilogue responsibilities;
