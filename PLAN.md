@@ -56,10 +56,12 @@ continues after release; arbitrary speed targets do not block it.
   model setup/verification, gallery and saved-latent refinement.
   README benchmark figures refer to recorded revisions, not the current
   experimental cache implementation. Retain model/source notices.
-- Final release: select a stable commit,
-  install from its Git archive, run both test/Clippy configurations,
-  verify the remaining full renders and real UI workflow on that commit,
-  repeat history/payload audit, then tag and publish only on approval.
+- Public source: approved and published 2026-12-09. Normal and tuning
+  Clippy passed, as did 57 normal tests, 58 tuning tests and three
+  comparator tests on 8e348db; ignored model-specific tests excluded.
+  The v0.1.0 source preview retains the earlier full-render and UI evidence.
+  A fresh archive installation and final full-render/UI reruns on the
+  selected revision remain pending before stable release.
 
 ## Comparative release benchmark
 
