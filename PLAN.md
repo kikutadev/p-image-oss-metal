@@ -145,6 +145,15 @@ RSS, exact reference PNG/latent, concurrent workloads; no speedup claim.
 Remaining: current full BF16, GUI generation/cancellation, release approval.
 [QA evidence](assets/independent-metal-v01-qa.json).
 
+## Current performance experiment
+
+Actual 8MP Attention and FC1 dominate the existing GPU phase profile.
+Evaluate exact serial K/V staging in one shared tile to reduce shared
+memory pressure; compare directly against production FP32 staging.
+Re-evaluate compact fused FC1/SwiGLU against production Wide-N, not the
+retired narrow GEMM. Use identical real inputs, paired GPU timings and
+exact output comparison; no default change without qualification.
+
 ## Next performance work
 
 Prioritize reductions in intermediate memory traffic and major DiT
