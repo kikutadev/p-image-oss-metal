@@ -132,6 +132,15 @@ Separate session; no new speedup claim. Remaining full current BF16 / Q4 Low
 Memory, current GUI generation/cancellation, and final release approval.
 [Evidence](assets/independent-metal-v01-qa.json).
 
+## Current work: bounded latent I/O and low-memory qualification
+
+Unify latent input validation and bounded streaming reads for resize,
+refinement and standalone decode. Stage output files in the destination
+folder; prevent partial PNG publication and accidental overwrite. Verify
+bad geometry, truncation/nonfinite input and output collisions without
+models. Run the current Q4 Low Memory 4MP full render and compare exact
+PNG and latent against the established reference.
+
 ## Next performance work
 
 Prioritize reductions in intermediate memory traffic and major DiT
