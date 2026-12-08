@@ -12,13 +12,17 @@ M1 Max · 32 GiB · 3456 × 2304 · 8ステップ
 
 Q4同士は同一のDiT重みを使用し、INT8とは量子化方式が異なります。[Q4](docs/benchmarks.md#matched-q4-external-baseline) · [INT8](docs/benchmarks.md#anionex-int8-external-baseline) · [Metalの設定と画質](docs/benchmarks.md#native-metal-speed-and-memory-profiles)
 
-## Metal専用カーネル
+## 推論エンジンの最適化
 
-[![演算融合とバッファ再利用](assets/readme-engine.ja.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
+MLXやPyTorchに依存せず、50層のDiTをブロック単位で読み込み、GPUバッファを再利用します。モデル全体をメモリに保持する必要はありません。
 
-- [Q4タイル変換](docs/research-history.md#tile-local-q4-fragment-weight-preparation)
-- [Wide-N SIMD行列積](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
-- [VAE分割デコード](docs/research-history.md#vae-tile-locality-and-774mp-batch-comparison)
+![5つの実装最適化と実測値](assets/readme-engine.ja.svg)
+
+- [Q4重み変換](docs/research-history.md#tile-local-q4-fragment-weight-preparation)：64×64タイル内で展開とNEON転置を完結させます。
+- [SIMD行列積](docs/research-history.md#barrier-free-simd-fragment-projection)：レーン単位のデータ配置でK8ごとのスレッドグループ同期を省きます。
+- [QKV・RoPE](docs/research-history.md#grouped-qkv-normalization-and-rotary-reuse)：4つのSIMDグループとレーン間シャッフルで正規化・回転演算を並列化します。
+- [FC1・SwiGLU](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)：演算を融合し、使用期間が重ならない中間バッファを共有します。
+- [VAEデコード](docs/research-history.md#vae-direct-positional-weight-reads)：重みをファイルからMetalバッファへ直接読み込みます。
 
 ## インストール
 

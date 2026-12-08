@@ -1,17 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="471" viewBox="0 0 640 314" role="img" aria-label="FC1/SwiGLU fusion and buffer reuse save 328 MiB of activation allocation at 8MP">
-<rect x="0" y="0" width="640" height="314" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="882" viewBox="0 0 640 588" role="img" aria-label="Native Metal optimizations: Q4 tile-local packing 1.75 MiB → 8 KiB Largest temporary stripe / projection; Barrier-free K8 SIMD GEMM 8.76 → 7.52 s 8MP · 8-layer DiT diagnostic; Grouped QKV / RoPE 9.65 → 2.53 ms 8MP · GPU median, one block; FC1 + SwiGLU fusion −328 MiB 8MP · activation allocation capacity; Direct VAE weight reads 4.66 → 0.27 GiB 4MP · peak RSS (not footprint)">
+<rect width="640" height="588" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="30" y="43" font-size="24" fill="#b7c8d8" font-weight="400" text-anchor="start">8MP · Q4</text>
-<rect x="30" y="69" width="120" height="48" rx="7" fill="#344759"/>
-<rect x="185" y="69" width="236" height="48" rx="7" fill="#344759"/>
-<rect x="456" y="69" width="154" height="48" rx="7" fill="#344759"/>
-<text x="90" y="101" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">FC1</text>
-<text x="303" y="101" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">Intermediate</text>
-<text x="533" y="101" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">SwiGLU</text>
-<path d="M150 93 H182 m-8 -6 l8 6 -8 6 M421 93 H453 m-8 -6 l8 6 -8 6" stroke="#879aaf" stroke-width="3" fill="none"/>
-<path d="M320 128 v24 m-7 -7 l7 7 7 -7" stroke="#86e3ca" stroke-width="3" fill="none"/>
-<rect x="30" y="162" width="580" height="52" rx="7" fill="#24473f"/>
-<text x="320" y="197" font-size="27" fill="#86e3ca" font-weight="700" text-anchor="middle">FC1 + SwiGLU  /  Buffer reuse</text>
-<text x="30" y="274" font-size="52" fill="#86e3ca" font-weight="700" text-anchor="start">−328 MiB</text>
-<text x="610" y="270" font-size="24" fill="#b7c8d8" font-weight="600" text-anchor="end">Allocated capacity</text>
+<g transform="translate(26 41)" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="10" height="10" rx="1.5" fill="#526779"/><rect x="0" y="13" width="10" height="10" rx="1.5" fill="#526779"/><rect x="0" y="26" width="10" height="10" rx="1.5" fill="#526779"/><rect x="0" y="39" width="10" height="10" rx="1.5" fill="#526779"/><rect x="13" y="0" width="10" height="10" rx="1.5" fill="#526779"/><rect x="13" y="13" width="10" height="10" rx="1.5" fill="#526779"/><rect x="13" y="26" width="10" height="10" rx="1.5" fill="#526779"/><rect x="13" y="39" width="10" height="10" rx="1.5" fill="#526779"/><rect x="26" y="0" width="10" height="10" rx="1.5" fill="#526779"/><rect x="26" y="13" width="10" height="10" rx="1.5" fill="#86e3ca"/><rect x="26" y="26" width="10" height="10" rx="1.5" fill="#526779"/><rect x="26" y="39" width="10" height="10" rx="1.5" fill="#526779"/><rect x="39" y="0" width="10" height="10" rx="1.5" fill="#526779"/><rect x="39" y="13" width="10" height="10" rx="1.5" fill="#526779"/><rect x="39" y="26" width="10" height="10" rx="1.5" fill="#526779"/><rect x="39" y="39" width="10" height="10" rx="1.5" fill="#526779"/><rect x="24" y="11" width="14" height="14" rx="2" fill="none" stroke="#86e3ca" stroke-width="1.5"/></g>
+<text x="101" y="42" font-size="22" font-weight="700" fill="#f1f6fc">Q4 tile-local packing</text>
+<text x="101" y="68" font-size="16" fill="#a2b3c4">NEON · 64×64 tiles</text>
+<text x="610" y="69" font-size="24" font-weight="700" text-anchor="end" fill="#86e3ca">1.75 MiB → 8 KiB</text>
+<text x="610" y="94" font-size="16" text-anchor="end" fill="#b7c8d8">Largest temporary stripe / projection</text>
+<path d="M26 116 H614" stroke="#304151"/>
+<g transform="translate(26 149)" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="4" width="23" height="44" rx="3" fill="#26394a" stroke="#86e3ca"/><path d="M5 12 h13" stroke="#86e3ca" stroke-width="2"/><path d="M5 21 h13" stroke="#86e3ca" stroke-width="2"/><path d="M5 30 h13" stroke="#86e3ca" stroke-width="2"/><path d="M5 39 h13" stroke="#86e3ca" stroke-width="2"/><rect x="27" y="4" width="23" height="44" rx="3" fill="#26394a" stroke="#86e3ca"/><path d="M32 12 h13" stroke="#86e3ca" stroke-width="2"/><path d="M32 21 h13" stroke="#86e3ca" stroke-width="2"/><path d="M32 30 h13" stroke="#86e3ca" stroke-width="2"/><path d="M32 39 h13" stroke="#86e3ca" stroke-width="2"/></g>
+<text x="101" y="150" font-size="22" font-weight="700" fill="#f1f6fc">Barrier-free K8 SIMD GEMM</text>
+<text x="101" y="176" font-size="16" fill="#a2b3c4">K8 · lane-major fragments</text>
+<text x="610" y="177" font-size="24" font-weight="700" text-anchor="end" fill="#86e3ca">8.76 → 7.52 s</text>
+<text x="610" y="202" font-size="16" text-anchor="end" fill="#b7c8d8">8MP · 8-layer DiT diagnostic</text>
+<path d="M26 224 H614" stroke="#304151"/>
+<g transform="translate(26 257)" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="1" width="10" height="15" rx="2" fill="#86e3ca"/><rect x="13" y="1" width="10" height="15" rx="2" fill="#86e3ca"/><rect x="26" y="1" width="10" height="15" rx="2" fill="#86e3ca"/><rect x="39" y="1" width="10" height="15" rx="2" fill="#86e3ca"/><path d="M5 23 V32 H44 M18 23 V32 M31 23 V32 M44 23 V32 M25 32 V45" fill="none" stroke="#86e3ca" stroke-width="2"/><rect x="14" y="44" width="22" height="9" rx="2" fill="#526779"/></g>
+<text x="101" y="258" font-size="22" font-weight="700" fill="#f1f6fc">Grouped QKV / RoPE</text>
+<text x="101" y="284" font-size="16" fill="#a2b3c4">4 SIMD groups · lane shuffle</text>
+<text x="610" y="285" font-size="24" font-weight="700" text-anchor="end" fill="#86e3ca">9.65 → 2.53 ms</text>
+<text x="610" y="310" font-size="16" text-anchor="end" fill="#b7c8d8">8MP · GPU median, one block</text>
+<path d="M26 332 H614" stroke="#304151"/>
+<g transform="translate(26 365)" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="22" height="16" rx="3" fill="#526779"/><rect x="29" y="0" width="22" height="16" rx="3" fill="#526779"/><path d="M11 20 V26 L25 33 M40 20 V26 L25 33" fill="none" stroke="#86e3ca" stroke-width="2"/><rect x="0" y="35" width="51" height="17" rx="4" fill="#86e3ca"/></g>
+<text x="101" y="366" font-size="22" font-weight="700" fill="#f1f6fc">FC1 + SwiGLU fusion</text>
+<text x="101" y="392" font-size="16" fill="#a2b3c4">Buffer lifetime reuse</text>
+<text x="610" y="393" font-size="24" font-weight="700" text-anchor="end" fill="#86e3ca">−328 MiB</text>
+<text x="610" y="418" font-size="16" text-anchor="end" fill="#b7c8d8">8MP · activation allocation capacity</text>
+<path d="M26 440 H614" stroke="#304151"/>
+<g transform="translate(26 473)" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3 H22 L29 10 V31 H1 Z M22 3 V10 H29" fill="#26394a" stroke="#526779" stroke-width="1.5"/><path d="M30 20 H47 M41 14 L47 20 L41 26" fill="none" stroke="#86e3ca" stroke-width="2"/><rect x="29" y="34" width="23" height="17" rx="3" fill="#86e3ca"/></g>
+<text x="101" y="474" font-size="22" font-weight="700" fill="#f1f6fc">Direct VAE weight reads</text>
+<text x="101" y="500" font-size="16" fill="#a2b3c4">File → Metal buffer</text>
+<text x="610" y="501" font-size="24" font-weight="700" text-anchor="end" fill="#86e3ca">4.66 → 0.27 GiB</text>
+<text x="610" y="526" font-size="16" text-anchor="end" fill="#b7c8d8">4MP · peak RSS (not footprint)</text>
+<text x="26" y="568" font-size="13" fill="#a2b3c4">M1 Max · 32 GiB | Individual tests, not end-to-end gains</text>
 </g></svg>

@@ -12,13 +12,17 @@ M1 Max · 32 GiB · 3456 × 2304 · 8 steps
 
 Q4 runs use identical DiT weights; INT8 uses different quantization. [Q4](docs/benchmarks.md#matched-q4-external-baseline) · [INT8](docs/benchmarks.md#anionex-int8-external-baseline). BF16 Speed preserves the original Metal BF16 image exactly. Q4 and experimental Reuse change the output. [Settings and measurements](docs/benchmarks.md#native-metal-speed-and-memory-profiles).
 
-## Metal kernels
+## Engine optimizations
 
-[![Kernel fusion and buffer reuse](assets/readme-engine.en.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
+No MLX or PyTorch runtime dependency. The 50-layer DiT can stream weights block by block and reuse GPU buffers rather than keeping the entire model resident.
 
-- [Q4 tile-local packing](docs/research-history.md#tile-local-q4-fragment-weight-preparation)
-- [Wide-N SIMD GEMM](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
-- [Tiled VAE decoding](docs/research-history.md#vae-tile-locality-and-774mp-batch-comparison)
+![Five native optimizations and measured results](assets/readme-engine.en.svg)
+
+- [Q4 weight preparation](docs/research-history.md#tile-local-q4-fragment-weight-preparation): unpack and transpose weights with NEON inside 64×64 tiles.
+- [SIMD GEMM](docs/research-history.md#barrier-free-simd-fragment-projection): lane-major fragments eliminate threadgroup barriers between K8 steps.
+- [QKV and RoPE](docs/research-history.md#grouped-qkv-normalization-and-rotary-reuse): four SIMD groups and lane shuffles parallelize normalization and rotary transforms.
+- [FC1 and SwiGLU](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging): fuse operations and share intermediate buffers with non-overlapping lifetimes.
+- [VAE decoding](docs/research-history.md#vae-direct-positional-weight-reads): read weights straight from files into Metal buffers.
 
 ## Install
 
