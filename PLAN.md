@@ -158,6 +158,16 @@ storage reuse and 12/16-group Attention are exact but not faster.
 Keep Attention experiments diagnostic-only. Full 8MP prompt-to-PNG
 qualification remains. [Evidence](assets/independent-metal-attention-gate.json).
 
+## Current research: reduce evaluated DiT blocks
+
+Measure guarded Q4 reuse of the middle 30 blocks (10 head / 10 tail)
+at the second timestep on the real 4MP reference case. Reuse the
+existing residual scheduler, but keep this experiment out of public
+presets until image fidelity and rejected-guard behavior are verified.
+Compare final image and latent against the exact reference; record
+evaluated layers, timings, memory, and quality. The head distance
+is a heuristic, not an error bound. Inspect existing Cache-DiT clone.
+
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
