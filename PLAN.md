@@ -104,6 +104,16 @@ recovery also matches all 4,046,848 reference pixels. Full eight-step
 render on this binding remains to be measured. See the
 [binding decision](docs/adr/0001-native-metal-bindings.md).
 
+## Current work: public repository cleanup
+
+Separate CLI routing, render/decode commands and diagnostic harness. Remove
+unused reference-image capture (not supported by this renderer), preserving
+import, gallery and native-latent refinement. Separate historical experiment
+narrative from current benchmark instructions and remove unrelated workload
+names from user-facing descriptions. Keep measurement evidence and supported
+settings. Review upstream contributor guidance; add a compact contribution
+workflow. Verify tests, clean source installation and real GPU regression.
+
 ## Next performance work
 
 Prioritize reductions in intermediate memory traffic and major DiT
