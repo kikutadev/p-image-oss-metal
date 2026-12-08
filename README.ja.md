@@ -2,7 +2,7 @@
 
 **Apple Silicon向け、MLX・metal-rs不要のRust / Metal画像生成エンジン。**
 
-M1 Maxで4MPを約191秒。省メモリ設定ではピーク物理メモリ1.71GiB。同じQ4出力を維持したまま、速度とメモリを選べます。
+M1 Maxで4MPを約199秒。省メモリ設定ではピーク物理メモリ1.71GiB。同じQ4出力を維持したまま、速度とメモリを選べます。
 
 [English](README.md)
 
@@ -16,19 +16,19 @@ M1 Maxで4MPを約191秒。省メモリ設定ではピーク物理メモリ1.71G
 - 実測結果に基づく設定比較をCLIとGUIに搭載。実験的な設定は区別して表示。
 
 
-既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。表のフル生成時間は更新前の実測値です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。4MP Q4 Fastは独自Metal接続層での実測、他の設定は過去の計測です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
 
 ## 実測性能
 
 ![4MP生成の実測](assets/native-performance.ja.svg)
 
-M1 Max・ユニファイドメモリ32GiB。プロンプトからPNGまでの過去の実測値です。
+M1 Max・ユニファイドメモリ32GiB。各計測時点のプロンプトからPNGまでの実測値です。
 
 | 設定 | 解像度 | 生成時間 | ピーク物理メモリ | ピークRSS | DiT重み |
 | --- | --- | ---: | ---: | ---: | ---: |
 | BF16 | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Q4 Fast (SIMD fragments) | 1664 × 2432 | 190.81秒 | 2.40 GiB | 2.06 GiB | 10.86 GiB |
-| Q4 Low Memory (GPU先読み) | 1664 × 2432 | 300.74秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
+| Q4 Fast (SIMD fragments) | 1664 × 2432 | 199.47秒 | 2.37 GiB | 2.08 GiB | 10.86 GiB |
+| Q4 Low Memory (GPU先読み) | 1664 × 2432 | 258.70秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | Q4 Fast (8MP) | 3456 × 2304 | 478.22秒 | 3.18 GiB | 2.16 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 

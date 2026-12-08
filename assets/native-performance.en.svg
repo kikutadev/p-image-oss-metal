@@ -21,22 +21,22 @@
 <rect x="810" y="151" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="151" width="145.1" height="7" rx="3.5" fill="#76b9ff"/>
 <circle cx="39" cy="190" r="5" fill="#f1bc74"/><text x="52" y="195" font-size="17" font-weight="600">Q4 Fast</text>
-<text x="222" y="195" font-size="17">190.81 s</text>
+<text x="222" y="195" font-size="17">199.47 s</text>
 <rect x="222" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="204" width="73.5" height="7" rx="3.5" fill="#f1bc74"/>
-<text x="418" y="195" font-size="17">2.40 GiB</text>
+<rect x="222" y="204" width="76.8" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="418" y="195" font-size="17">2.37 GiB</text>
 <rect x="418" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="418" y="204" width="122.9" height="7" rx="3.5" fill="#f1bc74"/>
-<text x="614" y="195" font-size="17">2.06 GiB</text>
+<rect x="418" y="204" width="121.8" height="7" rx="3.5" fill="#f1bc74"/>
+<text x="614" y="195" font-size="17">2.08 GiB</text>
 <rect x="614" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="614" y="204" width="53.0" height="7" rx="3.5" fill="#f1bc74"/>
+<rect x="614" y="204" width="53.3" height="7" rx="3.5" fill="#f1bc74"/>
 <text x="810" y="195" font-size="17">10.86 GiB</text>
 <rect x="810" y="204" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="810" y="204" width="41.8" height="7" rx="3.5" fill="#f1bc74"/>
 <circle cx="39" cy="243" r="5" fill="#83cda5"/><text x="52" y="248" font-size="17" font-weight="600">Q4 Low Memory</text>
-<text x="222" y="248" font-size="17">300.74 s</text>
+<text x="222" y="248" font-size="17">258.70 s</text>
 <rect x="222" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
-<rect x="222" y="257" width="115.8" height="7" rx="3.5" fill="#83cda5"/>
+<rect x="222" y="257" width="99.6" height="7" rx="3.5" fill="#83cda5"/>
 <text x="418" y="248" font-size="17">1.71 GiB</text>
 <rect x="418" y="257" width="154" height="7" rx="3.5" fill="#283342"/>
 <rect x="418" y="257" width="87.8" height="7" rx="3.5" fill="#83cda5"/>

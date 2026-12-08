@@ -2,7 +2,7 @@
 
 **Native Rust / Metal image generation on Apple silicon — no MLX runtime or metal-rs dependency.**
 
-4MP in about 191 seconds on M1 Max, or 1.71 GiB peak physical footprint in Low Memory mode. Both Q4 modes reproduce the same reference output.
+4MP in about 199 seconds on M1 Max, or 1.71 GiB peak physical footprint in Low Memory mode. Both Q4 modes reproduce the same reference output.
 
 [日本語](README.ja.md)
 
@@ -19,13 +19,13 @@ Model weights are downloaded separately.
 
 ![4 MP generation · measured](assets/native-performance.en.svg)
 
-Apple M1 Max, 32 GiB unified memory. Historical full prompt-to-PNG measurements, not kernel-only timings.
+Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG measurements across recorded revisions, not kernel-only timings.
 
 | Configuration | Resolution | Generation | Peak physical footprint | Peak RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | BF16 | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
-| Q4 Fast (SIMD fragments) | 1664 × 2432 | 190.81 s | 2.40 GiB | 2.06 GiB | 10.86 GiB |
-| Q4 Low Memory (GPU prefetch) | 1664 × 2432 | 300.74 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
+| Q4 Fast (SIMD fragments) | 1664 × 2432 | 199.47 s | 2.37 GiB | 2.08 GiB | 10.86 GiB |
+| Q4 Low Memory (GPU prefetch) | 1664 × 2432 | 258.70 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
 | Q4 Fast (8MP) | 3456 × 2304 | 478.22 s | 3.18 GiB | 2.16 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
@@ -36,7 +36,7 @@ Apple M1 Max, 32 GiB unified memory. Historical full prompt-to-PNG measurements,
 **8MP Q4:** MLX 516.82 s, Metal 478.27 s (7.5% shorter elapsed time). No other known renderer sampled; SSIM 0.859, with composition differences. [Details](docs/benchmarks.md#8mp-metal-vs-mlx)
 
 
-The default fragment kernel now uses wider-N SIMD ownership: about 3% less GPU projection time at 8MP, exact reference output. The full-generation timings above predate this change. [Details](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+The default fragment kernel now uses wider-N SIMD ownership: about 3% less GPU projection time at 8MP, exact reference output. The 4MP Q4 Fast row uses the native SDK binding; other rows use earlier revisions. [Details](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
 
 ## Actual performance comparison
 

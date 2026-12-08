@@ -11,6 +11,7 @@ retains experimental routes, failures and component-level measurements.
 | Configuration | Resolution | Request time | Peak physical footprint | RSS | DiT weights |
 | --- | --- | ---: | ---: | ---: | ---: |
 | BF16 | 1664×2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
+| Q4 Fast (native SDK binding) | 1664×2432 | 199.47 s | 2.372 GiB | 2.076 GiB | 10.86 GiB |
 | Q4 Fast (earlier) | 1664×2432 | 190.81 s | 2.395 GiB | 2.065 GiB | 10.86 GiB |
 | Q4 Fast (source refactor) | 1664×2432 | 217.23 s | 2.373 GiB | 2.076 GiB | 10.86 GiB |
 | Q4 Low Memory (shader refactor) | 1664×2432 | 258.70 s | 1.709 GiB | 0.811 GiB | 10.86 GiB |
@@ -19,8 +20,10 @@ retains experimental routes, failures and component-level measurements.
 
 The two 4MP Q4 modes reproduce the same reference PNG and latent. BF16 and Q4
 have different numerical outputs. Host load varied; do not treat the rows
-as a controlled speed ranking. Latest API-binding tests cover a 50-layer
-DiT reference hash and a complete 4MP VAE decode with injected failures.
+as a controlled speed ranking. The native SDK binding passes full 4MP Q4 Fast generation, all 400
+layers, byte-identical PNG and latent. Elapsed wall 199.83 s; DiT 172.22 s,
+VAE 24.46 s. One run with no sampled memory-pressure event or swap growth;
+not a controlled speed comparison.
 
 ## Reproduce
 

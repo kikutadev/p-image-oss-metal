@@ -24,7 +24,7 @@
   {
     "id": "q4-fast",
     "label": "Q4 Fast",
-    "description": "Q4 with barrier-free wider-N SIMD fragment GEMM and shared FP32 Attention. Prior 4MP / 8-step measurement: 190.81 s, 2.40 GiB peak footprint, 2.06 GiB RSS; exact Q4 PNG and latent.",
+    "description": "Q4 with barrier-free wider-N SIMD fragment GEMM and shared FP32 Attention. 4MP / 8 steps: 199.47 s, 2.37 GiB peak footprint, 2.08 GiB RSS. Exact Q4 output.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",
@@ -47,7 +47,7 @@
   {
     "id": "q4-low-memory",
     "label": "Q4 Low Memory",
-    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. 4MP full render 300.74 s under variable GPU load, 1.71 GiB peak footprint, 0.81 GiB peak RSS. Exact Q4 output.",
+    "description": "Q4 GPU expansion and packed-weight prefetch on M1 Max at high resolution. Earlier 4MP full render: 258.70 s, 1.71 GiB peak footprint, 0.81 GiB RSS. Exact Q4 output.",
     "checkpoint_gib": 10.862402874976397,
     "settings": {
       "model": "q4",

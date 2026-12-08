@@ -101,18 +101,22 @@ changes. Both strict Clippy configurations and default/tuning tests pass
 (48/51 tests); 3 image comparator tests passed. Actual 4MP 50-layer
 DiT output hash matches the previous reference; VAE fault-injection
 recovery also matches all 4,046,848 reference pixels. Full eight-step
-render on this binding remains to be measured. See the
+4MP Q4 Fast on this binding also passes (see below). See the
 [binding decision](docs/adr/0001-native-metal-bindings.md).
 
-## Current work: public repository cleanup
+## Public repository qualification
 
-Separate CLI routing, render/decode commands and diagnostic harness. Remove
-unused reference-image capture (not supported by this renderer), preserving
-import, gallery and native-latent refinement. Separate historical experiment
-narrative from current benchmark instructions and remove unrelated workload
-names from user-facing descriptions. Keep measurement evidence and supported
-settings. Review upstream contributor guidance; add a compact contribution
-workflow. Verify tests, clean source installation and real GPU regression.
+CLI dispatch, render commands and diagnostics are separated. Removed unused
+reference capture without changing gallery import or latent refinement.
+Public benchmark guide summarizes current and prior measured configurations;
+research history and raw evidence remain available. Contributor guide added.
+Latest Q4 Fast 4MP on the native SDK binding: 199.47 s request, 199.83 s wall,
+2.372 GiB footprint, 2.076 GiB RSS, exact PNG and latent. Default 47 and
+tuning 50 tests plus 3 comparator tests passed. Fresh source archive install
+and both 200-projection checks passed. No current personal path or common
+credential pattern found in reachable history; scan is not exhaustive.
+Remaining: current 8MP/BF16 and Q4 Low Memory generation, GUI/refinement,
+and final release approval. [QA](assets/independent-metal-v01-qa.json).
 
 ## Next performance work
 

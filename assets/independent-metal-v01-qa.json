@@ -1362,5 +1362,95 @@
       }
     },
     "limitations": "Full eight-step prompt-to-PNG render on new binding not measured. No speedup claim; no new full-precision render or GUI validation."
+  },
+  "public_repository_cleanup": {
+    "date": "2026-12-08",
+    "source_commit": "bf03d08",
+    "scope": "4MP Q4 Fast full generation, 8 steps/400 layers, narrow Metal SDK binding, refactored CLI. Runtime source unchanged since 3c26d2d. Embedded benchmark descriptions updated after building the test binary. Exact reference PNG and latent.",
+    "result": {
+      "condition_seconds": 2.2091691669999998,
+      "decode_seconds": 24.462856958,
+      "denoise_seconds": 172.215271041,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 2229256192,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 689799168,
+          "peak_footprint_bytes": 1026278816
+        },
+        "decode": {
+          "max_rss_bytes": 2229256192,
+          "peak_footprint_bytes": 2547271744
+        },
+        "denoise": {
+          "max_rss_bytes": 2229256192,
+          "peak_footprint_bytes": 2536805992
+        }
+      },
+      "peak_footprint_bytes": 2547271744,
+      "prepare_seconds": 0.142793959,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 199.467084417,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        21.515674917,
+        21.487957583,
+        21.486469417,
+        21.481334583,
+        21.529756084,
+        21.538157625,
+        21.534503375,
+        21.48959725
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 199.83,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "load": {
+      "gpu_samples": 199,
+      "cpu_samples": 199,
+      "mean_sampled_gpu_busy_pct": 97.68341708542714,
+      "mean_successful_start_gpu_pct": 0.0,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_queue_ms": 1335
+    },
+    "checks": {
+      "default_tests": 47,
+      "tuning_tests": 50,
+      "image_comparator_tests": 3,
+      "first_party_clippy_warnings": 0,
+      "source_archive_install": true,
+      "cached_dependencies": true,
+      "q4_projections_verified": 200,
+      "bf16_projections_verified": 200,
+      "reachable_history_pattern_scan": "No matches for home paths/common credential patterns; not exhaustive. No reachable blob over 10 MiB.",
+      "runtime_dependencies": "macOS system libraries/frameworks only"
+    },
+    "limitations": "Single full render on current binding; earlier Low Memory, BF16 and 8MP measurements are historical. No matched-load speed claim. GUI and new network model download not repeated."
   }
 }
