@@ -1,18 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="525" viewBox="0 0 640 350" role="img" aria-label="FC1/SwiGLU fusion and buffer reuse save 328 MiB of activation allocation at 8MP">
-<rect x="0" y="0" width="640" height="350" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="471" viewBox="0 0 640 314" role="img" aria-label="FC1/SwiGLU fusion and buffer reuse save 328 MiB of activation allocation at 8MP">
+<rect x="0" y="0" width="640" height="314" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="30" y="46" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">中間バッファを削減</text>
-<text x="30" y="80" font-size="24" fill="#b7c8d8" font-weight="400" text-anchor="start">8MP · Q4 · FC1 / SwiGLU</text>
-<rect x="30" y="105" width="120" height="48" rx="7" fill="#344759"/>
-<rect x="185" y="105" width="236" height="48" rx="7" fill="#344759"/>
-<rect x="456" y="105" width="154" height="48" rx="7" fill="#344759"/>
-<text x="90" y="137" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">FC1</text>
-<text x="303" y="137" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">中間バッファ</text>
-<text x="533" y="137" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">SwiGLU</text>
-<path d="M150 129 H182 m-8 -6 l8 6 -8 6 M421 129 H453 m-8 -6 l8 6 -8 6" stroke="#879aaf" stroke-width="3" fill="none"/>
-<path d="M320 164 v24 m-7 -7 l7 7 7 -7" stroke="#86e3ca" stroke-width="3" fill="none"/>
-<rect x="30" y="198" width="580" height="52" rx="7" fill="#24473f"/>
-<text x="320" y="233" font-size="27" fill="#86e3ca" font-weight="700" text-anchor="middle">FC1 + SwiGLU  /  バッファ再利用</text>
-<text x="30" y="310" font-size="52" fill="#86e3ca" font-weight="700" text-anchor="start">−328 MiB</text>
-<text x="610" y="306" font-size="24" fill="#b7c8d8" font-weight="600" text-anchor="end">割当容量</text>
+<text x="30" y="43" font-size="24" fill="#b7c8d8" font-weight="400" text-anchor="start">8MP · Q4</text>
+<rect x="30" y="69" width="120" height="48" rx="7" fill="#344759"/>
+<rect x="185" y="69" width="236" height="48" rx="7" fill="#344759"/>
+<rect x="456" y="69" width="154" height="48" rx="7" fill="#344759"/>
+<text x="90" y="101" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">FC1</text>
+<text x="303" y="101" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">中間バッファ</text>
+<text x="533" y="101" font-size="24" fill="#f1f6fc" font-weight="600" text-anchor="middle">SwiGLU</text>
+<path d="M150 93 H182 m-8 -6 l8 6 -8 6 M421 93 H453 m-8 -6 l8 6 -8 6" stroke="#879aaf" stroke-width="3" fill="none"/>
+<path d="M320 128 v24 m-7 -7 l7 7 7 -7" stroke="#86e3ca" stroke-width="3" fill="none"/>
+<rect x="30" y="162" width="580" height="52" rx="7" fill="#24473f"/>
+<text x="320" y="197" font-size="27" fill="#86e3ca" font-weight="700" text-anchor="middle">FC1 + SwiGLU  /  バッファ再利用</text>
+<text x="30" y="274" font-size="52" fill="#86e3ca" font-weight="700" text-anchor="start">−328 MiB</text>
+<text x="610" y="270" font-size="24" fill="#b7c8d8" font-weight="600" text-anchor="end">割当容量</text>
 </g></svg>

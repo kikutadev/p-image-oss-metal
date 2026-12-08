@@ -1,14 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="417" viewBox="0 0 640 278" role="img" aria-label="8MP · Generation time">
-<rect x="0" y="0" width="640" height="278" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="348" viewBox="0 0 640 232" role="img" aria-label="8MP Q4 · Generation time">
+<rect x="0" y="0" width="640" height="232" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="30" y="47" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">8MP · Generation time</text>
-<text x="30" y="80" font-size="23" fill="#b7c8d8" font-weight="400" text-anchor="start">3456 × 2304 · Q4 · 8 steps</text>
-<text x="30" y="126" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Fast</text>
-<text x="610" y="126" font-size="32" fill="#86e3ca" font-weight="700" text-anchor="end">478.27 s</text>
-<rect x="30" y="140" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="140" width="504.3574545454545" height="14" rx="7" fill="#86e3ca"/>
-<text x="30" y="204" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">MLX Fast</text>
-<text x="610" y="204" font-size="32" fill="#879aaf" font-weight="700" text-anchor="end">516.82 s</text>
-<rect x="30" y="218" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="218" width="545.0101818181819" height="14" rx="7" fill="#879aaf"/>
+<text x="30" y="47" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">8MP Q4 · Generation time</text>
+<text x="30" y="96" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Fast</text>
+<text x="610" y="96" font-size="32" fill="#86e3ca" font-weight="700" text-anchor="end">478.27 s</text>
+<rect x="30" y="110" width="580" height="14" rx="7" fill="#304151"/>
+<rect x="30" y="110" width="504.3574545454545" height="14" rx="7" fill="#86e3ca"/>
+<text x="30" y="174" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">MLX Fast</text>
+<text x="610" y="174" font-size="32" fill="#879aaf" font-weight="700" text-anchor="end">516.82 s</text>
+<rect x="30" y="188" width="580" height="14" rx="7" fill="#304151"/>
+<rect x="30" y="188" width="545.0101818181819" height="14" rx="7" fill="#879aaf"/>
 </g></svg>

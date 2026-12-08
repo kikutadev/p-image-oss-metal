@@ -1,18 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="534" viewBox="0 0 640 356" role="img" aria-label="4MP · Peak footprint">
-<rect x="0" y="0" width="640" height="356" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="465" viewBox="0 0 640 310" role="img" aria-label="4MP Q4 · Peak footprint">
+<rect x="0" y="0" width="640" height="310" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="30" y="47" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">4MP · Peak footprint</text>
-<text x="30" y="80" font-size="23" fill="#b7c8d8" font-weight="400" text-anchor="start">1664 × 2432 · Q4 · 8 steps</text>
-<text x="30" y="126" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Low Memory</text>
-<text x="610" y="126" font-size="32" fill="#86e3ca" font-weight="700" text-anchor="end">1.71 GiB</text>
-<rect x="30" y="140" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="140" width="396.488" height="14" rx="7" fill="#86e3ca"/>
-<text x="30" y="204" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Fast</text>
-<text x="610" y="204" font-size="32" fill="#8bc8ef" font-weight="700" text-anchor="end">2.40 GiB</text>
-<rect x="30" y="218" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="218" width="555.64" height="14" rx="7" fill="#8bc8ef"/>
-<text x="30" y="282" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">MLX Fast</text>
-<text x="610" y="282" font-size="32" fill="#879aaf" font-weight="700" text-anchor="end">2.36 GiB</text>
-<rect x="30" y="296" width="580" height="14" rx="7" fill="#304151"/>
-<rect x="30" y="296" width="547.056" height="14" rx="7" fill="#879aaf"/>
+<text x="30" y="47" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">4MP Q4 · Peak footprint</text>
+<text x="30" y="96" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Low Memory*</text>
+<text x="610" y="96" font-size="32" fill="#86e3ca" font-weight="700" text-anchor="end">1.71 GiB</text>
+<rect x="30" y="110" width="580" height="14" rx="7" fill="#304151"/>
+<rect x="30" y="110" width="396.488" height="14" rx="7" fill="#86e3ca"/>
+<text x="30" y="174" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">Metal Fast</text>
+<text x="610" y="174" font-size="32" fill="#8bc8ef" font-weight="700" text-anchor="end">2.40 GiB</text>
+<rect x="30" y="188" width="580" height="14" rx="7" fill="#304151"/>
+<rect x="30" y="188" width="555.64" height="14" rx="7" fill="#8bc8ef"/>
+<text x="30" y="252" font-size="27" fill="#f1f6fc" font-weight="600" text-anchor="start">MLX Fast</text>
+<text x="610" y="252" font-size="32" fill="#879aaf" font-weight="700" text-anchor="end">2.36 GiB</text>
+<rect x="30" y="266" width="580" height="14" rx="7" fill="#304151"/>
+<rect x="30" y="266" width="547.056" height="14" rx="7" fill="#879aaf"/>
 </g></svg>

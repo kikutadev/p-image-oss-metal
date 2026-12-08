@@ -1,66 +1,42 @@
 # P-Image-OSS Metal
 
-Native image generation on Apple silicon, with model-specific GPU kernels and memory management in Rust / Metal.
+Native Rust / Metal image generation on Apple silicon.
 
-[日本語](README.ja.md) · [Install](#install) · [Benchmarks](docs/benchmarks.md)
+[日本語](README.ja.md) · [Install](#install)
+
+M1 Max · 32 GiB · 8 steps
 
 [![8MP BF16 at 3.26 GiB peak physical footprint](assets/readme-hero.svg)](docs/benchmarks.md#full-generation)
 
-## Memory and speed
+[![4MP Q4 memory comparison](assets/native-performance.en.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
 
-[![4MP Q4 peak physical footprint comparison](assets/native-performance.en.svg)](docs/benchmarks.md#current-4mp-metal-vs-mlx)
+[![8MP Q4 speed comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
 
-[![8MP Q4 generation time comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#8mp-metal-vs-mlx)
+[* Separate run · full benchmarks](docs/benchmarks.md)
 
-[All presets: footprint, RSS, time and measurement conditions](docs/benchmarks.md)
+## Metal kernels
 
-## Metal-specific optimizations
+[![Kernel fusion and buffer reuse](assets/readme-engine.en.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
 
-[![FC1/SwiGLU fusion and buffer reuse](assets/readme-engine.en.svg)](docs/research-history.md#current-wide-n-fc1-fusion-and-attention-staging)
-
-- Q4 weight packing: tile-local conversion reduces the largest temporary stripe from 1.75 MiB to 8 KiB.
-- Wide-N SIMD GEMM: optimized synchronization and register layout.
-- Tiled VAE decoding: 0.61 GiB peak physical footprint for 4MP decoding.
-
-[Implementation](docs/DEVELOPMENT.md#source-layout) · [Optimization details](docs/research-history.md)
+- [Q4 tile-local packing](docs/research-history.md#tile-local-q4-fragment-weight-preparation)
+- [Wide-N SIMD GEMM](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+- [Tiled VAE decoding](docs/research-history.md#vae-tile-locality-and-774mp-batch-comparison)
 
 ## Install
 
-Apple silicon · macOS 14+ (Metal Shading Language 3.1) · stable Rust (2024 edition) · macOS developer tools · [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli)
+macOS 14+ · stable Rust (2024 edition) · macOS developer tools · [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) · ~63 GiB disk + working space
 
-Allow about 52 GiB for the original model components and another 11 GiB for local Q4 conversion, plus temporary download/build space. Read the [model licenses](#license) before setup.
+Review the [model licenses](#license) before setup.
 
 ```sh
 git clone https://github.com/kikutadev/p-image-oss-metal.git
 cd p-image-oss-metal
 cargo install --path . --locked
 p-image-oss-metal setup --model q4 --accept-license
-p-image-oss-metal setup --model q4 --verify-only
-```
-
-Setup downloads pinned BF16 weights and converts them to Q4 locally, retaining the original checkpoint. BF16-only: use `setup --model bf16 --accept-license`. To reuse compatible local weights, set `P_IMAGE_MODEL_DIR` or pass `--model-dir DIR`. Set `P_IMAGE_HF_CLI` if `hf` is not on PATH.
-
-## CLI
-
-```sh
 p-image-oss-metal generate "A snowy forest" --preset q4-fast --size 1664x2432 --seed 42 -o forest.png
-p-image-oss-metal presets
-p-image-oss-metal benchmarks
-p-image-oss-metal gallery list
 ```
 
-Save a latent and refine it at a larger resolution:
-
-```sh
-p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
-p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
-```
-
-[Other options and runtime notes](docs/DEVELOPMENT.md#runtime-options)
-
-## Development
-
-[Developer guide](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Benchmark evidence](docs/benchmarks.md)
+[CLI and model options](docs/DEVELOPMENT.md#runtime-options) · [Contributing](CONTRIBUTING.md)
 
 ## License
 

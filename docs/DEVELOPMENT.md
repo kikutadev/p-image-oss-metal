@@ -51,6 +51,31 @@ part of its destination; only replay work with intact inputs.
 
 ## Runtime options
 
+Requirements: Apple silicon, macOS 14+ (Metal Shading Language 3.1),
+stable Rust supporting edition 2024, macOS developer tools and the Hugging
+Face CLI. Allow about 52 GiB for the pinned BF16 model components, another
+11 GiB for local Q4 conversion, and temporary download/build space.
+Setup retains the original BF16 weights. Review the model licenses before
+accepting them.
+
+```sh
+p-image-oss-metal setup --model q4 --verify-only
+p-image-oss-metal setup --model bf16 --accept-license
+p-image-oss-metal presets
+p-image-oss-metal benchmarks
+p-image-oss-metal gallery list
+```
+
+Use `P_IMAGE_MODEL_DIR` or `--model-dir DIR` for existing compatible
+weights, and `P_IMAGE_HF_CLI` if `hf` is not on PATH.
+
+To save a latent and refine it at a larger resolution:
+
+```sh
+p-image-oss-metal generate "A snowy forest" --preset bf16 --save-latent
+p-image-oss-metal refine GALLERY_ID "A snowy forest" --preset bf16 --scale 2 --steps 1
+```
+
 Run `p-image-oss-metal presets` to list presets, or `p-image-oss-metal ui`
 to open the loopback-only browser interface. It supports generation,
 cancellation, gallery management, measured preset selection and refinement

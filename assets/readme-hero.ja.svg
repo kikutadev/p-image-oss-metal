@@ -1,10 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="450" viewBox="0 0 640 300" role="img" aria-label="8MP BF16, peak physical footprint 3.26 GiB, DiT weights 37.69 GiB on disk">
-<rect x="0" y="0" width="640" height="300" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 640 260" role="img" aria-label="8MP BF16, peak physical footprint 3.26 GiB, DiT weights 37.69 GiB on disk">
+<rect x="0" y="0" width="640" height="260" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
-<text x="30" y="46" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">8MP · BF16</text>
-<text x="30" y="79" font-size="24" fill="#b7c8d8" font-weight="400" text-anchor="start">3456 × 2304  /  M1 Max · 32 GiB</text>
-<text x="26" y="180" font-size="100" fill="#86e3ca" font-weight="700" text-anchor="start">3.26</text>
-<text x="261" y="180" font-size="40" fill="#86e3ca" font-weight="700" text-anchor="start">GiB</text>
-<text x="32" y="222" font-size="30" fill="#f1f6fc" font-weight="600" text-anchor="start">ピーク物理メモリ</text>
-<text x="32" y="270" font-size="26" fill="#b7c8d8" font-weight="400" text-anchor="start">DiT重み容量：37.69 GiB</text>
+<text x="30" y="46" font-size="34" fill="#f1f6fc" font-weight="700" text-anchor="start">3456 × 2304 · BF16</text>
+<text x="26" y="147" font-size="100" fill="#86e3ca" font-weight="700" text-anchor="start">3.26</text>
+<text x="261" y="147" font-size="40" fill="#86e3ca" font-weight="700" text-anchor="start">GiB</text>
+<text x="32" y="187" font-size="30" fill="#f1f6fc" font-weight="600" text-anchor="start">ピーク物理メモリ</text>
+<text x="32" y="232" font-size="26" fill="#b7c8d8" font-weight="400" text-anchor="start">DiT重み容量：37.69 GiB</text>
 </g></svg>
