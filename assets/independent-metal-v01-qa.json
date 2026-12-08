@@ -1452,5 +1452,150 @@
       "runtime_dependencies": "macOS system libraries/frameworks only"
     },
     "limitations": "Single full render on current binding; earlier Low Memory, BF16 and 8MP measurements are historical. No matched-load speed claim. GUI and new network model download not repeated."
+  },
+  "metal_only_ui_and_8mp": {
+    "date": "2026-12-08",
+    "render_source_commit": "3db96a2",
+    "ui_source_commit": "6cc3a02",
+    "scope": "8MP Q4 Fast 3456x2304 seed173, 8 steps, 400 layers. Native SDK binding. Byte-identical Metal reference latent and PNG. Separate session from historical MLX comparison; code compilation and non-inference UI checks overlapped. No speedup claim.",
+    "result": {
+      "condition_seconds": 2.256485291,
+      "decode_seconds": 47.54354375,
+      "denoise_seconds": 421.499477375,
+      "evaluated_layers": 400,
+      "height": 2304,
+      "max_rss_bytes": 2328985600,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 691978240,
+          "peak_footprint_bytes": 1059046768
+        },
+        "decode": {
+          "max_rss_bytes": 2328985600,
+          "peak_footprint_bytes": 3385022032
+        },
+        "denoise": {
+          "max_rss_bytes": 2328985600,
+          "peak_footprint_bytes": 3385022032
+        }
+      },
+      "peak_footprint_bytes": 3385022032,
+      "prepare_seconds": 0.149744208,
+      "q4_cpu_mode": 5,
+      "q4_prefetch": false,
+      "request_seconds": 471.568020042,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 173,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        51.624437291,
+        51.6442535,
+        53.729124708,
+        51.861407334,
+        51.697521459,
+        51.854062666,
+        53.867093041,
+        55.05395925
+      ],
+      "tokens": 215,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 216,
+      "width": 3456,
+      "wall_seconds": 471.88,
+      "png_sha256": "2680140316ecfd4a5b52b8b0335983babdf635af346b06f82d236f6381fc2612",
+      "latent_sha256": "010eba969d1235b3f7ec9a331698020862951b978b39dc95982415b9ddcb9c00"
+    },
+    "load": {
+      "gpu_samples": 469,
+      "cpu_samples": 469,
+      "mean_sampled_gpu_busy_pct": 98.37739872068231,
+      "mean_successful_start_gpu_pct": 0.0,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_queue_ms": 18
+    },
+    "ui": {
+      "actual_browser": [
+        "8MP historical comparison",
+        "Q4 Fast preset",
+        "custom fragment preparation",
+        "imported image detail with refinement hidden",
+        "actual saved 8MP latent refinement and gallery registration"
+      ],
+      "http_regression": "Passed using actual loopback server and isolated empty model directory: model list, preset/benchmark JSON, Host and Origin checks, unsupported request rejection, PNG import and image response.",
+      "actual_refinement": {
+        "scope": "Functional check only, reused actual 8MP latent with a temporary gallery record and sidecar; 384x256 matching aspect ratio, Q4 Low Memory, one step, 50 layers. Incompatible 256x256 ratio rejected. Not a high-resolution performance comparison.",
+        "result": {
+          "condition_seconds": 2.263967375,
+          "decode_seconds": 1.453811583,
+          "denoise_seconds": 5.87967625,
+          "evaluated_layers": 50,
+          "height": 256,
+          "max_rss_bytes": 694452224,
+          "memory_high_water_by_stage": {
+            "condition": {
+              "max_rss_bytes": 694452224,
+              "peak_footprint_bytes": 1059095944
+            },
+            "decode": {
+              "max_rss_bytes": 694452224,
+              "peak_footprint_bytes": 1059194248
+            },
+            "denoise": {
+              "max_rss_bytes": 694452224,
+              "peak_footprint_bytes": 1059194248
+            }
+          },
+          "peak_footprint_bytes": 1059194248,
+          "prepare_seconds": 0.086729666,
+          "q4_cpu_mode": null,
+          "q4_prefetch": false,
+          "request_seconds": 11.9883265,
+          "resident_blocks": 0,
+          "residual_head_relative_l2": null,
+          "residual_reuse_requested": null,
+          "residual_reuse_step": null,
+          "seed": 173,
+          "sigmas": [
+            0.528718,
+            0.0
+          ],
+          "steps": 1,
+          "steps_seconds": [
+            5.788868583
+          ],
+          "tokens": 215,
+          "vae_batch": 4,
+          "vae_overlap": 64,
+          "vae_precision": "half8",
+          "vae_tiles": 2,
+          "width": 384
+        }
+      },
+      "limitations": "Fresh GUI prompt-to-PNG generation and active-job cancellation were not repeated in this turn. Earlier browser QA remains historical."
+    },
+    "checks": {
+      "default_tests": 48,
+      "tuning_tests": 51,
+      "image_comparator_tests": 3,
+      "clippy_warnings": 0,
+      "shader_and_native_runtime_unchanged": true
+    }
   }
 }

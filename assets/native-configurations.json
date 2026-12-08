@@ -184,7 +184,7 @@
       "width": 3456,
       "height": 2304,
       "steps": 8,
-      "scope": "Same Q4 checkpoint, prompt, seed and 8 steps; sequential elapsed time. No other known renderer sampled; one run each.",
+      "scope": "Same Q4 checkpoint, prompt, seed and 8 steps; sequential elapsed time. No other known renderer sampled; one run each. Third row: later native SDK binding run, separate session.",
       "reference": "SSIM vs MLX PNG, not artistic quality. The Metal image adds a column and differs in fine details.",
       "rows": [
         {
@@ -212,6 +212,21 @@
           "ssim": 0.8585899441876249,
           "source": "independent-metal-v01-qa.json",
           "note": "Full 400-layer render; 7.5% shorter elapsed time, differing composition details.",
+          "samples": 1,
+          "seconds_min": null,
+          "seconds_max": null,
+          "checkpoint_gib": 10.862402874976397
+        },
+        {
+          "id": "metal-native-sdk",
+          "label": "Metal Q4 Fast (native SDK)",
+          "settings": {},
+          "seconds": 471.88,
+          "footprint_bytes": 3385022032,
+          "rss_bytes": 2328985600,
+          "ssim": 0.8585899441876249,
+          "source": "independent-metal-v01-qa.json",
+          "note": "Later full render; exact earlier Metal PNG and latent. Separate session, not a matched-load comparison.",
           "samples": 1,
           "seconds_min": null,
           "seconds_max": null,

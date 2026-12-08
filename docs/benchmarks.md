@@ -15,7 +15,7 @@ retains experimental routes, failures and component-level measurements.
 | Q4 Fast (earlier) | 1664×2432 | 190.81 s | 2.395 GiB | 2.065 GiB | 10.86 GiB |
 | Q4 Fast (source refactor) | 1664×2432 | 217.23 s | 2.373 GiB | 2.076 GiB | 10.86 GiB |
 | Q4 Low Memory (shader refactor) | 1664×2432 | 258.70 s | 1.709 GiB | 0.811 GiB | 10.86 GiB |
-| Q4 Fast | 3456×2304 | 478.22 s | 3.175 GiB | 2.165 GiB | 10.86 GiB |
+| Q4 Fast (native SDK binding) | 3456×2304 | 471.57 s | 3.153 GiB | 2.169 GiB | 10.86 GiB |
 | BF16 | 3456×2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
 The two 4MP Q4 modes reproduce the same reference PNG and latent. BF16 and Q4
@@ -24,6 +24,8 @@ as a controlled speed ranking. The native SDK binding passes full 4MP Q4 Fast ge
 layers, byte-identical PNG and latent. Elapsed wall 199.83 s; DiT 172.22 s,
 VAE 24.46 s. One run with no sampled memory-pressure event or swap growth;
 not a controlled speed comparison.
+
+Latest 8MP Q4 Fast: 471.88 s elapsed wall, 421.50 s DiT, 47.54 s VAE. PNG and latent match the previous Metal output byte-for-byte. No sampled memory-pressure event or swap growth. Code compilation and non-inference UI checks overlapped; this is a separate session, not a controlled speed comparison.
 
 ## Reproduce
 

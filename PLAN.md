@@ -115,16 +115,22 @@ Latest Q4 Fast 4MP on the native SDK binding: 199.47 s request, 199.83 s wall,
 tuning 50 tests plus 3 comparator tests passed. Fresh source archive install
 and both 200-projection checks passed. No current personal path or common
 credential pattern found in reachable history; scan is not exhaustive.
-Remaining: current 8MP/BF16 and Q4 Low Memory generation, GUI/refinement,
+Remaining at that revision: current 8MP/BF16 and Q4 Low Memory generation, GUI/refinement,
 and final release approval. [QA](assets/independent-metal-v01-qa.json).
 
-## Current work: Metal-only UI and release regression
+## Metal-only UI and 8MP qualification
 
-Remove unreachable MLX/edit paths from the HTTP job layer while retaining
-explicit rejection of unsupported requests. Preserve generation, custom
-controls, gallery and saved-latent refinement. Verify actual 8MP Q4 Fast
-on the native SDK binding against the prior output, test HTTP behavior
-and package prerequisites. Keep the repo private pending approval.
+Removed unreachable alternate-engine UI paths and unsupported G128 model
+variant; retained explicit invalid-request rejection and native custom settings.
+HTTP integration test runs the actual loopback server without model weights.
+Default 48 / tuning 51 tests, 3 image-comparator tests, strict Clippy pass.
+Actual browser: benchmark table, presets, custom options, import, and one-step
+refinement of a saved 8MP latent to matching-aspect 384×256 passed.
+Latest full 8MP Q4 Fast on native SDK binding: 471.57 s request, 471.88 s wall,
+3.153 GiB footprint, 2.169 GiB RSS, exact earlier Metal PNG and latent.
+Separate session; no new speedup claim. Remaining full current BF16 / Q4 Low
+Memory, current GUI generation/cancellation, and final release approval.
+[Evidence](assets/independent-metal-v01-qa.json).
 
 ## Next performance work
 

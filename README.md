@@ -26,7 +26,7 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG measurements across reco
 | BF16 | 1664 × 2432 | 351.04 s | 2.33 GiB | 4.78 GiB | 37.69 GiB |
 | Q4 Fast (SIMD fragments) | 1664 × 2432 | 199.47 s | 2.37 GiB | 2.08 GiB | 10.86 GiB |
 | Q4 Low Memory (GPU prefetch) | 1664 × 2432 | 258.70 s | 1.71 GiB | 0.81 GiB | 10.86 GiB |
-| Q4 Fast (8MP) | 3456 × 2304 | 478.22 s | 3.18 GiB | 2.16 GiB | 10.86 GiB |
+| Q4 Fast (8MP) | 3456 × 2304 | 471.57 s | 3.15 GiB | 2.17 GiB | 10.86 GiB |
 | BF16 artwork | 3456 × 2304 | 920.32 s | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
 4MP rows use the same input; Q4 Fast and Q4 Low Memory use direct decoder reads; BF16 was measured before that change. Runs have different system loads. Both Q4 configurations reproduce the reference PNG and latent. Q4 versus BF16 luminance SSIM is 0.703. Physical footprint is the macOS memory charge; RSS includes reclaimable file pages. DiT weights are storage capacity. [Methodology, reproduction and quality comparison](docs/benchmarks.md)
@@ -36,7 +36,7 @@ Apple M1 Max, 32 GiB unified memory. Full prompt-to-PNG measurements across reco
 **8MP Q4:** MLX 516.82 s, Metal 478.27 s (7.5% shorter elapsed time). No other known renderer sampled; SSIM 0.859, with composition differences. [Details](docs/benchmarks.md#8mp-metal-vs-mlx)
 
 
-The default fragment kernel now uses wider-N SIMD ownership: about 3% less GPU projection time at 8MP, exact reference output. The 4MP Q4 Fast row uses the native SDK binding; other rows use earlier revisions. [Details](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+The default fragment kernel now uses wider-N SIMD ownership: about 3% less GPU projection time at 8MP, exact reference output. The 4MP and 8MP Q4 Fast rows use the native SDK binding; other rows use earlier revisions. [Details](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
 
 ## Actual performance comparison
 

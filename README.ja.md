@@ -16,7 +16,7 @@ M1 Maxで4MPを約199秒。省メモリ設定ではピーク物理メモリ1.71G
 - 実測結果に基づく設定比較をCLIとGUIに搭載。実験的な設定は区別して表示。
 
 
-既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。4MP Q4 Fastは独自Metal接続層での実測、他の設定は過去の計測です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
+既定のfragmentカーネルはWide-N方式に更新済みです。8MPの行列積GPU時間は約3%短縮、基準出力は完全一致。4MP・8MPのQ4 Fastは独自Metal接続層での実測、他の設定は過去の計測です。[詳細](docs/benchmarks.md#qualified-wide-n-production-fragment-kernel)
 
 ## 実測性能
 
@@ -29,7 +29,7 @@ M1 Max・ユニファイドメモリ32GiB。各計測時点のプロンプトか
 | BF16 | 1664 × 2432 | 351.04秒 | 2.33 GiB | 4.78 GiB | 37.69 GiB |
 | Q4 Fast (SIMD fragments) | 1664 × 2432 | 199.47秒 | 2.37 GiB | 2.08 GiB | 10.86 GiB |
 | Q4 Low Memory (GPU先読み) | 1664 × 2432 | 258.70秒 | 1.71 GiB | 0.81 GiB | 10.86 GiB |
-| Q4 Fast (8MP) | 3456 × 2304 | 478.22秒 | 3.18 GiB | 2.16 GiB | 10.86 GiB |
+| Q4 Fast (8MP) | 3456 × 2304 | 471.57秒 | 3.15 GiB | 2.17 GiB | 10.86 GiB |
 | BF16作品 | 3456 × 2304 | 920.32秒 | 3.26 GiB | 5.04 GiB | 37.69 GiB |
 
 同一4MP入力の実測。Q4 Fast・Q4 Low MemoryはVAE読み込み改善後、BF16は改善前の計測です。異なる実行環境・負荷の測定値を含みます。Q4 FastとQ4 Low Memoryは同じQ4基準PNG・latentに一致します。BF16との輝度SSIMは0.703です。物理メモリはmacOSのメモリ負担、RSSは再読込可能なファイルページも含む値です。DiT重みはストレージ容量です。[測定条件・再現手順・品質比較](docs/benchmarks.md)
