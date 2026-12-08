@@ -250,6 +250,14 @@ modules. No production shader or preset changes. 57 default / 58
 tuning / 3 comparator tests passed.
 [Evidence](assets/independent-metal-sparse-pv.json).
 
+## Current experiment: QKV normalization / RoPE scheduling
+
+Retain all precision and solver steps. Compare the current one-SIMD
+workgroup with grouped independent token rows and register reuse of
+rotary partners on the real 7995-token Q4 activation. Compare all
+Q/K/V words, GPU time, and both model layout conventions before
+promotion. Avoid changing the exact schedule or other kernels.
+
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
