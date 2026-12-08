@@ -173,6 +173,15 @@ next-latent error for velocity hold at steps 2/3/4/5/6/7:
 worse in this case. Step4 is the next screening candidate; local
 error is not final-image fidelity. [Evidence](assets/independent-metal-q4-reuse.json).
 
+## Current research: calibrated Q4 schedules
+
+Compare the trace-selected step4 omission with the exact 4MP reference.
+Screen non-adjacent step4+6 omission for 25% fewer DiT evaluations.
+Keep shortened schedules test-only; compare full-resolution images,
+latent, face/detail regions, memory and actual timings. Use a different
+reference prompt/size for validation if the candidate is promising.
+Retain the existing exact production presets.
+
 ## Next performance work
 
 Prioritize major DiT work reduction over further minor tile/store sweeps.
