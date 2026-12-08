@@ -27,6 +27,21 @@ not a controlled speed comparison.
 
 Latest 8MP Q4 Fast: 471.88 s elapsed wall, 421.50 s DiT, 47.54 s VAE. PNG and latent match the previous Metal output byte-for-byte. No sampled memory-pressure event or swap growth. Code compilation and non-inference UI checks overlapped; this is a separate session, not a controlled speed comparison.
 
+Current Q4 Low Memory (native SDK binding, staged output): 390.56 s request, 390.89 s wall, 1.711 GiB footprint, 0.815 GiB RSS. PNG and latent exactly match Q4 Fast. Other workload overlap and compilation mean the earlier 258.70 s result remains a separate historical observation, not a speed comparison.
+
+## CPU latent resampling
+
+Direct patch-native bilinear resampling preserves the horizontal FP32 rounding and vertical FP64 accumulation. Four observations per method, paired ABBA twice; synthetic inputs, concurrent GPU workload. Working tensor capacities exclude the input, allocator overhead and filter coefficients.
+
+| Source → target pixels | Prior median (ms) | Direct median (ms) | Prior working MiB | Direct working MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 1664x2432 → 3328x4864 | 5.94 | 4.58 | 13.03 | 5.91 |
+| 3456x2304 → 6912x4608 | 12.43 | 9.81 | 25.63 | 11.63 |
+| 4096x4096 → 8192x8192 | 36.22 | 23.41 | 54.00 | 24.50 |
+| 8192x8192 → 4096x4096 | 59.10 | 28.59 | 36.00 | 6.50 |
+
+Nine geometry cases match the previous planar implementation bit-for-bit. The real 4MP latent resized to 3328×4864 also matches an independent bilinear calculation in all 1,517,568 elements; CLI resize and output time 11.52 ms. This does not qualify generation at these larger resolutions. See [development guide](DEVELOPMENT.md#build-and-tests) for reproduction.
+
 ## Reproduce
 
 Use `p-image-oss-metal benchmarks --json` for the included measured configurations. To run a new end-to-end test, set the model directory and invoke `generate` with a fixed prompt, seed, dimensions, preset, output path, `--save-latent --json`. Record complete wall time, reported footprint and RSS, system memory pressure, output hashes and the current commit. Compare equal-sized output files using `cargo run --release --example native_image_compare -- ...` (see the example's usage).

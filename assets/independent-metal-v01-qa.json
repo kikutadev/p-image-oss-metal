@@ -1597,5 +1597,136 @@
       "clippy_warnings": 0,
       "shader_and_native_runtime_unchanged": true
     }
+  },
+  "latent_io_and_resampling": {
+    "date": "2026-12-08",
+    "source_commit": "88d35f3",
+    "scope": "Native SDK binding and complete-file output path, Q4 Low Memory full 4MP. Binary built before resampling changes and final commit; generation does not invoke resampling. Native runtime/shaders unchanged. Exact reference PNG and latent. Compilation, tests and other GPU workload overlapped, so no controlled speed comparison.",
+    "result": {
+      "condition_seconds": 2.386612083,
+      "decode_seconds": 47.419295875,
+      "denoise_seconds": 340.518003333,
+      "evaluated_layers": 400,
+      "height": 2432,
+      "max_rss_bytes": 875233280,
+      "memory_high_water_by_stage": {
+        "condition": {
+          "max_rss_bytes": 688652288,
+          "peak_footprint_bytes": 1028064696
+        },
+        "decode": {
+          "max_rss_bytes": 875233280,
+          "peak_footprint_bytes": 1836667584
+        },
+        "denoise": {
+          "max_rss_bytes": 875233280,
+          "peak_footprint_bytes": 1836667584
+        }
+      },
+      "peak_footprint_bytes": 1836667584,
+      "prepare_seconds": 0.111574542,
+      "q4_cpu_mode": null,
+      "q4_prefetch": true,
+      "request_seconds": 390.562430166,
+      "resident_blocks": 0,
+      "residual_head_relative_l2": null,
+      "residual_reuse_requested": null,
+      "residual_reuse_step": null,
+      "seed": 42,
+      "sigmas": [
+        1.0,
+        0.984753,
+        0.967905,
+        0.951688,
+        0.925372,
+        0.881923,
+        0.810083,
+        0.528718,
+        0.0
+      ],
+      "steps": 8,
+      "steps_seconds": [
+        31.390612417,
+        33.715853584,
+        32.298539417,
+        32.522202167,
+        45.497973,
+        56.044977667,
+        53.209292708,
+        55.705535083
+      ],
+      "tokens": 83,
+      "vae_batch": 4,
+      "vae_overlap": 64,
+      "vae_precision": "half8",
+      "vae_tiles": 117,
+      "width": 1664,
+      "wall_seconds": 390.89,
+      "png_sha256": "34c8c32c64dc8054a8eabef2b2898151423155efd3c6afc78866ff964b75a69b",
+      "latent_sha256": "7333483afa98299383c0c920ddeb6c0f2c94685f87dfd9e515fce77a76827672"
+    },
+    "load": {
+      "gpu_samples": 388,
+      "cpu_samples": 388,
+      "mean_sampled_gpu_busy_pct": 98.11855670103093,
+      "mean_successful_start_gpu_pct": 0.0,
+      "max_swap_growth_bytes": 0,
+      "pressure_events": 0,
+      "median_queue_ms": 10
+    },
+    "resampling": {
+      "scope": "Synthetic CPU-only ABBA twice, four observations per mode, median; other GPU workload active. Work bytes are calculated live tensor-buffer capacities including output and excluding input, allocator overhead and filter coefficients, not process peak. Nine geometry cases bit-exact to old planar calculation. 8192 square is a resampling limit, not validated generation.",
+      "measurements": [
+        {
+          "source": "1664x2432",
+          "target": "3328x4864",
+          "baseline_ms": 5.9427705,
+          "candidate_ms": 4.576042,
+          "baseline_work_bytes": 13658112,
+          "candidate_work_bytes": 6196736
+        },
+        {
+          "source": "3456x2304",
+          "target": "6912x4608",
+          "baseline_ms": 12.4337295,
+          "candidate_ms": 9.805916499999999,
+          "baseline_work_bytes": 26873856,
+          "candidate_work_bytes": 12192768
+        },
+        {
+          "source": "4096x4096",
+          "target": "8192x8192",
+          "baseline_ms": 36.218125,
+          "candidate_ms": 23.409958,
+          "baseline_work_bytes": 56623104,
+          "candidate_work_bytes": 25690112
+        },
+        {
+          "source": "8192x8192",
+          "target": "4096x4096",
+          "baseline_ms": 59.101625,
+          "candidate_ms": 28.5905,
+          "baseline_work_bytes": 37748736,
+          "candidate_work_bytes": 6815744
+        }
+      ],
+      "actual_4mp_to_16mp": {
+        "elements": 1517568,
+        "seconds": 0.011516417,
+        "source": "1664x2432",
+        "target": "3328x4864",
+        "exact_elements": 1517568,
+        "sha256": "5d63e7787579ea397bc4ac5fe2a16e228179e12a9080834c5938efe3d58f772d"
+      },
+      "actual_check": "Independent scalar twofold bilinear reference, 1,517,568 equal FP32 values; CLI reported resize and write time."
+    },
+    "checks": {
+      "default_tests": 51,
+      "tuning_tests": 54,
+      "image_comparator_tests": 3,
+      "first_party_clippy_warnings": 0,
+      "dependencies_added": 0
+    },
+    "limitations": "Staged files are individually no-clobber, not a multi-file transaction or fsync guarantee. SIGKILL during file writing may leave a hidden temp file. BF16 full render and GUI generation/cancellation not repeated."
   }
 }

@@ -132,14 +132,18 @@ Separate session; no new speedup claim. Remaining full current BF16 / Q4 Low
 Memory, current GUI generation/cancellation, and final release approval.
 [Evidence](assets/independent-metal-v01-qa.json).
 
-## Current work: bounded latent I/O and low-memory qualification
+## Latent I/O and low-memory qualification
 
-Unify latent input validation and bounded streaming reads for resize,
-refinement and standalone decode. Stage output files in the destination
-folder; prevent partial PNG publication and accidental overwrite. Verify
-bad geometry, truncation/nonfinite input and output collisions without
-models. Run the current Q4 Low Memory 4MP full render and compare exact
-PNG and latent against the established reference.
+Bounded finite FP32 reads, complete-file no-clobber publication and direct
+patch-native bilinear resize implemented. Nine synthetic geometry cases
+bit-exact to prior arithmetic; actual 4MP → 16MP latent matches all
+1,517,568 independent reference values. 4MP → 16MP work buffers 13.03 →
+5.91 MiB, CPU paired medians 5.94 → 4.58 ms. Current Q4 Low Memory full
+4MP: 390.56 s request, 390.89 s wall, 1.711 GiB footprint, 0.815 GiB
+RSS, exact reference PNG/latent, concurrent workloads; no speedup claim.
+51 default / 54 tuning / 3 comparator tests pass, strict Clippy clean.
+Remaining: current full BF16, GUI generation/cancellation, release approval.
+[QA evidence](assets/independent-metal-v01-qa.json).
 
 ## Next performance work
 
