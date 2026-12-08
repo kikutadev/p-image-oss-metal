@@ -70,13 +70,15 @@ continues after release; arbitrary speed targets do not block it.
   DiT, and invoke unchanged MLX stages with external timing. No PyTorch,
   Diffusers or ComfyUI engine comparisons.
 - First paired result: 5.14 → 3.12 GiB physical footprint and 676.58 → 594.56 s elapsed; both outputs visually reviewed. Repeat under comparable load for stable speed estimates.
-- Add mrbizarro/Phosphene alongside Anionex. Original pinned 4df59c7
+- Phosphene and Anionex benchmarks completed alongside Metal. Original pinned 4df59c7
   loads the full resident DiT and expects interleaved QKV plus an adapter;
   its historical Q8+LoRA run is not a matched BF16 measurement.
   Use upstream low-memory revision 2601037, lossless QKV layout conversion
   and the upstream VAE converter, unchanged stage functions and StreamPolicy.
-  Measure 3456×2304, seed 173, eight forwards, wall, RSS, footprint and
-  image quality. Distinguish separate sessions until repeated.
+  Phosphene 3456×2304, seed 173, eight forwards: 591.22 s / 8.18 GiB
+  footprint / 8.03 GiB RSS; Metal 594.56 s / 3.12 GiB / 1.96 GiB.
+  Luma SSIM 0.912, visually close. All three are in the README graphs.
+  Distinguish separate sessions until repeated.
 - README: external MLX versus native Metal only. Never display our
   Rust/MLX comparisons there. Retain previous measurements in the
   benchmark document for engineering use.

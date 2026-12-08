@@ -132,7 +132,7 @@ requires further stage-wise comparison.
 
 ## External MLX baseline
 
-The primary external comparison is Anionex/h3-image-mlx at
+The two external MLX comparisons use the original publisher BF16 DiT. Anionex/h3-image-mlx is pinned at
 `31d2ad6b62c1b1f791e635faac114c2416ecf7c4`
 ([source](https://github.com/Anionex/h3-image-mlx/tree/31d2ad6b62c1b1f791e635faac114c2416ecf7c4)).
 Its experimental P-H3-Image support is documented for INT8; the
@@ -160,20 +160,25 @@ The script verifies publisher SHA-256 values before timing, measures
 the unchanged upstream stages separately and renders the same case
 with Metal. Both engines completed the full 3456×2304 render on December 8, 2026.
 
-| Metric | External h3-image-mlx | Native Metal | Reduction |
+| Backend | Peak physical footprint | Peak RSS | End-to-end elapsed |
 |---|---:|---:|---:|
-| Peak physical footprint | 5.14 GiB | 3.12 GiB | 39.3% |
-| Peak RSS | 5.08 GiB | 1.96 GiB | 61.3% |
-| End-to-end elapsed | 676.58 s | 594.56 s | 12.1% |
+| Phosphene / MLX | 8.18 GiB | 8.03 GiB | 591.22 s |
+| Anionex / MLX | 5.14 GiB | 5.08 GiB | 676.58 s |
+| Rust / Metal | 3.12 GiB | 1.96 GiB | 594.56 s |
 
 [Measurement record](../assets/external-mlx-bf16-benchmark.json).
-One sequential run per backend, same Mac and BF16 DiT weights, prompt,
-seed, dimensions and eight sigmas. MLX 0.32.5 uses the original BF16 VAE;
+One run per backend, same Mac and BF16 DiT weights, prompt,
+seed, dimensions and eight sigmas. Phosphene was measured in a separate
+session later that day (85% free memory before its run vs 87% before Metal).
+Metal used 61.8% less physical footprint and 75.5% less RSS than Phosphene,
+with 0.6% longer elapsed time; versus Anionex the reductions were 39.3%,
+61.3%, and 12.1%, respectively. Anionex MLX 0.32.5 uses the original BF16 VAE;
 Metal's BF16 preset uses half8 VAE arithmetic. Text and VAE checkpoint
 formats differ. These are engine-preset comparisons, not identical
 arithmetic. Physical footprint and RSS use the maximum of the three
-non-overlapping MLX stage processes versus the Metal process.
-The MLX VAE was the peak memory stage (5.14 GiB); its DiT peaked
+non-overlapping Anionex stage processes versus the single-process
+Phosphene and Metal runs.
+The Anionex VAE was the peak memory stage (5.14 GiB); its DiT peaked
 at 3.30 GiB. The measured reduction
 is a single-run result, not a stable throughput guarantee.
 
@@ -194,7 +199,20 @@ UPSTREAM_PYTHON scripts/compare-phosphene.py UPSTREAM_ROOT MODEL_ROOT PREPARED_D
 /usr/bin/time -l UPSTREAM_PYTHON scripts/compare-phosphene.py UPSTREAM_ROOT MODEL_ROOT PREPARED_DIR NEW_OUTPUT_DIR
 ```
 
-Matched Phosphene full render is pending. Compare alongside Anionex and Metal, not our own MLX implementation.
+The full render completed on December 8, 2026: 591.22 s external wall,
+8.18 GiB peak physical footprint, 8.03 GiB RSS, 538.44 s denoise and
+47.53 s decode including VAE load and PNG save. The 50 blocks streamed
+with three 0.718 GiB slots; no blocks were resident. The 52 QKV tensors
+were verified bit-exact after row permutation, and the converted VAE
+matches the upstream tensor SHA-256. No LoRA, quantization or upstream
+source edits were applied. The harness selects the upstream streaming
+policy and P-H3 functions; this is not the stock resident CLI.
+
+The generated image is visually close to Metal, with luma SSIM 0.912,
+PSNR 26.17 dB and mean absolute RGB error 5.59/255. Exact pixels are 2.87%;
+this is not bitwise parity or proof of equal perceptual quality. See the
+[raw benchmark data](../assets/external-mlx-bf16-benchmark.json) for all
+three measurements and image hashes. Layout preparation is excluded.
 
 ## BF16 8MP three-way comparison
 
@@ -202,8 +220,7 @@ Reproduce the historical 12 GiB partial-residency MLX profile, streamed
 MLX Fast and Metal BF16 with the original checkpoint and the observatory
 prompt. The historical 768×512 allocation results (14.686 GiB resident,
 1.585 GiB streamed) are MLX allocator measurements, not physical footprint.
-They must not be plotted against Metal process memory. The 8MP BF16
-Metal result above has no matched MLX BF16 result yet.
+They must not be plotted against Metal process memory. This is a separate internal experiment, not the external baseline above.
 
 ```sh
 scripts/compare-bf16.sh MLX_BIN METAL_BIN MODEL_DIR 3456 2304 173 NEW_OUTPUT_DIRECTORY

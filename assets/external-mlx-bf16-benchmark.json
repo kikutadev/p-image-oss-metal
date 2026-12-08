@@ -138,5 +138,74 @@
     87
   ],
   "host_free_percent_before_metal": 87,
-  "swap_used_mib_at_stage_boundaries": 1136.81
+  "swap_used_mib_at_stage_boundaries": 1136.81,
+  "phosphene": {
+    "upstream_revision": "26010372e81af2224da97e6ea27e6be3bcb6d957",
+    "harness_revision": "ce1a53f",
+    "exit_code": 0,
+    "artifact_present": true,
+    "elapsed_seconds": 591.22,
+    "peak_rss_bytes": 8620425216,
+    "peak_footprint_bytes": 8781536120,
+    "runtime": {
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "steps": 8,
+      "mlx": "0.32.5",
+      "text_seconds": 3.969828875269741,
+      "dit_load_seconds": 0.4854103750549257,
+      "stream_policy": {
+        "resident_blocks": [],
+        "resident_parts": [],
+        "resident_gb": null,
+        "prefetch": 1,
+        "workers": 4,
+        "nocache": true,
+        "pipeline": true
+      },
+      "denoise_seconds": 538.4358901251107,
+      "step_seconds": [
+        64.08795633306727,
+        67.61006941692904,
+        67.74887629086152,
+        67.86126124998555,
+        67.57265770807862,
+        67.26992299966514,
+        68.35058012511581,
+        67.81857883324847
+      ],
+      "decode_seconds": 47.53261237498373,
+      "elapsed_seconds": 590.7840637080371,
+      "peak_mlx_allocation_bytes": 8332658696
+    },
+    "preparation": {
+      "upstream": "26010372e81af2224da97e6ea27e6be3bcb6d957",
+      "source_dit_sha256": "822f43d454a6139b16c976ad8854ece1914f38800f28fbd117759ca973739026",
+      "interleaved_dit_sha256": "4a98bef1eea940fb389a22ab5af3dd5e05b48768a5533b359a4acf23be7b59b7",
+      "verified_qkv_tensors": 52,
+      "decoder_tensors_sha256": "bc1d55c887b72dbe85caa941bc3e74c419617e5708f965d4291b300e605e3e4b",
+      "decoder_source_sha256": "264964208bea153ca6366570b66d793c75b0fc64716fb6515a41b54e3dce6bf1"
+    },
+    "image_comparison_to_metal": {
+      "exact_pixels_percent": 2.868162555459105,
+      "height": 2304,
+      "luma_ssim": 0.9123854417349078,
+      "max_channel_error": 243,
+      "p95_channel_error": 23,
+      "p99_channel_error": 58,
+      "pixels": 7962624,
+      "psnr_db": 26.17050891804924,
+      "region_xywh": null,
+      "rgb_mae": 5.585719272105946,
+      "rgb_rmse": 12.531836916256172,
+      "width": 3456,
+      "within_2_rgb_levels_percent": 41.65131996688529
+    },
+    "image_sha256": "89d5cbb93c835ee192be9b3789e0b1b72fa8e6492a777d826bac440d8f4a2a28",
+    "host_free_percent_before_render": 85,
+    "swap_used_mib_before_render": 1360.25,
+    "measurement": "macOS /usr/bin/time -l; single process, cold generation; excludes checkpoint layout preparation; separate session from the Anionex/Metal pair",
+    "visual_review": "Observatory composition and details closely match Metal; visible small differences; no exact parity or equivalent-quality claim."
+  }
 }
