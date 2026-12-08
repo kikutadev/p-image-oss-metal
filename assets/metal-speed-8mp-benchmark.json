@@ -1,0 +1,536 @@
+{
+  "date": "2026-12-08",
+  "machine": "M1 Max / 32 GiB",
+  "resolution": [
+    3456,
+    2304
+  ],
+  "seed": 173,
+  "steps": 8,
+  "harness_revision": "f0382d0",
+  "external_reference": "external-mlx-bf16-benchmark.json",
+  "measurement": "macOS /usr/bin/time -l, one run per configuration, sequential; external engines measured in separate sessions",
+  "visual_review": "BF16 and BF16 Speed PNG bytes identical. Q4 Fast and Q4 Low Memory PNG bytes identical. Q4 and BF16 Reuse change composition/details but all depict coherent observatory scene. SSIM measures reference fidelity, not aesthetic quality.",
+  "runs": {
+    "bf16": {
+      "configuration": "bf16",
+      "options": [
+        "--preset",
+        "bf16"
+      ],
+      "binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+      "reference_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "exit_code": 0,
+      "artifact_present": true,
+      "elapsed_seconds": 615.18,
+      "peak_rss_bytes": 2079293440,
+      "peak_footprint_bytes": 3351827232,
+      "render": {
+        "condition_seconds": 2.872751166,
+        "decode_seconds": 47.300277166,
+        "denoise_seconds": 564.757952833,
+        "evaluated_layers": 400,
+        "height": 2304,
+        "max_rss_bytes": 2079293440,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 1053294592,
+            "peak_footprint_bytes": 971703880
+          },
+          "decode": {
+            "max_rss_bytes": 2079293440,
+            "peak_footprint_bytes": 3351827232
+          },
+          "denoise": {
+            "max_rss_bytes": 2079293440,
+            "peak_footprint_bytes": 3351827232
+          }
+        },
+        "peak_footprint_bytes": 3351827232,
+        "prepare_seconds": 0.249662083,
+        "q4_cpu_mode": null,
+        "q4_prefetch": false,
+        "request_seconds": 615.158682625,
+        "resident_blocks": 0,
+        "residual_head_relative_l2": null,
+        "residual_reuse_requested": null,
+        "residual_reuse_step": null,
+        "seed": 173,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          66.571402208,
+          69.811823542,
+          70.703888292,
+          71.221060875,
+          71.514348417,
+          73.096400292,
+          70.815611375,
+          70.74891925
+        ],
+        "tokens": 215,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 216,
+        "width": 3456
+      },
+      "image_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "quality_vs_bf16": {
+        "exact_pixels_percent": 100.0,
+        "height": 2304,
+        "luma_ssim": 1.0,
+        "max_channel_error": 0,
+        "p95_channel_error": 0,
+        "p99_channel_error": 0,
+        "pixels": 7962624,
+        "psnr_db": null,
+        "region_xywh": null,
+        "rgb_mae": 0.0,
+        "rgb_rmse": 0.0,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 100.0
+      },
+      "qualified_render": true,
+      "host_memory_free_percent": [
+        84,
+        84
+      ],
+      "host_swap_used_mib": [
+        1287.25,
+        1271.25
+      ]
+    },
+    "bf16-speed": {
+      "configuration": "bf16-speed",
+      "options": [
+        "--model",
+        "bf16",
+        "--profile",
+        "fast",
+        "--resident-blocks",
+        "4",
+        "--vae-precision",
+        "half8",
+        "--vae-batch",
+        "16",
+        "--vae-overlap",
+        "64"
+      ],
+      "binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+      "reference_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "exit_code": 0,
+      "artifact_present": true,
+      "elapsed_seconds": 576.41,
+      "peak_rss_bytes": 5157093376,
+      "peak_footprint_bytes": 6435380304,
+      "render": {
+        "condition_seconds": 2.8939197500000002,
+        "decode_seconds": 42.078451167,
+        "denoise_seconds": 531.193577625,
+        "evaluated_layers": 400,
+        "height": 2304,
+        "max_rss_bytes": 5157093376,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 1054490624,
+            "peak_footprint_bytes": 972916272
+          },
+          "decode": {
+            "max_rss_bytes": 5157093376,
+            "peak_footprint_bytes": 6435380304
+          },
+          "denoise": {
+            "max_rss_bytes": 5157093376,
+            "peak_footprint_bytes": 6435380304
+          }
+        },
+        "peak_footprint_bytes": 6435380304,
+        "prepare_seconds": 1.074904458,
+        "q4_cpu_mode": null,
+        "q4_prefetch": false,
+        "request_seconds": 576.393009833,
+        "resident_blocks": 4,
+        "residual_head_relative_l2": null,
+        "residual_reuse_requested": null,
+        "residual_reuse_step": null,
+        "seed": 173,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          66.383694666,
+          66.270652167,
+          66.264385084,
+          66.23996025,
+          66.24974275,
+          66.223006833,
+          66.263804792,
+          66.17476675
+        ],
+        "tokens": 215,
+        "vae_batch": 16,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 216,
+        "width": 3456
+      },
+      "image_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "quality_vs_bf16": {
+        "exact_pixels_percent": 100.0,
+        "height": 2304,
+        "luma_ssim": 1.0,
+        "max_channel_error": 0,
+        "p95_channel_error": 0,
+        "p99_channel_error": 0,
+        "pixels": 7962624,
+        "psnr_db": null,
+        "region_xywh": null,
+        "rgb_mae": 0.0,
+        "rgb_rmse": 0.0,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 100.0
+      },
+      "qualified_render": true,
+      "host_memory_free_percent": [
+        84,
+        85
+      ],
+      "host_swap_used_mib": [
+        1295.25,
+        1287.25
+      ]
+    },
+    "bf16-reuse": {
+      "configuration": "bf16-reuse",
+      "options": [
+        "--preset",
+        "bf16-reuse"
+      ],
+      "binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+      "reference_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "exit_code": 0,
+      "artifact_present": true,
+      "elapsed_seconds": 528.57,
+      "peak_rss_bytes": 2237120512,
+      "peak_footprint_bytes": 3523122000,
+      "render": {
+        "condition_seconds": 3.033343708,
+        "decode_seconds": 45.615323792,
+        "denoise_seconds": 479.672021417,
+        "evaluated_layers": 358,
+        "height": 2304,
+        "max_rss_bytes": 2237120512,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 1052377088,
+            "peak_footprint_bytes": 972850736
+          },
+          "decode": {
+            "max_rss_bytes": 2237120512,
+            "peak_footprint_bytes": 3523122000
+          },
+          "denoise": {
+            "max_rss_bytes": 2237120512,
+            "peak_footprint_bytes": 3523122000
+          }
+        },
+        "peak_footprint_bytes": 3523122000,
+        "prepare_seconds": 0.264239583,
+        "q4_cpu_mode": null,
+        "q4_prefetch": false,
+        "request_seconds": 528.55572725,
+        "resident_blocks": 0,
+        "residual_head_relative_l2": 0.0736430635484988,
+        "residual_reuse_requested": 3,
+        "residual_reuse_step": 3,
+        "seed": 173,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          66.302074958,
+          66.496725042,
+          10.895319334,
+          66.358258792,
+          66.446249209,
+          66.44369675,
+          68.011342833,
+          68.429222625
+        ],
+        "tokens": 215,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 216,
+        "width": 3456
+      },
+      "image_sha256": "43d31384c17aee3a2e527bcc3a3567ecb0202f3a723cb6e835f38500c3441742",
+      "quality_vs_bf16": {
+        "exact_pixels_percent": 0.11183499308770577,
+        "height": 2304,
+        "luma_ssim": 0.7280399980976413,
+        "max_channel_error": 242,
+        "p95_channel_error": 87,
+        "p99_channel_error": 134,
+        "pixels": 7962624,
+        "psnr_db": 17.17486659218823,
+        "region_xywh": null,
+        "rgb_mae": 20.804035997848615,
+        "rgb_rmse": 35.30180005475584,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 4.461845743312757
+      },
+      "qualified_render": true,
+      "host_memory_free_percent": [
+        85,
+        84
+      ],
+      "host_swap_used_mib": [
+        1287.25,
+        1287.25
+      ]
+    },
+    "q4-fast": {
+      "configuration": "q4-fast",
+      "options": [
+        "--preset",
+        "q4-fast"
+      ],
+      "binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+      "reference_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "exit_code": 0,
+      "artifact_present": true,
+      "elapsed_seconds": 448.94,
+      "peak_rss_bytes": 2313633792,
+      "peak_footprint_bytes": 3054930032,
+      "render": {
+        "condition_seconds": 2.559096125,
+        "decode_seconds": 45.2058945,
+        "denoise_seconds": 400.913877375,
+        "evaluated_layers": 400,
+        "height": 2304,
+        "max_rss_bytes": 2313633792,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 690651136,
+            "peak_footprint_bytes": 1059767712
+          },
+          "decode": {
+            "max_rss_bytes": 2313633792,
+            "peak_footprint_bytes": 3054930032
+          },
+          "denoise": {
+            "max_rss_bytes": 2313633792,
+            "peak_footprint_bytes": 3027441304
+          }
+        },
+        "peak_footprint_bytes": 3054930032,
+        "prepare_seconds": 0.153402708,
+        "q4_cpu_mode": 5,
+        "q4_prefetch": false,
+        "request_seconds": 448.9049225,
+        "resident_blocks": 0,
+        "residual_head_relative_l2": null,
+        "residual_reuse_requested": null,
+        "residual_reuse_step": null,
+        "seed": 173,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          51.032485667,
+          51.345862667,
+          50.1645315,
+          50.118376666,
+          49.401869792,
+          49.40574425,
+          49.3698505,
+          49.91132425
+        ],
+        "tokens": 215,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 216,
+        "width": 3456
+      },
+      "image_sha256": "2680140316ecfd4a5b52b8b0335983babdf635af346b06f82d236f6381fc2612",
+      "quality_vs_bf16": {
+        "exact_pixels_percent": 0.005224408436213992,
+        "height": 2304,
+        "luma_ssim": 0.5920180028671436,
+        "max_channel_error": 252,
+        "p95_channel_error": 125,
+        "p99_channel_error": 170,
+        "pixels": 7962624,
+        "psnr_db": 13.027634252236993,
+        "region_xywh": null,
+        "rgb_mae": 39.835868469154555,
+        "rgb_rmse": 56.90605349859476,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 0.4277358820408951
+      },
+      "qualified_render": true,
+      "host_memory_free_percent": [
+        84,
+        84
+      ],
+      "host_swap_used_mib": [
+        1295.25,
+        1295.25
+      ]
+    },
+    "q4-low-memory": {
+      "configuration": "q4-low-memory",
+      "options": [
+        "--preset",
+        "q4-low-memory"
+      ],
+      "binary_sha256": "2043493a058d70ae3c34a2a390d551f65a2ff8b752843b65699320a78180d7bc",
+      "reference_sha256": "2edeb97b9260c8dfba6ccfce94361dce480277dfa245215d89e50a0565e44a0b",
+      "width": 3456,
+      "height": 2304,
+      "seed": 173,
+      "exit_code": 0,
+      "artifact_present": true,
+      "elapsed_seconds": 611.17,
+      "peak_rss_bytes": 972193792,
+      "peak_footprint_bytes": 2570801832,
+      "render": {
+        "condition_seconds": 2.818199292,
+        "decode_seconds": 45.367700917,
+        "denoise_seconds": 562.697266875,
+        "evaluated_layers": 400,
+        "height": 2304,
+        "max_rss_bytes": 972193792,
+        "memory_high_water_by_stage": {
+          "condition": {
+            "max_rss_bytes": 690552832,
+            "peak_footprint_bytes": 1059947888
+          },
+          "decode": {
+            "max_rss_bytes": 972193792,
+            "peak_footprint_bytes": 2570801832
+          },
+          "denoise": {
+            "max_rss_bytes": 972193792,
+            "peak_footprint_bytes": 2570801832
+          }
+        },
+        "peak_footprint_bytes": 2570801832,
+        "prepare_seconds": 0.138059167,
+        "q4_cpu_mode": null,
+        "q4_prefetch": true,
+        "request_seconds": 611.125071417,
+        "resident_blocks": 0,
+        "residual_head_relative_l2": null,
+        "residual_reuse_requested": null,
+        "residual_reuse_step": null,
+        "seed": 173,
+        "sigmas": [
+          1.0,
+          0.984753,
+          0.967905,
+          0.951688,
+          0.925372,
+          0.881923,
+          0.810083,
+          0.528718,
+          0.0
+        ],
+        "steps": 8,
+        "steps_seconds": [
+          72.06697525,
+          70.225435333,
+          69.976763292,
+          70.309119875,
+          69.962226708,
+          69.96231425,
+          70.034111041,
+          70.005336625
+        ],
+        "tokens": 215,
+        "vae_batch": 4,
+        "vae_overlap": 64,
+        "vae_precision": "half8",
+        "vae_tiles": 216,
+        "width": 3456
+      },
+      "image_sha256": "2680140316ecfd4a5b52b8b0335983babdf635af346b06f82d236f6381fc2612",
+      "quality_vs_bf16": {
+        "exact_pixels_percent": 0.005224408436213992,
+        "height": 2304,
+        "luma_ssim": 0.5920180028671436,
+        "max_channel_error": 252,
+        "p95_channel_error": 125,
+        "p99_channel_error": 170,
+        "pixels": 7962624,
+        "psnr_db": 13.027634252236993,
+        "region_xywh": null,
+        "rgb_mae": 39.835868469154555,
+        "rgb_rmse": 56.90605349859476,
+        "width": 3456,
+        "within_2_rgb_levels_percent": 0.4277358820408951
+      },
+      "qualified_render": true,
+      "host_memory_free_percent": [
+        84,
+        84
+      ],
+      "host_swap_used_mib": [
+        1271.25,
+        1271.25
+      ]
+    }
+  }
+}

@@ -214,6 +214,38 @@ this is not bitwise parity or proof of equal perceptual quality. See the
 [raw benchmark data](../assets/external-mlx-bf16-benchmark.json) for all
 three measurements and image hashes. Layout preparation is excluded.
 
+## Native Metal speed and memory profiles
+
+Same 3456×2304 prompt, seed 173 and eight steps as the external comparison.
+The five Metal runs used the identical pinned executable as the earlier
+BF16 benchmark, sequentially on December 8, 2026. External MLX timings
+are from separate sessions; the README plots the new Metal measurements
+alongside those earlier external runs.
+
+| Configuration | Wall time | Peak physical footprint | Peak RSS | SSIM vs Metal BF16 |
+|---|---:|---:|---:|---:|
+| BF16 | 615.18 s | 3.12 GiB | 1.94 GiB | 1.000 |
+| BF16 Speed (custom) | 576.41 s | 5.99 GiB | 4.80 GiB | 1.000 |
+| BF16 Reuse (experimental) | 528.57 s | 3.28 GiB | 2.08 GiB | 0.728 |
+| Q4 Fast | 448.94 s | 2.85 GiB | 2.15 GiB | 0.592 |
+| Q4 Low Memory | 611.17 s | 2.39 GiB | 0.91 GiB | 0.592 |
+
+[Raw results and settings](../assets/metal-speed-8mp-benchmark.json).
+BF16 Speed uses four resident blocks and VAE batch16; it produces a
+byte-identical PNG but saves only 6.3% elapsed time at 1.92× footprint.
+The two Q4 presets produce byte-identical PNGs; Fast saves 26.5% time
+relative to Low Memory, at higher RSS. Reuse skips 42 blocks and changes
+image details. Q4 changes composition relative to BF16. All outputs
+depict coherent scenes, but SSIM is fidelity, not aesthetic quality.
+Each setting has one observation; boundary memory availability was
+84–85%, with no swap growth. Six-step generation remains research-only.
+
+Reproduce with the original Metal BF16 reference image:
+
+```sh
+python3 scripts/compare-metal-presets.py METAL_BIN MODEL_ROOT BF16_PNG IMAGE_COMPARE_BIN q4-fast NEW_OUTPUT_DIR
+```
+
 ## BF16 8MP three-way comparison
 
 Reproduce the historical 12 GiB partial-residency MLX profile, streamed

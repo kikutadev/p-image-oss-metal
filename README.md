@@ -4,11 +4,13 @@ Native Rust / Metal image generation on Apple silicon.
 
 [日本語](README.ja.md) · [Install](#install)
 
-M1 Max · 32 GiB · 3456 × 2304 · BF16 DiT · 8 steps
+M1 Max · 32 GiB · 3456 × 2304 · 8 steps
 
 [![External MLX peak footprint comparison](assets/readme-hero.svg)](docs/benchmarks.md#external-mlx-baseline)
 
 [![External MLX generation time comparison](assets/readme-mlx.en.svg)](docs/benchmarks.md#external-mlx-baseline)
+
+BF16 Speed preserves the original Metal BF16 image exactly. Q4 and experimental Reuse change the output. [Settings and measurements](docs/benchmarks.md#native-metal-speed-and-memory-profiles).
 
 ## Metal kernels
 
