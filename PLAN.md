@@ -77,6 +77,16 @@ continues after release; arbitrary speed targets do not block it.
 - Remaining: latest full BF16/Q4 Low Memory and 8MP Q4/BF16 checks,
   current GUI/refinement QA, release audit. No Python or new model copy.
 
+## Current work: shader source boundaries
+
+Split shared Metal types, matrix multiplication, preparation, production
+entries and experimental entries into focused source units. Preserve
+byte-identical assembled shader source in default and tuning builds;
+centralize compilation entry points for tests. Resolve default-build
+Clippy findings without changing numerical operations. Review existing
+MLX Steel GEMM/Attention source organization; no external dependency.
+Qualify both builds and actual reference output before promotion.
+
 ## Next performance work
 
 Prioritize reductions in intermediate memory traffic and major DiT
