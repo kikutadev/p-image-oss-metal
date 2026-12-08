@@ -219,8 +219,10 @@ three measurements and image hashes. Layout preparation is excluded.
 Same 3456×2304 prompt, seed 173 and eight steps as the external comparison.
 The five Metal runs used the identical pinned executable as the earlier
 BF16 benchmark, sequentially on December 8, 2026. External MLX timings
-are from separate sessions; the README plots the new Metal measurements
-alongside those earlier external runs.
+are from separate sessions. The README separates Q4 and BF16, with
+independent bar scales for each precision. The matched external Q4
+comparison and documented Anionex INT8 configuration are in progress.
+Do not attribute cross-precision differences to the runtime alone.
 
 | Configuration | Wall time | Peak physical footprint | Peak RSS | SSIM vs Metal BF16 |
 |---|---:|---:|---:|---:|

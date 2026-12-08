@@ -1,35 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="852" viewBox="0 0 640 568" role="img" aria-label="ピーク物理メモリ: Phosphene / BF16 8.18 GiB, Anionex / BF16 5.14 GiB, Metal BF16 3.12 GiB, Metal BF16 Speed 5.99 GiB, Metal BF16 Reuse* 3.28 GiB, Metal Q4 Fast 2.85 GiB, Metal Q4 Low Memory 2.39 GiB">
-<rect width="640" height="568" rx="12" fill="#111b26"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 640 640" role="img" aria-label="ピーク物理メモリ: Q4: Metal Q4 Fast 2.85 GiB, Metal Q4 Low Memory 2.39 GiB; BF16: Phosphene / MLX 8.18 GiB, Anionex / MLX 5.14 GiB, Metal BF16 3.12 GiB, Metal BF16 Speed 5.99 GiB, Metal BF16 Reuse* 3.28 GiB">
+<rect width="640" height="640" rx="12" fill="#111b26"/>
 <g font-family="Arial, Hiragino Sans, sans-serif">
 <text x="30" y="40" font-size="28" font-weight="700" fill="#f1f6fc">ピーク物理メモリ</text>
-<text x="30" y="85" font-size="23" font-weight="600" fill="#f1f6fc">Phosphene / BF16</text>
-<text x="610" y="85" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">8.18 GiB</text>
-<rect x="30" y="94" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="94" width="580.000" height="13" rx="4" fill="#a2b3c4"/>
-<text x="30" y="150" font-size="23" font-weight="600" fill="#f1f6fc">Anionex / BF16</text>
-<text x="610" y="150" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">5.14 GiB</text>
-<rect x="30" y="159" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="159" width="364.870" height="13" rx="4" fill="#a2b3c4"/>
-<text x="30" y="225" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16</text>
-<text x="610" y="225" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">3.12 GiB</text>
-<rect x="30" y="234" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="234" width="221.380" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="290" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Speed</text>
-<text x="610" y="290" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">5.99 GiB</text>
-<rect x="30" y="299" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="299" width="425.042" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="355" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Reuse*</text>
-<text x="610" y="355" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">3.28 GiB</text>
-<rect x="30" y="364" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="364" width="232.694" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="420" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Fast</text>
-<text x="610" y="420" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">2.85 GiB</text>
-<rect x="30" y="429" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="429" width="201.771" height="13" rx="4" fill="#86e3ca"/>
-<text x="30" y="485" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Low Memory</text>
-<text x="610" y="485" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">2.39 GiB</text>
-<rect x="30" y="494" width="580" height="13" rx="4" fill="#304151"/>
-<rect x="30" y="494" width="169.795" height="13" rx="4" fill="#86e3ca"/>
-<path d="M30 179 H610" stroke="#465563" stroke-width="1"/>
-<text x="30" y="550" font-size="16" fill="#a2b3c4">* 演算再利用（実験的）</text>
+<text x="30" y="77" font-size="20" font-weight="700" fill="#a2b3c4">Q4 · 4bit量子化</text>
+<text x="30" y="112" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Fast</text>
+<text x="610" y="112" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">2.85 GiB</text>
+<rect x="30" y="120" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="120" width="580.000" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="171" font-size="23" font-weight="600" fill="#f1f6fc">Metal Q4 Low Memory</text>
+<text x="610" y="171" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">2.39 GiB</text>
+<rect x="30" y="179" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="179" width="488.085" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="248" font-size="20" font-weight="700" fill="#a2b3c4">BF16 · 非量子化</text>
+<text x="30" y="283" font-size="23" font-weight="600" fill="#f1f6fc">Phosphene / MLX</text>
+<text x="610" y="283" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">8.18 GiB</text>
+<rect x="30" y="291" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="291" width="580.000" height="13" rx="4" fill="#a2b3c4"/>
+<text x="30" y="342" font-size="23" font-weight="600" fill="#f1f6fc">Anionex / MLX</text>
+<text x="610" y="342" text-anchor="end" font-size="25" font-weight="700" fill="#a2b3c4">5.14 GiB</text>
+<rect x="30" y="350" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="350" width="364.870" height="13" rx="4" fill="#a2b3c4"/>
+<text x="30" y="401" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16</text>
+<text x="610" y="401" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">3.12 GiB</text>
+<rect x="30" y="409" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="409" width="221.380" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="460" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Speed</text>
+<text x="610" y="460" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">5.99 GiB</text>
+<rect x="30" y="468" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="468" width="425.042" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="519" font-size="23" font-weight="600" fill="#f1f6fc">Metal BF16 Reuse*</text>
+<text x="610" y="519" text-anchor="end" font-size="25" font-weight="700" fill="#86e3ca">3.28 GiB</text>
+<rect x="30" y="527" width="580" height="13" rx="4" fill="#304151"/>
+<rect x="30" y="527" width="232.694" height="13" rx="4" fill="#86e3ca"/>
+<text x="30" y="619" font-size="16" fill="#a2b3c4">各精度で別スケール · * 実験的な演算再利用</text>
 </g></svg>
