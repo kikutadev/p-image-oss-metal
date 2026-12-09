@@ -16,6 +16,10 @@ no bundled weights or generated artwork. Stay on main, keep visibility
 private until explicit publication approval (received 2026-12-09). Further performance work
 continues after release; arbitrary speed targets do not block it.
 
+## Request-oriented inference
+
+Implement a bounded explicit render batch using the same single-request rendering path, packed conditioning, one mapped checkpoint and one Metal runtime. Preserve independent prompts, seeds, geometry, sigma schedules, PNG/latent results and per-request completion. Validate all requests before GPU initialization, reject collisions, publish completed outputs independently, and report logical completed work only after success. No implicit argv fusion, idle worker or claim of denoiser weight sharing. Compare real refinement/full render artifacts and latency/footprint against separate invocations through the common runtime. The host scheduler retains the GPU lease until the batch exits.
+
 ## Release gates
 
 1. **Source quality and architecture.** Separate production execution,
