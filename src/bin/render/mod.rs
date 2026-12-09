@@ -503,7 +503,7 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
 }
 
 mod batch;
-pub(super) use batch::run as render_batch;
+pub(super) use batch::{run as render_batch, session as render_session};
 
 pub(super) fn decode(args: &[String]) -> Result<()> {
     ensure!(

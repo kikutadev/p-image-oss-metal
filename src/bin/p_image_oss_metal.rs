@@ -143,6 +143,7 @@ fn main() -> Result<()> {
         Some("condition") => render::condition(&args),
         Some("condition-batch") => render::condition_batch(&args),
         Some("render-batch") => render::render_batch(&args),
+        Some("render-session") => render::render_session(&args),
         Some("render" | "refine-latent" | "upscale-latent") => render::render(&args, publication),
         Some("decode") => render::decode(&args),
         _ => diagnostics::run(&args),

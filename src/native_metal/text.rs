@@ -135,9 +135,15 @@ impl Runtime {
     /// Load the tokenizer once for independent requests, before allocating
     /// a Metal runtime. Limit total tokens rather than just request count.
     pub fn tokenize_text_batch(root: &Path, prompts: &[&str]) -> Result<Vec<Vec<u32>>> {
+        let tok = Self::text_tokenizer(root)?;
+        Self::tokenize_with(&tok, prompts)
+    }
+    pub fn text_tokenizer(root: &Path) -> Result<tokenizers::Tokenizer> {
+        tokenizers::Tokenizer::from_file(root.join("tokenizer/tokenizer.json"))
+            .map_err(|e| anyhow::anyhow!("{e}"))
+    }
+    pub fn tokenize_with(tok: &tokenizers::Tokenizer, prompts: &[&str]) -> Result<Vec<Vec<u32>>> {
         ensure!((1..=8).contains(&prompts.len()), "expected 1–8 prompts");
-        let tok = tokenizers::Tokenizer::from_file(root.join("tokenizer/tokenizer.json"))
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
         let mut total = 0usize;
         let mut result = Vec::with_capacity(prompts.len());
         for prompt in prompts {

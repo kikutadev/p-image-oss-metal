@@ -129,3 +129,107 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
         Ok(())
     })
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Mailbox {
+    index: usize,
+    payload: Entry,
+}
+
+fn next_request(dir: &Path, index: usize, idle_ms: u64) -> Result<Option<Entry>> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(idle_ms + 2000);
+    let path = dir.join("session-request.json");
+    loop {
+        match File::open(&path) {
+            Ok(file) => {
+                ensure!(file.metadata()?.is_file(), "invalid session mailbox");
+                let mut raw = Vec::new();
+                file.take(65537).read_to_end(&mut raw)?;
+                std::fs::remove_file(&path)?;
+                ensure!(raw.len() <= 65536, "session mailbox exceeds 64 KiB");
+                let item: Mailbox = serde_json::from_slice(&raw)?;
+                ensure!(item.index == index, "unexpected session index");
+                return Ok(Some(item.payload));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+        if dir.join("session-close.json").exists() || std::time::Instant::now() >= deadline {
+            return Ok(None);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
+/// A session owns one tokenizer, mapped checkpoint and Metal runtime. The
+/// broker holds the whole-job lease; no GPU state remains after worker exit.
+pub(crate) fn session(args: &[String]) -> Result<()> {
+    ensure!(args.len() == 3, "usage: render-session ROOT CHECKPOINT");
+    let start = std::time::Instant::now();
+    let dir = std::path::PathBuf::from(
+        std::env::var_os("AI_RUNTIME_SESSION_DIR").context("resident broker session required")?,
+    );
+    let capacity: usize = std::env::var("AI_RUNTIME_SESSION_CAPACITY")?.parse()?;
+    let idle_ms: u64 = std::env::var("AI_RUNTIME_SESSION_IDLE_MS")?.parse()?;
+    ensure!(
+        (1..=128).contains(&capacity) && (1000..=30000).contains(&idle_ms),
+        "invalid session limits"
+    );
+    let root = Path::new(&args[1]);
+    let mut progress = RequestProgress::new(capacity, start);
+    let Some(first) = next_request(&dir, 0, idle_ms)? else {
+        anyhow::bail!("missing initial session request")
+    };
+    // Validate input before allocating the Metal execution context.
+    let first_request = first.parse(&args[1], &args[2])?;
+    let tokenizer = Runtime::text_tokenizer(root)?;
+    let first_ids = Runtime::tokenize_with(&tokenizer, &[&first.prompt])?.remove(0);
+    first_request.validate_tokens(first_ids.len())?;
+    objc::rc::autoreleasepool(|| -> Result<()> {
+        let gpu = Runtime::new()?;
+        let checkpoint = Checkpoint::open(Path::new(&args[2]))?;
+        let mut current = Some((first_request, first_ids));
+        let mut tokens = 0usize;
+        let mut count = 0usize;
+        for index in 0..capacity {
+            let (request, ids) = match current.take() {
+                Some(first) => first,
+                None => {
+                    let Some(entry) = next_request(&dir, index, idle_ms)? else {
+                        break;
+                    };
+                    let req = entry.parse(&args[1], &args[2])?;
+                    let ids = Runtime::tokenize_with(&tokenizer, &[&entry.prompt])?.remove(0);
+                    req.validate_tokens(ids.len())?;
+                    (req, ids)
+                }
+            };
+            let request_start = std::time::Instant::now();
+            let (rgb, mut metrics) = objc::rc::autoreleasepool(|| {
+                let initial = request.load_initial()?;
+                let condition_start = std::time::Instant::now();
+                let cond = gpu.condition_text(root, &ids, |_| {})?;
+                let (video, metrics) = denoise_render(
+                    &gpu,
+                    &checkpoint,
+                    &request,
+                    &cond,
+                    initial,
+                    condition_start.elapsed().as_secs_f64(),
+                )?;
+                drop(cond);
+                decode_render(&gpu, root, &request, video, metrics)
+            })
+            .with_context(|| format!("session request {index}"))?;
+            metrics["session_request_index"] = index.into();
+            finish_render(&request, rgb, metrics, request_start, None)?;
+            count += 1;
+            tokens += ids.len();
+            progress.complete(index);
+        }
+        if count > 0 {
+            report_allocation(&gpu, Some((count, tokens)));
+        }
+        Ok(())
+    })
+}
