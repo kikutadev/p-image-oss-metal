@@ -1,0 +1,131 @@
+//! Explicit independent render requests sharing the conditioning and execution context.
+use super::*;
+use anyhow::Context;
+use serde::Deserialize;
+use std::{collections::BTreeSet, fs::File, io::Read};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    prompt: String,
+    width: u32,
+    height: u32,
+    seed: u64,
+    output: String,
+    latent_output: Option<String>,
+    refinement: Option<Refinement>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refinement {
+    input: String,
+    steps: usize,
+}
+
+impl Entry {
+    fn parse(&self, root: &str, checkpoint: &str) -> Result<RenderRequest> {
+        let mut args = vec![
+            if self.refinement.is_some() {
+                "refine-latent"
+            } else {
+                "render"
+            }
+            .into(),
+            root.into(),
+            checkpoint.into(),
+            self.prompt.clone(),
+            self.width.to_string(),
+            self.height.to_string(),
+            self.seed.to_string(),
+            self.output.clone(),
+        ];
+        if let Some(refine) = &self.refinement {
+            args.extend([refine.input.clone(), refine.steps.to_string()]);
+        }
+        if let Some(latent) = &self.latent_output {
+            args.push(latent.clone());
+        }
+        RenderRequest::parse(&args)
+    }
+}
+
+fn parse_manifest(path: &Path) -> Result<Vec<Entry>> {
+    let file = File::open(path)?;
+    let m = file.metadata()?;
+    ensure!(
+        m.is_file() && m.len() <= 65536,
+        "expected a manifest file of at most 64 KiB"
+    );
+    let mut raw = Vec::new();
+    file.take(65537).read_to_end(&mut raw)?;
+    ensure!(raw.len() <= 65536, "manifest exceeds 64 KiB");
+    let entries: Vec<Entry> = serde_json::from_slice(&raw)?;
+    ensure!(
+        (1..=8).contains(&entries.len()),
+        "expected 1–8 render requests"
+    );
+    Ok(entries)
+}
+
+pub(crate) fn run(args: &[String]) -> Result<()> {
+    ensure!(
+        args.len() == 4,
+        "usage: p-image-oss-metal render-batch ROOT CHECKPOINT MANIFEST.json"
+    );
+    let start = std::time::Instant::now();
+    let root = Path::new(&args[1]);
+    let entries = parse_manifest(Path::new(&args[3]))?;
+    let requests = entries
+        .iter()
+        .map(|e| e.parse(&args[1], &args[2]))
+        .collect::<Result<Vec<_>>>()?;
+    let mut paths = BTreeSet::new();
+    for r in &requests {
+        for p in std::iter::once(&r.output).chain(r.latent_output.as_ref()) {
+            ensure!(paths.insert(p), "duplicate batch output");
+        }
+    }
+    let prompts = entries
+        .iter()
+        .map(|e| e.prompt.as_str())
+        .collect::<Vec<_>>();
+    let ids = Runtime::tokenize_text_batch(root, &prompts)?;
+    for (r, ids) in requests.iter().zip(&ids) {
+        r.validate_tokens(ids.len())?;
+    }
+    let tokens = ids.iter().map(Vec::len).sum::<usize>();
+    let mut progress = RequestProgress::new(requests.len(), start);
+    objc::rc::autoreleasepool(|| -> Result<()> {
+        let gpu = Runtime::new()?;
+        let checkpoint = Checkpoint::open(Path::new(&args[2]))?;
+        let sequences = ids.iter().map(Vec::as_slice).collect::<Vec<_>>();
+        let condition_start = std::time::Instant::now();
+        let cond = objc::rc::autoreleasepool(|| gpu.condition_packed(root, &sequences, |_| {}))?;
+        let condition_seconds = condition_start.elapsed().as_secs_f64();
+        ensure!(cond.len() == tokens * 5120, "unexpected conditioning shape");
+        let mut offset = 0;
+        for (i, (r, ids)) in requests.iter().zip(&ids).enumerate() {
+            let end = offset + ids.len() * 5120;
+            let (rgb, mut metrics) = objc::rc::autoreleasepool(|| {
+                let (video, metrics) = denoise_render(
+                    &gpu,
+                    &checkpoint,
+                    r,
+                    &cond[offset..end],
+                    r.load_initial()?,
+                    0.,
+                )?;
+                decode_render(&gpu, root, r, video, metrics)
+            })
+            .with_context(|| format!("render request {i}"))?;
+            metrics["batch_request_index"] = i.into();
+            metrics["shared_condition_seconds"] = condition_seconds.into();
+            finish_render(r, rgb, metrics, start, None)?;
+            progress.complete(i);
+            offset = end;
+        }
+        report_allocation(&gpu, Some((requests.len(), tokens)));
+        Ok(())
+    })
+}

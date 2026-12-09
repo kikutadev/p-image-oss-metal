@@ -62,3 +62,51 @@ fn latent_commands_validate_before_inference() -> anyhow::Result<()> {
     assert_eq!(fs::read_dir(dir.path())?.count(), 2);
     Ok(())
 }
+
+#[test]
+fn render_batch_rejects_invalid_manifests_before_inference() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let manifest = dir.path().join("batch.json");
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_p-image-oss-metal"))
+            .current_dir(dir.path())
+            .args([
+                "render-batch",
+                "missing-root",
+                "missing-checkpoint",
+                "batch.json",
+            ])
+            .output()
+    };
+    let entry = serde_json::json!({"prompt":"a blue cup","width":64,"height":64,"seed":42,"output":"out.png"});
+    for (value, expected) in [
+        (serde_json::json!([]), "expected 1"),
+        (
+            serde_json::json!([entry.clone(), entry.clone()]),
+            "duplicate batch output",
+        ),
+        (
+            serde_json::json!([{"prompt":"x","width":65,"height":64,"seed":42,"output":"out.png"}]),
+            "invalid image geometry",
+        ),
+        (
+            serde_json::json!([{"prompt":"x","width":64,"height":64,"seed":42,"output":"out.png","unexpected":true}]),
+            "unknown field",
+        ),
+    ] {
+        fs::write(&manifest, serde_json::to_vec(&value)?)?;
+        let result = run()?;
+        assert!(!result.status.success());
+        assert!(
+            String::from_utf8_lossy(&result.stderr).contains(expected),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(!dir.path().join("out.png").exists());
+    }
+    fs::write(&manifest, vec![b' '; 65537])?;
+    let result = run()?;
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("64 KiB"));
+    Ok(())
+}

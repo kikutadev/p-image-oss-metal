@@ -142,6 +142,7 @@ fn main() -> Result<()> {
         Some("resize-latent") => render::resize_latent(&args),
         Some("condition") => render::condition(&args),
         Some("condition-batch") => render::condition_batch(&args),
+        Some("render-batch") => render::render_batch(&args),
         Some("render" | "refine-latent" | "upscale-latent") => render::render(&args, publication),
         Some("decode") => render::decode(&args),
         _ => diagnostics::run(&args),
