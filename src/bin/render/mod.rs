@@ -114,6 +114,33 @@ pub(super) fn condition(args: &[String]) -> Result<()> {
     })
 }
 
+/// Explicit batch: a single concatenated output, with token lengths in JSON.
+pub(super) fn condition_batch(args: &[String]) -> Result<()> {
+    ensure!(
+        (4..=11).contains(&args.len()),
+        "usage: p-image-oss-metal condition-batch ROOT OUTPUT_F32 PROMPT [PROMPT ...]"
+    );
+    let root = Path::new(&args[1]);
+    let output = io::new_output(Path::new(&args[2]))?;
+    objc::rc::autoreleasepool(|| {
+        let start = std::time::Instant::now();
+        let gpu = Runtime::new()?;
+        let ids = args[3..]
+            .iter()
+            .map(|p| Runtime::tokenize_text(root, p))
+            .collect::<Result<Vec<_>>>()?;
+        let sequences = ids.iter().map(Vec::as_slice).collect::<Vec<_>>();
+        let cond = gpu.condition_packed(root, &sequences, |_| {})?;
+        io::publish(io::stage_f32(&output, &cond)?, &output)?;
+        report_allocation(&gpu);
+        println!(
+            "{}",
+            serde_json::json!({"token_lengths":ids.iter().map(Vec::len).collect::<Vec<_>>(),"condition_seconds":start.elapsed().as_secs_f64(),"command_timing":gpu.command_timing()})
+        );
+        Ok(())
+    })
+}
+
 pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) -> Result<()> {
     let upscale = args[0] == "upscale-latent";
     let refine = args[0] != "render";

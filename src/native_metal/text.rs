@@ -145,9 +145,39 @@ impl Runtime {
         &self,
         root: &Path,
         ids: &[u32],
+        progress: impl FnMut(usize),
+    ) -> Result<Vec<f32>> {
+        self.condition_packed(root, &[ids], progress)
+    }
+    /// Pack independent prompts in one token axis. Weights are read once.
+    /// The returned rows concatenate the inputs in order (5120 floats/token).
+    /// A total-token bound limits activation and attention work.
+    pub fn condition_packed(
+        &self,
+        root: &Path,
+        sequences: &[&[u32]],
         mut progress: impl FnMut(usize),
     ) -> Result<Vec<f32>> {
-        let m = ids.len();
+        ensure!((1..=8).contains(&sequences.len()), "expected 1–8 sequences");
+        let m = sequences.iter().try_fold(0usize, |n, ids| {
+            ensure!(
+                !ids.is_empty() && ids.len() <= 1024,
+                "invalid sequence length"
+            );
+            n.checked_add(ids.len()).context("token count overflow")
+        })?;
+        ensure!((1..=1024).contains(&m), "expected 1–1024 total tokens");
+        let mut starts = Vec::with_capacity(m * 4);
+        let mut ids = Vec::with_capacity(m);
+        for seq in sequences {
+            let start = (ids.len() as u32).to_le_bytes();
+            for _ in *seq {
+                starts.extend_from_slice(&start);
+            }
+            ids.extend_from_slice(seq);
+        }
+        let starts = self.upload(&starts)?;
+
         ensure!(
             (1..=1024).contains(&m) && ids.iter().all(|&x| x < 151936),
             "invalid text ids"
@@ -177,7 +207,7 @@ impl Runtime {
             ST::BF16,
         )?;
         let mut input = Vec::with_capacity(m * H * 2);
-        for &id in ids {
+        for &id in &ids {
             input.extend_from_slice(&embed[id as usize * H * 2..(id as usize + 1) * H * 2]);
         }
         let x = self.upload(&input)?;
@@ -267,7 +297,7 @@ impl Runtime {
                 Self::encode(
                     cb,
                     &self.text.rope,
-                    &[&q0, qn, &inv, &q],
+                    &[&q0, qn, &inv, &q, &starts],
                     shape(m, 32, 0),
                     groups(m, 32),
                     32,
@@ -275,7 +305,7 @@ impl Runtime {
                 Self::encode(
                     cb,
                     &self.text.rope,
-                    &[&k0, kn, &inv, &k],
+                    &[&k0, kn, &inv, &k, &starts],
                     shape(m, 8, 0),
                     groups(m, 8),
                     32,
@@ -283,7 +313,7 @@ impl Runtime {
                 Self::encode(
                     cb,
                     &self.text.attention,
-                    &[&q, &k, &v, &a],
+                    &[&q, &k, &v, &a, &starts],
                     shape(m, 32, 0),
                     groups(m, 32),
                     32,
@@ -422,7 +452,7 @@ impl Runtime {
             Self::encode(
                 cb,
                 &self.text.connector,
-                &[&taps, &w, &om, &os, &sink, &out],
+                &[&taps, &w, &om, &os, &sink, &out, &starts],
                 shape(m, 5120, 12800),
                 groups((m * 5120).div_ceil(4), 1),
                 128,
@@ -453,9 +483,10 @@ mod tests {
             let kb = gpu.upload(words_as_bytes(&k))?;
             let vb = gpu.upload(words_as_bytes(&v))?;
             let y = gpu.buffer(m * 4096 * 2)?;
+            let starts = gpu.upload(&vec![0u8; m * 4])?;
             gpu.dispatch(
                 &gpu.text.attention,
-                &[&qb, &kb, &vb, &y],
+                &[&qb, &kb, &vb, &y, &starts],
                 shape(m, 32, 0),
                 groups(m, 32),
                 32,
@@ -500,13 +531,40 @@ mod tests {
             let vb = gpu.upload(words_as_bytes(&changed))?;
             gpu.dispatch(
                 &gpu.text.attention,
-                &[&qb, &kb, &vb, &y],
+                &[&qb, &kb, &vb, &y, &starts],
                 shape(m, 32, 0),
                 groups(m, 32),
                 32,
             )?;
             assert_eq!(&result[..(m - 1) * 4096], &read_words(&y)[..(m - 1) * 4096]);
             assert_ne!(&result[(m - 1) * 4096..], &read_words(&y)[(m - 1) * 4096..]);
+            // A second request starts at token 3. Changing every value in
+            // the first request cannot affect any second-request output.
+            let starts = gpu.upload(
+                &[0u32, 0, 0, 3, 3]
+                    .iter()
+                    .flat_map(|n| n.to_le_bytes())
+                    .collect::<Vec<_>>(),
+            )?;
+            gpu.dispatch(
+                &gpu.text.attention,
+                &[&qb, &kb, &vb, &y, &starts],
+                shape(m, 32, 0),
+                groups(m, 32),
+                32,
+            )?;
+            let second = read_words(&y)[3 * 4096..].to_vec();
+            changed[..3 * 8 * 128].fill(bf16(-64.0));
+            let vb = gpu.upload(words_as_bytes(&changed))?;
+            gpu.dispatch(
+                &gpu.text.attention,
+                &[&qb, &kb, &vb, &y, &starts],
+                shape(m, 32, 0),
+                groups(m, 32),
+                32,
+            )?;
+            assert_eq!(second, &read_words(&y)[3 * 4096..]);
+
             Ok(())
         })
     }

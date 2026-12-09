@@ -141,6 +141,7 @@ fn main() -> Result<()> {
     match args.first().map(String::as_str) {
         Some("resize-latent") => render::resize_latent(&args),
         Some("condition") => render::condition(&args),
+        Some("condition-batch") => render::condition_batch(&args),
         Some("render" | "refine-latent" | "upscale-latent") => render::render(&args, publication),
         Some("decode") => render::decode(&args),
         _ => diagnostics::run(&args),
