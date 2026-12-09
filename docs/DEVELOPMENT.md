@@ -226,3 +226,5 @@ Existing short test-name filters continue to work.
 Phase memory diagnostics: render and decode JSON include `phase_memory` with current process physical footprint and Metal allocation at the start, completed steps/layers and end of each observed phase. Maxima are sampled lower bounds, not exact phase peaks. Do not add the two memory counters or infer a safe VAE budget from denoise completion alone. Existing lifetime high-water metrics remain separate.
 
 The render/decode GPU scope now returns only an owned CPU image and diagnostics. The Metal runtime and its autorelease pool are destroyed before image encoding; encode_seconds and encode_start_memory distinguish CPU postprocessing from GPU decode. This is not an automatic scheduler reservation release.
+
+For condition/render/refine/upscale/decode, an optional AI_RUNTIME_METAL_REPORT completion file reports process-local Metal allocation high-water samples after explicit buffer and pipeline creation. Without this environment variable no allocation sampling is enabled. This does not measure implicit driver memory, and is separate from physical footprint.

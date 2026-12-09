@@ -117,6 +117,11 @@ pub(super) enum MTLLanguageVersion {
 pub(super) struct Device {
     object: Retained,
     name: String,
+    // Enabled only for a broker-requested report. Count explicit allocation
+    // boundaries, not inferred physical residency or host-wide GPU growth.
+    track_allocations: bool,
+    allocation_peak: std::sync::atomic::AtomicU64,
+    allocation_samples: std::sync::atomic::AtomicU64,
 }
 pub(super) struct CommandQueue(Retained);
 #[derive(Clone)]
@@ -153,6 +158,9 @@ impl Device {
             Some(Self {
                 object,
                 name: string_value(name).unwrap_or_default(),
+                track_allocations: std::env::var_os("AI_RUNTIME_METAL_REPORT").is_some(),
+                allocation_peak: 0.into(),
+                allocation_samples: 0.into(),
             })
         }
     }
@@ -168,6 +176,22 @@ impl Device {
     pub(super) fn current_allocated_size(&self) -> u64 {
         unsafe { msg_send![self.object.as_ptr(), currentAllocatedSize] }
     }
+    fn observe_allocation(&self) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.track_allocations {
+            self.allocation_peak
+                .fetch_max(self.current_allocated_size(), Relaxed);
+            self.allocation_samples.fetch_add(1, Relaxed);
+        }
+    }
+    pub(super) fn allocation_observation(&self) -> (u64, u64) {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.observe_allocation();
+        (
+            self.allocation_peak.load(Relaxed),
+            self.allocation_samples.load(Relaxed),
+        )
+    }
     pub(super) fn new_command_queue(&self) -> Option<CommandQueue> {
         unsafe {
             Retained::from_owned(msg_send![self.object.as_ptr(), newCommandQueue]).map(CommandQueue)
@@ -175,12 +199,14 @@ impl Device {
     }
     pub(super) fn new_shared_buffer(&self, length: u64) -> Option<Buffer> {
         // MTLResourceStorageModeShared = 0; default CPU cache mode.
-        unsafe {
+        let buffer = unsafe {
             Retained::from_owned(
                 msg_send![self.object.as_ptr(), newBufferWithLength:length options:0u64],
             )
             .map(Buffer)
-        }
+        };
+        self.observe_allocation();
+        buffer
     }
     pub(super) fn new_library_with_source(
         &self,
@@ -206,13 +232,15 @@ impl Device {
         &self,
         function: &Function,
     ) -> Result<ComputePipelineState, String> {
-        unsafe {
+        let result = unsafe {
             let mut err: *mut Object = ptr::null_mut();
             let p: *mut Object = msg_send![self.object.as_ptr(), newComputePipelineStateWithFunction:function.0.as_ptr() error:&mut err];
             Retained::from_owned(p)
                 .map(ComputePipelineState)
                 .ok_or_else(|| error_text(err))
-        }
+        };
+        self.observe_allocation();
+        result
     }
 }
 impl CompileOptions {

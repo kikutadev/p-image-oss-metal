@@ -395,6 +395,10 @@ impl Runtime {
         Ok(runtime)
     }
     /// Current Metal resource allocation, not a physical-memory peak.
+    /// Peak sampled at explicit Metal resource allocation boundaries.
+    pub fn allocation_observation(&self) -> (u64, u64) {
+        self.device.allocation_observation()
+    }
     pub fn allocated_bytes(&self) -> u64 {
         self.device.current_allocated_size()
     }

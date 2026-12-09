@@ -1,6 +1,6 @@
 //! Low-level rendering, conditioning, latent resizing and VAE decoding.
 use super::{gallery, native_options, resident_blocks};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use p_image_oss_metal::{
     checkpoint::Checkpoint,
     native_metal::{DenoiseInput, Runtime},
@@ -65,6 +65,32 @@ pub(super) fn resize_latent(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+// Optional completion report. No dependency on the broker library or
+// changes to generated output. Reporting failure does not fail inference.
+fn report_allocation(gpu: &Runtime) {
+    let Some(path) = std::env::var_os("AI_RUNTIME_METAL_REPORT") else {
+        return;
+    };
+    let path = Path::new(&path);
+    let result = (|| -> Result<()> {
+        use std::io::Write;
+        let (peak, samples) = gpu.allocation_observation();
+        let mut f = tempfile::NamedTempFile::new_in(
+            path.parent().context("invalid allocation report path")?,
+        )?;
+        serde_json::to_writer(
+            &mut f,
+            &serde_json::json!({"version":1,"pid":std::process::id(),"peak_allocated_bytes":peak,"allocation_samples":samples}),
+        )?;
+        f.flush()?;
+        f.persist_noclobber(path)?;
+        Ok(())
+    })();
+    if let Err(e) = result {
+        eprintln!("Metal allocation report: {e}");
+    }
+}
+
 pub(super) fn condition(args: &[String]) -> Result<()> {
     ensure!(
         args.len() == 4,
@@ -78,6 +104,7 @@ pub(super) fn condition(args: &[String]) -> Result<()> {
         let ids = Runtime::tokenize_text(root, &args[2])?;
         let cond = gpu.condition_text(root, &ids, |_| {})?;
         io::publish(io::stage_f32(&output, &cond)?, &output)?;
+        report_allocation(&gpu);
         println!(
             "{}",
             serde_json::json!({"tokens":ids.len(),"condition_seconds":start.elapsed().as_secs_f64(),"ids":ids})
@@ -244,6 +271,7 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         // These are cumulative lifetime peaks, not independent phase peaks.
         metrics["memory_high_water_by_stage"] = serde_json::json!({"condition":after_condition,"denoise":after_denoise,"decode":after_decode});
         metrics["phase_memory"] = serde_json::json!({"denoise":denoise_memory,"vae":vae_memory});
+        report_allocation(&gpu);
         Ok((decoded.rgb, metrics))
     })?;
     // GPU runtime, checkpoints, command buffers and their autoreleased
@@ -305,6 +333,7 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
         )?;
         vae_memory.sample(&gpu);
         let metrics = serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision,"phase_memory":{"vae":vae_memory}});
+        report_allocation(&gpu);
         Ok((result.rgb, metrics))
     })?;
     drop(v);
