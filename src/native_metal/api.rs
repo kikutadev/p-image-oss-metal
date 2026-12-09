@@ -333,7 +333,6 @@ impl CommandBuffer {
         }
         unsafe { error_text(msg_send![self.object.as_ptr(), error]) }
     }
-    #[cfg(test)]
     pub(super) fn gpu_times(&self) -> (f64, f64) {
         unsafe {
             (

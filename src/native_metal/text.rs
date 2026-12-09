@@ -77,52 +77,57 @@ struct TextLayer {
 }
 impl Runtime {
     fn text_layer(&self, cp: &Checkpoint, i: usize) -> Result<TextLayer> {
+        let b = |n: usize| self.buffer(n * 2);
+        let mut layer = TextLayer {
+            n1: b(H)?,
+            n2: b(H)?,
+            qw: b(4096 * H)?,
+            kw: b(1024 * H)?,
+            vw: b(1024 * H)?,
+            ow: b(H * 4096)?,
+            qn: b(128)?,
+            kn: b(128)?,
+            gate: b(2 * F * H)?,
+            down: b(H * F)?,
+        };
+        Self::load_text_layer(cp, i, &mut layer)?;
+        Ok(layer)
+    }
+
+    // A slot is exclusively writable only after its prior command buffer
+    // completes. No GPU buffer allocation is needed when reusing a slot.
+    fn load_text_layer(cp: &Checkpoint, i: usize, layer: &mut TextLayer) -> Result<()> {
         let p = format!("model.language_model.layers.{i}");
-        let load = |key: &str, sh: &[usize]| {
+        let load = |buffer: &mut Buffer, key: &str, sh: &[usize], offset: usize| {
             let key = format!("{p}.{key}.weight");
             let view = tensor(cp, &key, sh, ST::BF16)?;
-            let b = self.buffer(view.len())?;
-            // Exclusive new shared buffer, no GPU submission before join.
-            let dest =
-                unsafe { std::slice::from_raw_parts_mut(b.contents().cast::<u8>(), view.len()) };
-            cp.read_into(&key, dest)?;
-            Ok::<_, anyhow::Error>(b)
-        };
-        let n1 = load("input_layernorm", &[H])?;
-        let n2 = load("post_attention_layernorm", &[H])?;
-        let qw = load("self_attn.q_proj", &[4096, H])?;
-        let kw = load("self_attn.k_proj", &[1024, H])?;
-        let vw = load("self_attn.v_proj", &[1024, H])?;
-        let ow = load("self_attn.o_proj", &[H, 4096])?;
-        let qn = load("self_attn.q_norm", &[128])?;
-        let kn = load("self_attn.k_norm", &[128])?;
-        // Copy the two original weight ranges directly into the shared
-        // GPU buffer, avoiding a second 95 MiB host-side concatenation.
-        let gate = self.buffer(4 * F * H)?;
-        for (i, name) in ["mlp.gate_proj", "mlp.up_proj"].iter().enumerate() {
-            let key = format!("{p}.{name}.weight");
-            let source = tensor(cp, &key, &[F, H], ST::BF16)?;
+            ensure!(
+                offset
+                    .checked_add(view.len())
+                    .is_some_and(|n| n as u64 <= buffer.length()),
+                "text weight slot too small"
+            );
             let dest = unsafe {
                 std::slice::from_raw_parts_mut(
-                    gate.contents().cast::<u8>().add(i * F * H * 2),
-                    source.len(),
+                    buffer.contents().cast::<u8>().add(offset),
+                    view.len(),
                 )
             };
             cp.read_into(&key, dest)?;
-        }
-        let down = load("mlp.down_proj", &[H, F])?;
-        Ok(TextLayer {
-            n1,
-            n2,
-            qw,
-            kw,
-            vw,
-            ow,
-            qn,
-            kn,
-            gate,
-            down,
-        })
+            Ok::<_, anyhow::Error>(())
+        };
+        load(&mut layer.n1, "input_layernorm", &[H], 0)?;
+        load(&mut layer.n2, "post_attention_layernorm", &[H], 0)?;
+        load(&mut layer.qw, "self_attn.q_proj", &[4096, H], 0)?;
+        load(&mut layer.kw, "self_attn.k_proj", &[1024, H], 0)?;
+        load(&mut layer.vw, "self_attn.v_proj", &[1024, H], 0)?;
+        load(&mut layer.ow, "self_attn.o_proj", &[H, 4096], 0)?;
+        load(&mut layer.qn, "self_attn.q_norm", &[128], 0)?;
+        load(&mut layer.kn, "self_attn.k_norm", &[128], 0)?;
+        load(&mut layer.gate, "mlp.gate_proj", &[F, H], 0)?;
+        load(&mut layer.gate, "mlp.up_proj", &[F, H], F * H * 2)?;
+        load(&mut layer.down, "mlp.down_proj", &[H, F], 0)?;
+        Ok(())
     }
     pub fn tokenize_text(root: &Path, prompt: &str) -> Result<Vec<u32>> {
         let tok = tokenizers::Tokenizer::from_file(root.join("tokenizer/tokenizer.json"))
@@ -207,11 +212,33 @@ impl Runtime {
             Err(std::env::VarError::NotPresent) => self.device_name() == "Apple M1 Max",
             Err(e) => return Err(e.into()),
         };
+        let pipelined = match std::env::var("P_IMAGE_TEXT_PIPELINE").as_deref() {
+            Ok("1") => true,
+            Ok("0") | Err(std::env::VarError::NotPresent) => false,
+            _ => anyhow::bail!("P_IMAGE_TEXT_PIPELINE must be 0 or 1"),
+        };
+        // At most two submitted command buffers; each holds its layer
+        // weights through Metal's retained references. CPU never reads or
+        // mutates shared activations until the final pending command drains.
+        let mut slots: [Option<TextLayer>; 2] = [None, None];
+        let mut pending: Option<PendingCommand<'_>> = None;
         let mut next = None;
         for i in 0..36 {
-            let layer = match next.take() {
-                Some(layer) => layer,
-                None => self.text_layer(&cp, i)?,
+            let owned_layer;
+            let layer = if pipelined {
+                let slot = &mut slots[i % 2];
+                // At this point the command for i-2 has completed.
+                match slot {
+                    Some(layer) => Self::load_text_layer(&cp, i, layer)?,
+                    None => *slot = Some(self.text_layer(&cp, i)?),
+                }
+                slot.as_ref().unwrap()
+            } else {
+                owned_layer = match next.take() {
+                    Some(layer) => layer,
+                    None => self.text_layer(&cp, i)?,
+                };
+                &owned_layer
             };
             let TextLayer {
                 n1,
@@ -225,90 +252,99 @@ impl Runtime {
                 gate,
                 down,
             } = layer;
-            let compute = || {
-                self.submit(|cb| {
+            let encode_layer = |cb: &CommandBuffer| {
+                Self::encode(
+                    cb,
+                    &self.text.rms,
+                    &[&x, n1, &norm],
+                    shape(m, H, 0),
+                    groups(m, 1),
+                    128,
+                );
+                gemm(cb, &norm, qw, &q0, 4096, H);
+                gemm(cb, &norm, kw, &k0, 1024, H);
+                gemm(cb, &norm, vw, &v, 1024, H);
+                Self::encode(
+                    cb,
+                    &self.text.rope,
+                    &[&q0, qn, &inv, &q],
+                    shape(m, 32, 0),
+                    groups(m, 32),
+                    32,
+                );
+                Self::encode(
+                    cb,
+                    &self.text.rope,
+                    &[&k0, kn, &inv, &k],
+                    shape(m, 8, 0),
+                    groups(m, 8),
+                    32,
+                );
+                Self::encode(
+                    cb,
+                    &self.text.attention,
+                    &[&q, &k, &v, &a],
+                    shape(m, 32, 0),
+                    groups(m, 32),
+                    32,
+                );
+                gemm(cb, &a, ow, &y, H, 4096);
+                Self::encode(
+                    cb,
+                    &self.text.add,
+                    &[&x, &y],
+                    shape(m, H, 0),
+                    linear(m * H),
+                    128,
+                );
+                Self::encode(
+                    cb,
+                    &self.text.rms,
+                    &[&x, n2, &norm],
+                    shape(m, H, 0),
+                    groups(m, 1),
+                    128,
+                );
+                gemm(cb, &norm, gate, &up, 2 * F, H);
+                Self::encode(
+                    cb,
+                    &self.swiglu,
+                    &[&up, &g, &self.silu_table],
+                    shape(m, F, 0),
+                    linear(m * F),
+                    128,
+                );
+                gemm(cb, &g, down, &y, H, F);
+                Self::encode(
+                    cb,
+                    &self.text.add,
+                    &[&x, &y],
+                    shape(m, H, 0),
+                    linear(m * H),
+                    128,
+                );
+                if let Some(t) = TAPS[..4].iter().position(|&t| t == i + 1) {
                     Self::encode(
                         cb,
-                        &self.text.rms,
-                        &[&x, &n1, &norm],
-                        shape(m, H, 0),
-                        groups(m, 1),
-                        128,
-                    );
-                    gemm(cb, &norm, &qw, &q0, 4096, H);
-                    gemm(cb, &norm, &kw, &k0, 1024, H);
-                    gemm(cb, &norm, &vw, &v, 1024, H);
-                    Self::encode(
-                        cb,
-                        &self.text.rope,
-                        &[&q0, &qn, &inv, &q],
-                        shape(m, 32, 0),
-                        groups(m, 32),
-                        32,
-                    );
-                    Self::encode(
-                        cb,
-                        &self.text.rope,
-                        &[&k0, &kn, &inv, &k],
-                        shape(m, 8, 0),
-                        groups(m, 8),
-                        32,
-                    );
-                    Self::encode(
-                        cb,
-                        &self.text.attention,
-                        &[&q, &k, &v, &a],
-                        shape(m, 32, 0),
-                        groups(m, 32),
-                        32,
-                    );
-                    gemm(cb, &a, &ow, &y, H, 4096);
-                    Self::encode(
-                        cb,
-                        &self.text.add,
-                        &[&x, &y],
-                        shape(m, H, 0),
+                        &self.text.tap,
+                        &[&x, &taps],
+                        shape(m, H, t),
                         linear(m * H),
                         128,
                     );
-                    Self::encode(
-                        cb,
-                        &self.text.rms,
-                        &[&x, &n2, &norm],
-                        shape(m, H, 0),
-                        groups(m, 1),
-                        128,
-                    );
-                    gemm(cb, &norm, &gate, &up, 2 * F, H);
-                    Self::encode(
-                        cb,
-                        &self.swiglu,
-                        &[&up, &g, &self.silu_table],
-                        shape(m, F, 0),
-                        linear(m * F),
-                        128,
-                    );
-                    gemm(cb, &g, &down, &y, H, F);
-                    Self::encode(
-                        cb,
-                        &self.text.add,
-                        &[&x, &y],
-                        shape(m, H, 0),
-                        linear(m * H),
-                        128,
-                    );
-                    if let Some(t) = TAPS[..4].iter().position(|&t| t == i + 1) {
-                        Self::encode(
-                            cb,
-                            &self.text.tap,
-                            &[&x, &taps],
-                            shape(m, H, t),
-                            linear(m * H),
-                            128,
-                        );
-                    }
-                })
+                }
             };
+            if pipelined {
+                // Main thread loads the next layer while the previous
+                // command executes. Shared tracked buffers preserve order.
+                let command = self.submit_async(encode_layer)?;
+                if let Some(previous) = pending.replace(command) {
+                    previous.finish()?;
+                    progress(i);
+                }
+                continue;
+            }
+            let compute = || self.submit(encode_layer);
             if prefetch && i + 1 < 36 {
                 let cp = &cp;
                 next = Some(std::thread::scope(|scope| -> Result<_> {
@@ -326,6 +362,11 @@ impl Runtime {
             }
             progress(i + 1);
         }
+        if let Some(last) = pending.take() {
+            last.finish()?;
+            progress(36);
+        }
+        drop(slots);
         let nw = self.upload(tensor(
             &cp,
             &format!("{prefix}.norm.weight"),

@@ -78,10 +78,11 @@ fn report_allocation(gpu: &Runtime) {
         let mut f = tempfile::NamedTempFile::new_in(
             path.parent().context("invalid allocation report path")?,
         )?;
-        serde_json::to_writer(
-            &mut f,
-            &serde_json::json!({"version":1,"pid":std::process::id(),"peak_allocated_bytes":peak,"allocation_samples":samples}),
-        )?;
+        let mut report = serde_json::json!({"version":1,"pid":std::process::id(),"peak_allocated_bytes":peak,"allocation_samples":samples});
+        if let Some(timing) = gpu.command_timing() {
+            report["command_timing"] = serde_json::to_value(timing)?;
+        }
+        serde_json::to_writer(&mut f, &report)?;
         f.flush()?;
         f.persist_noclobber(path)?;
         Ok(())
@@ -107,7 +108,7 @@ pub(super) fn condition(args: &[String]) -> Result<()> {
         report_allocation(&gpu);
         println!(
             "{}",
-            serde_json::json!({"tokens":ids.len(),"condition_seconds":start.elapsed().as_secs_f64(),"ids":ids})
+            serde_json::json!({"tokens":ids.len(),"condition_seconds":start.elapsed().as_secs_f64(),"ids":ids,"command_timing":gpu.command_timing()})
         );
         Ok(())
     })

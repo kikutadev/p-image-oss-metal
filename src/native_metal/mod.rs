@@ -186,9 +186,75 @@ pub fn fixture(rows: usize, k: usize) -> Vec<u16> {
         .collect()
 }
 
+/// Host and GPU time are distinct; GPU duration is the command-buffer
+/// execution interval, not per-kernel occupancy.
+#[derive(Default, Clone, serde::Serialize)]
+pub struct CommandTiming {
+    pub completed: u64,
+    pub missing_gpu_times: u64,
+    pub encode_ms: f64,
+    pub commit_ms: f64,
+    pub host_wait_ms: f64,
+    pub gpu_ms: f64,
+    pub max_gpu_ms: f64,
+}
+/// Retained-reference command buffer. The queue uses Metal's default
+/// resource hazard tracking. Dropping on an error still drains the GPU.
+struct PendingCommand<'a> {
+    runtime: &'a Runtime,
+    cb: CommandBuffer,
+    started: Instant,
+    encode_ms: f64,
+    commit_ms: f64,
+    completed: bool,
+}
+impl PendingCommand<'_> {
+    fn finish(mut self) -> Result<f64> {
+        let t = self.runtime.command_timing.as_ref().map(|_| Instant::now());
+        self.cb.wait_until_completed();
+        self.completed = true;
+        let wait_ms = t.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1000.0);
+        if self.cb.status() != MTLCommandBufferStatus::Completed {
+            let error = Runtime::command_error(&self.cb);
+            if error.contains("GPU Hang") || error.contains("CallbackErrorHang") {
+                anyhow::bail!(
+                    "Metal GPU command was aborted. Let other heavy GPU jobs finish, then retry. If it persists, use a smaller image or Q4 Low Memory. Metal command failed: {:?}, {}",
+                    self.cb.status(),
+                    error
+                );
+            }
+            anyhow::bail!("Metal command failed: {:?}, {}", self.cb.status(), error);
+        }
+        if let Some(stats) = &self.runtime.command_timing {
+            let (start, end) = self.cb.gpu_times();
+            let mut stats = stats.lock().unwrap_or_else(|e| e.into_inner());
+            stats.completed += 1;
+            stats.encode_ms += self.encode_ms;
+            stats.commit_ms += self.commit_ms;
+            stats.host_wait_ms += wait_ms;
+            if start.is_finite() && end.is_finite() && start > 0.0 && end >= start {
+                let duration = (end - start) * 1000.0;
+                stats.gpu_ms += duration;
+                stats.max_gpu_ms = stats.max_gpu_ms.max(duration);
+            } else {
+                stats.missing_gpu_times += 1;
+            }
+        }
+        Ok(self.started.elapsed().as_secs_f64() * 1000.0)
+    }
+}
+impl Drop for PendingCommand<'_> {
+    fn drop(&mut self) {
+        if !self.completed {
+            self.cb.wait_until_completed();
+        }
+    }
+}
+
 pub struct Runtime {
     device: Device,
     queue: CommandQueue,
+    command_timing: Option<std::sync::Mutex<CommandTiming>>,
     expand: ComputePipelineState,
     gemm: Vec<ComputePipelineState>,
     swiglu: ComputePipelineState,
@@ -324,6 +390,9 @@ impl Runtime {
         let runtime = Self {
             device,
             queue,
+            command_timing: (std::env::var_os("P_IMAGE_COMMAND_TIMING").as_deref()
+                == Some(std::ffi::OsStr::new("1")))
+            .then(Default::default),
             expand,
             gemm,
             swiglu,
@@ -469,29 +538,41 @@ impl Runtime {
     fn command_error(cb: &CommandBuffer) -> String {
         cb.error_description()
     }
-    fn submit(&self, encode: impl FnOnce(&CommandBuffer)) -> Result<f64> {
-        objc::rc::autoreleasepool(|| {
-            let t = Instant::now();
-            let cb = self
-                .queue
-                .new_command_buffer()
-                .context("Metal command buffer allocation failed")?;
-            encode(&cb);
-            cb.commit();
-            cb.wait_until_completed();
-            if cb.status() != MTLCommandBufferStatus::Completed {
-                let error = Self::command_error(&cb);
-                if error.contains("GPU Hang") || error.contains("CallbackErrorHang") {
-                    anyhow::bail!(
-                        "Metal GPU command was aborted. Let other heavy GPU jobs finish, then retry. If it persists, use a smaller image or Q4 Low Memory. Metal command failed: {:?}, {}",
-                        cb.status(),
-                        error
-                    );
-                }
-                anyhow::bail!("Metal command failed: {:?}, {}", cb.status(), error);
-            }
-            Ok(t.elapsed().as_secs_f64() * 1000.0)
+    pub fn command_timing(&self) -> Option<CommandTiming> {
+        self.command_timing
+            .as_ref()
+            .map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).clone())
+    }
+    fn begin_command(&self, encode: impl FnOnce(&CommandBuffer)) -> Result<PendingCommand<'_>> {
+        let started = Instant::now();
+        let cb = self
+            .queue
+            .new_command_buffer()
+            .context("Metal command buffer allocation failed")?;
+        encode(&cb);
+        let measured = self.command_timing.is_some();
+        let encode_ms = if measured {
+            started.elapsed().as_secs_f64() * 1000.0
+        } else {
+            0.0
+        };
+        let t = measured.then(Instant::now);
+        cb.commit();
+        let commit_ms = t.map_or(0.0, |t| t.elapsed().as_secs_f64() * 1000.0);
+        Ok(PendingCommand {
+            runtime: self,
+            cb,
+            started,
+            encode_ms,
+            commit_ms,
+            completed: false,
         })
+    }
+    fn submit_async(&self, encode: impl FnOnce(&CommandBuffer)) -> Result<PendingCommand<'_>> {
+        objc::rc::autoreleasepool(|| self.begin_command(encode))
+    }
+    fn submit(&self, encode: impl FnOnce(&CommandBuffer)) -> Result<f64> {
+        objc::rc::autoreleasepool(|| self.begin_command(encode)?.finish())
     }
     fn dispatch(
         &self,
