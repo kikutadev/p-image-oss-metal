@@ -67,7 +67,7 @@ pub(super) fn resize_latent(args: &[String]) -> Result<()> {
 
 // Optional completion report. No dependency on the broker library or
 // changes to generated output. Reporting failure does not fail inference.
-fn report_allocation(gpu: &Runtime) {
+fn report_allocation(gpu: &Runtime, work: Option<(usize, usize)>) {
     let Some(path) = std::env::var_os("AI_RUNTIME_METAL_REPORT") else {
         return;
     };
@@ -81,6 +81,10 @@ fn report_allocation(gpu: &Runtime) {
         let mut report = serde_json::json!({"version":1,"pid":std::process::id(),"peak_allocated_bytes":peak,"allocation_samples":samples});
         if let Some(timing) = gpu.command_timing() {
             report["command_timing"] = serde_json::to_value(timing)?;
+        }
+        if let Some((requests, tokens)) = work {
+            report["work"] =
+                serde_json::json!({"completed_requests":requests,"input_tokens":tokens});
         }
         serde_json::to_writer(&mut f, &report)?;
         f.flush()?;
@@ -101,11 +105,11 @@ pub(super) fn condition(args: &[String]) -> Result<()> {
     let output = io::new_output(Path::new(&args[3]))?;
     objc::rc::autoreleasepool(|| {
         let start = std::time::Instant::now();
-        let gpu = Runtime::new()?;
         let ids = Runtime::tokenize_text(root, &args[2])?;
+        let gpu = Runtime::new()?;
         let cond = gpu.condition_text(root, &ids, |_| {})?;
         io::publish(io::stage_f32(&output, &cond)?, &output)?;
-        report_allocation(&gpu);
+        report_allocation(&gpu, Some((1, ids.len())));
         println!(
             "{}",
             serde_json::json!({"tokens":ids.len(),"condition_seconds":start.elapsed().as_secs_f64(),"ids":ids,"command_timing":gpu.command_timing()})
@@ -124,15 +128,13 @@ pub(super) fn condition_batch(args: &[String]) -> Result<()> {
     let output = io::new_output(Path::new(&args[2]))?;
     objc::rc::autoreleasepool(|| {
         let start = std::time::Instant::now();
+        let prompts = args[3..].iter().map(String::as_str).collect::<Vec<_>>();
+        let ids = Runtime::tokenize_text_batch(root, &prompts)?;
         let gpu = Runtime::new()?;
-        let ids = args[3..]
-            .iter()
-            .map(|p| Runtime::tokenize_text(root, p))
-            .collect::<Result<Vec<_>>>()?;
         let sequences = ids.iter().map(Vec::as_slice).collect::<Vec<_>>();
         let cond = gpu.condition_packed(root, &sequences, |_| {})?;
         io::publish(io::stage_f32(&output, &cond)?, &output)?;
-        report_allocation(&gpu);
+        report_allocation(&gpu, Some((ids.len(), ids.iter().map(Vec::len).sum())));
         println!(
             "{}",
             serde_json::json!({"token_lengths":ids.iter().map(Vec::len).collect::<Vec<_>>(),"condition_seconds":start.elapsed().as_secs_f64(),"command_timing":gpu.command_timing()})
@@ -299,7 +301,7 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
         // These are cumulative lifetime peaks, not independent phase peaks.
         metrics["memory_high_water_by_stage"] = serde_json::json!({"condition":after_condition,"denoise":after_denoise,"decode":after_decode});
         metrics["phase_memory"] = serde_json::json!({"denoise":denoise_memory,"vae":vae_memory});
-        report_allocation(&gpu);
+        report_allocation(&gpu, None);
         Ok((decoded.rgb, metrics))
     })?;
     // GPU runtime, checkpoints, command buffers and their autoreleased
@@ -361,7 +363,7 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
         )?;
         vae_memory.sample(&gpu);
         let metrics = serde_json::json!({"width":w,"height":h,"layers":36,"decode_seconds":result.seconds,"vae_tiles":result.tiles,"vae_overlap":result.overlap,"vae_batch":result.batch,"vae_precision":result.precision,"phase_memory":{"vae":vae_memory}});
-        report_allocation(&gpu);
+        report_allocation(&gpu, None);
         Ok((result.rgb, metrics))
     })?;
     drop(v);

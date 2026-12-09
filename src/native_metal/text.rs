@@ -130,16 +130,28 @@ impl Runtime {
         Ok(())
     }
     pub fn tokenize_text(root: &Path, prompt: &str) -> Result<Vec<u32>> {
+        Ok(Self::tokenize_text_batch(root, &[prompt])?.remove(0))
+    }
+    /// Load the tokenizer once for independent requests, before allocating
+    /// a Metal runtime. Limit total tokens rather than just request count.
+    pub fn tokenize_text_batch(root: &Path, prompts: &[&str]) -> Result<Vec<Vec<u32>>> {
+        ensure!((1..=8).contains(&prompts.len()), "expected 1–8 prompts");
         let tok = tokenizers::Tokenizer::from_file(root.join("tokenizer/tokenizer.json"))
             .map_err(|e| anyhow::anyhow!("{e}"))?;
-        let ids = tok
-            .encode(prompt, false)
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
-        ensure!(
-            !ids.get_ids().is_empty() && ids.get_ids().len() <= 1024,
-            "expected 1–1024 tokens"
-        );
-        Ok(ids.get_ids().to_vec())
+        let mut total = 0usize;
+        let mut result = Vec::with_capacity(prompts.len());
+        for prompt in prompts {
+            let ids = tok
+                .encode(*prompt, false)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            ensure!(!ids.get_ids().is_empty(), "empty prompt");
+            total = total
+                .checked_add(ids.get_ids().len())
+                .context("token count overflow")?;
+            ensure!(total <= 1024, "expected 1–1024 total tokens");
+            result.push(ids.get_ids().to_vec());
+        }
+        Ok(result)
     }
     pub fn condition_text(
         &self,
