@@ -50,6 +50,10 @@ Build the native binary and symlink this repository's `comfyui_p_image_metal` di
 
 The P-Image-OSS Metal Generate node uses the native eight-step renderer with Q4 Fast, Q4 Low Memory or BF16 presets and returns a standard IMAGE batch. An experimental [standard KSampler workflow](comfyui_p_image_metal/workflows/ksampler.json) also supports joint image/audio latents and ordinary LoRA loading. See [installation and current limitations](docs/comfyui.md).
 
+## Gallery
+
+[Original illustration examples](gallery/README.md)
+
 ## License
 
 Code: [MIT](LICENSE) · [Third-party notices](third-party/NOTICE.md)
