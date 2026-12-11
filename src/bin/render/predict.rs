@@ -31,20 +31,50 @@ impl Header {
     }
 }
 fn read_f32(input: &mut impl Read, n: usize) -> Result<Vec<f32>> {
-    let mut bytes = vec![0u8; n * 4];
-    input.read_exact(&mut bytes)?;
-    let values = bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|v| f32::from_le_bytes(*v))
-        .collect::<Vec<_>>();
+    // Initialized aligned F32 storage; read directly rather than allocate a
+    // second byte vector and decode it into another full-size vector.
+    let mut values = vec![0.0f32; n];
+    let raw = unsafe { std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<u8>(), n * 4) };
+    input.read_exact(raw)?;
+    #[cfg(target_endian = "big")]
+    for value in &mut values {
+        *value = f32::from_bits(value.to_bits().swap_bytes());
+    }
     ensure!(
         values.iter().all(|x| x.is_finite()),
         "nonfinite prediction input"
     );
     Ok(values)
 }
+
+fn read_context(input: &mut impl Read, n: usize) -> Result<Vec<u16>> {
+    use p_image_oss_metal::native_metal::{bf16, from_bf16};
+    let mut result = Vec::with_capacity(n);
+    let mut scratch = [0u8; 65536];
+    while result.len() < n {
+        let count = (n - result.len()).min(scratch.len() / 4);
+        input.read_exact(&mut scratch[..count * 4])?;
+        for raw in scratch[..count * 4].as_chunks::<4>().0 {
+            let v = bf16(f32::from_le_bytes(*raw));
+            ensure!(from_bf16(v).is_finite(), "context outside BF16 range");
+            result.push(v);
+        }
+    }
+    Ok(result)
+}
+
+// Two-entry MRU: a hit keeps the current conditioning resident and evicts
+// the least recently used entry instead of the oldest insertion.
+fn cache_index<T: PartialEq, U>(cache: &mut Vec<(T, U)>, key: &T) -> bool {
+    if let Some(i) = cache.iter().position(|(raw, _)| raw == key) {
+        let entry = cache.remove(i);
+        cache.insert(0, entry);
+        true
+    } else {
+        false
+    }
+}
+
 fn write_f32(out: &mut impl Write, values: &[f32]) -> Result<()> {
     // Apple Silicon is little endian. Values are plain F32 with no padding.
     let bytes =
@@ -99,6 +129,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
         // comparison avoids accidental cache hits; the model/LoRAs are fixed.
         let mut cache: Vec<(Vec<u16>, Vec<u16>)> = Vec::new();
         let mut session = p_image_oss_metal::native_metal::DenoiseSession::new(&gpu, &cp);
+        let mut hits = 0usize;
         output.write_all(b"ready\n")?;
         output.flush()?;
         loop {
@@ -115,28 +146,19 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
             let (nv, nc) = h.counts()?;
             let video = read_f32(&mut input, nv)?;
             let audio = read_f32(&mut input, 128)?;
-            let ctx = read_f32(&mut input, nc)?
-                .into_iter()
-                .map(p_image_oss_metal::native_metal::bf16)
-                .collect::<Vec<_>>();
-            ensure!(
-                ctx.iter()
-                    .all(|&v| p_image_oss_metal::native_metal::from_bf16(v).is_finite()),
-                "context outside BF16 range"
-            );
+            let ctx = read_context(&mut input, nc)?;
             objc::rc::autoreleasepool(|| -> Result<()> {
-                let i = if let Some(i) = cache.iter().position(|(raw, _)| raw == &ctx) {
-                    i
+                if cache_index(&mut cache, &ctx) {
+                    hits += 1;
                 } else {
                     let refined = gpu.refine_text(&cp, &ctx)?;
                     if cache.len() == 2 {
-                        cache.remove(0);
+                        cache.pop();
                     }
-                    cache.push((ctx, refined));
-                    cache.len() - 1
-                };
+                    cache.insert(0, (ctx, refined));
+                }
                 let result = session.predict(DenoiseInput {
-                    text: &cache[i].1,
+                    text: &cache[0].1,
                     video: &video,
                     audio: &audio,
                     height: h.height / 16,
@@ -154,6 +176,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
             "reused predictor workspaces: {}",
             session.reused_evaluations()
         );
+        eprintln!("refined context cache hits: {hits}");
         drop(session);
         report_allocation(&gpu, None);
         Ok(())
@@ -163,6 +186,47 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn direct_input_and_context_chunk_boundary() -> Result<()> {
+        let words = [-0.0f32, 1.0, -3.25, 0.125];
+        let bytes = words
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            read_f32(&mut bytes.as_slice(), words.len())?
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            words.map(f32::to_bits)
+        );
+        assert!(read_f32(&mut &bytes[..bytes.len() - 1], words.len()).is_err());
+        let count = 16385;
+        let raw = (0..count)
+            .flat_map(|i| ((i as f32 - 8192.) / 32.).to_le_bytes())
+            .collect::<Vec<_>>();
+        let expected = (0..count)
+            .map(|i| p_image_oss_metal::native_metal::bf16((i as f32 - 8192.) / 32.))
+            .collect::<Vec<_>>();
+        assert_eq!(read_context(&mut raw.as_slice(), count)?, expected);
+        assert!(read_context(&mut &raw[..raw.len() - 1], count).is_err());
+        for invalid in [f32::NAN, f32::INFINITY, f32::MAX] {
+            assert!(read_context(&mut invalid.to_le_bytes().as_slice(), 1).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exact_context_cache_retains_recent_entry() {
+        let mut cache = vec![(2, 20), (1, 10)];
+        assert!(cache_index(&mut cache, &1));
+        assert_eq!(cache, vec![(1, 10), (2, 20)]);
+        assert!(!cache_index(&mut cache, &3));
+        cache.pop();
+        cache.insert(0, (3, 30));
+        assert!(cache_index(&mut cache, &1));
+        assert!(!cache_index(&mut cache, &2));
+    }
     #[test]
     fn validate_prediction_bounds() -> Result<()> {
         let mut h = Header {

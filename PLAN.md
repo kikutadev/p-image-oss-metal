@@ -36,6 +36,8 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 Normalize all supported ordinary factor spellings before standard Comfy loading, check exact accepted target coverage, and remove unnecessary copies when exporting independent contiguous tensors. Preserve clone isolation and reject malformed adapters before inference. Run current-build real zero/active KSampler and a full portrait using the existing private shared design. Keep other native node packages independent and verify coexistence.
 
+Completed standard factor normalization and exact accepted target coverage, selective export copies, direct aligned F32 read and bounded 64 KiB scratch for streaming F32-to-BF16 context conversion. Two-entry refined context cache now evicts least-recently-used entries. 69 regular Rust tests, six Python client tests, Clippy and real community/publisher adapter exports (1,224 tensors) passed; six co-installed hook orders passed. Current-build real zero/active KSampler and portrait GPU qualification pending.
+
 ## Reuse external sampler workspace
 
 Previously the resident Comfy predictor rebuilt the core scratch, rotary tables and projection heads at every evaluation. Share preparation and execution with the standalone denoiser, retain one geometry-scoped workspace across evaluations for a fixed checkpoint and adapter stack, and discard it on shape change or error. Preserve exact native x0 values and the existing full-schedule/residual behavior. Compare fresh versus reused real predictions on both streams and standard Comfy graphs; measure preparation separately from GPU forward time. Use a single native schedule source and check file-cache invalidation. Keep the other engines independent.

@@ -49,7 +49,7 @@ def install_keys():
     lora.model_lora_keys_unet=discover
 
 
-def validate_raw_adapter(model,weights):
+def normalize_adapter(model,weights):
     aliases=model.p_image_native_aliases
     formats=((".lora_down.weight",".lora_up.weight"),
              (".lora_A.weight",".lora_B.weight"),
@@ -58,20 +58,36 @@ def validate_raw_adapter(model,weights):
              (".lora.down.weight",".lora.up.weight"),
              ("_lora.down.weight","_lora.up.weight"),
              (".lora_linear_layer.down.weight",".lora_linear_layer.up.weight"))
-    used=set();targets=set()
+    used=set();targets=set();canonical={}
     for key in weights:
         for down,up in formats:
             if not key.endswith(down):continue
             stem=key[:-len(down)]
-            if stem not in aliases or aliases[stem] in targets:
-                raise ValueError("Unknown or duplicate P-Image LoRA target: "+stem)
+            if stem not in aliases:
+                raise ValueError("Unknown native LoRA target: "+stem)
+            name="diffusion_model."+aliases[stem]+".weight"
+            if name in targets:
+                raise ValueError("Duplicate native LoRA target: "+stem)
             if stem+up not in weights:
-                raise ValueError("Missing P-Image LoRA up factor: "+stem)
-            targets.add(aliases[stem]);used.update((key,stem+up))
-            if stem+".alpha" in weights:used.add(stem+".alpha")
+                raise ValueError("Missing native LoRA up factor: "+stem)
+            target=name.removesuffix(".weight")
+            if target.removeprefix('diffusion_model.') not in aliases:
+                raise ValueError("Missing canonical native LoRA alias: "+target)
+            target=target.removeprefix('diffusion_model.')
+            targets.add(name);used.update((key,stem+up))
+            canonical[target+".lora_down.weight"]=weights[key]
+            canonical[target+".lora_up.weight"]=weights[stem+up]
+            if stem+".alpha" in weights:
+                used.add(stem+".alpha")
+                canonical[target+".alpha"]=weights[stem+".alpha"]
             break
     if not targets or used!=set(weights):
-        raise ValueError("Unsupported or orphan P-Image LoRA tensors")
+        raise ValueError("Unsupported or orphan native LoRA tensors")
+    return canonical,targets
+
+
+def validate_raw_adapter(model,weights):
+    return normalize_adapter(model,weights)[1]
 
 
 def install_strict_loader():
@@ -85,7 +101,17 @@ def install_strict_loader():
         if model is not None and hasattr(model.model,"p_image_native_aliases"):
             if clip is not None and strength_clip!=0:
                 raise ValueError("P-Image native MODEL has no CLIP LoRA targets")
-            validate_raw_adapter(model.model,lora)
+            lora,targets=normalize_adapter(model.model,lora)
+            result=original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
+            if strength_model!=0:
+                groups=result[0].get_attachment(KEY) or ()
+                if not groups:
+                    raise ValueError("No native LoRA targets accepted")
+                accepted={k.removesuffix(".lora_down.weight")+".weight" for k in groups[-1][2] if k.endswith(".lora_down.weight")}
+                accepted={"diffusion_model."+k for k in accepted}
+                if accepted!=targets:
+                    raise ValueError("Incomplete native LoRA mapping")
+            return result
         return original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
     load._p_image_native_strict=True
     sd.load_lora_for_models=load
@@ -131,6 +157,19 @@ class NativePatcher(model_patcher.ModelPatcher):
             self.set_attachments(KEY,groups+((uuid.uuid4().hex,float(strength_patch),tensors),))
             self.patches_uuid=uuid.uuid4()
         return accepted
+
+
+def export_tensors(tensors):
+    """Borrow independent contiguous CPU factors; copy only aliased storage."""
+    packed={};seen=set()
+    for key,value in tensors.items():
+        tensor=value.detach().cpu().contiguous()
+        storage=tensor.untyped_storage().data_ptr()
+        if storage in seen:
+            tensor=tensor.clone()
+        seen.add(storage)
+        packed[key]=tensor
+    return packed
 
 
 @contextlib.contextmanager
