@@ -32,6 +32,10 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: advanced sampling and joint batch
+
+Qualify standard KSamplerAdvanced split/resume and nested image/audio batches with the existing native Euler predictor. Keep the flow normalization contract explicit; validate both streams against full-schedule inputs, and retain one sampler session per graph. Recover current-revision high-resolution outputs and record measured results. Do not claim support for other samplers or masks.
+
 ## Current pass: adapter interoperability and bounded export
 
 Normalize all supported ordinary factor spellings before standard Comfy loading, check exact accepted target coverage, and remove unnecessary copies when exporting independent contiguous tensors. Preserve clone isolation and reject malformed adapters before inference. Run current-build real zero/active KSampler and a full portrait using the existing private shared design. Keep other native node packages independent and verify coexistence.
