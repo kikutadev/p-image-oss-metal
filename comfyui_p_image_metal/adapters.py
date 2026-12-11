@@ -98,11 +98,17 @@ def install_strict_loader():
     if getattr(original,"_p_image_native_strict",False):return
     @functools.wraps(original)
     def load(model,clip,lora,strength_model,strength_clip,*args,**kwargs):
+        from .native_text import NativeTextEncoder
+        native_clip=isinstance(clip,NativeTextEncoder)
+        if native_clip and (model is None or not hasattr(model.model,"p_image_native_aliases")):
+            raise ValueError("P-Image native CLIP requires P-Image native MODEL")
         if model is not None and hasattr(model.model,"p_image_native_aliases"):
             if clip is not None and strength_clip!=0:
                 raise ValueError("P-Image native MODEL has no CLIP LoRA targets")
+            if native_clip and clip.source!=model.model.native_text_source:
+                raise ValueError("P-Image MODEL and CLIP text files differ")
             lora,targets=normalize_adapter(model.model,lora)
-            result=original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
+            result=original(model,None if native_clip else clip,lora,strength_model,strength_clip,*args,**kwargs)
             if strength_model!=0:
                 groups=result[0].get_attachment(KEY) or ()
                 if not groups:
@@ -111,7 +117,7 @@ def install_strict_loader():
                 accepted={"diffusion_model."+k for k in accepted}
                 if accepted!=targets:
                     raise ValueError("Incomplete native LoRA mapping")
-            return result
+            return (result[0],clip) if native_clip else result
         return original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
     load._p_image_native_strict=True
     sd.load_lora_for_models=load

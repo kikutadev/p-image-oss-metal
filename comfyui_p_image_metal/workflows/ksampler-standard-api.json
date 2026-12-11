@@ -1,0 +1,104 @@
+{
+  "1": {
+    "class_type": "PImageMetalModel",
+    "inputs": {
+      "preset": "q4-fast",
+      "model_dir": ""
+    }
+  },
+  "2": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "6",
+        0
+      ],
+      "filename_prefix": "PImageMetalKSampler"
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "7",
+        1
+      ],
+      "text": "A quiet winter forest, soft daylight"
+    }
+  },
+  "4": {
+    "class_type": "PImageMetalEmptyLatent",
+    "inputs": {
+      "width": 768,
+      "height": 1024
+    }
+  },
+  "5": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "7",
+        0
+      ],
+      "seed": 42,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "4",
+        0
+      ],
+      "denoise": 1.0
+    }
+  },
+  "6": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "5",
+        0
+      ],
+      "vae": [
+        "9",
+        0
+      ]
+    }
+  },
+  "7": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "clip": [
+        "8",
+        0
+      ],
+      "lora_name": "Seedreamstyle_H3_Resume_6K.safetensors",
+      "strength_model": 0.65,
+      "strength_clip": 0.0
+    }
+  },
+  "8": {
+    "class_type": "PImageMetalCLIPLoader",
+    "inputs": {
+      "model_dir": ""
+    }
+  },
+  "9": {
+    "class_type": "PImageMetalVAELoader",
+    "inputs": {
+      "model_dir": ""
+    }
+  }
+}

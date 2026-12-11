@@ -70,6 +70,24 @@ class PImageMetalModel:
         from .native_model import load_model
         return (load_model(preset,model_dir,loras),)
 
+class PImageMetalCLIPLoader:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"model_dir":("STRING",{"default":""})}}
+    CATEGORY="P-Image-OSS Metal"
+    FUNCTION="load"
+    RETURN_TYPES=("CLIP",)
+    @classmethod
+    def IS_CHANGED(cls,model_dir,**kwargs):
+        return client.model_signatures(model_dir,text=True)
+    def load(self,model_dir):
+        from .native_text import NativeTextEncoder
+        from .adapters import install_strict_loader
+        clip=NativeTextEncoder(model_dir)
+        install_strict_loader()
+        return (clip,)
+
+
 class PImageMetalTextEncode:
     @classmethod
     def INPUT_TYPES(cls):

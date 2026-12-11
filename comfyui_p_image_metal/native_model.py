@@ -24,12 +24,13 @@ class NativeModel(model_base.BaseModel):
         super().__init__(config,model_base.ModelType.FLOW,device=torch.device("cpu"))
         self.diffusion_model=NativeDiffusion()
         self.native_source=source
+        self.native_text_source=client.model_signatures(source[0],text=True)
         self.model_sampling.sigmas=torch.tensor(sigmas[-2::-1],dtype=torch.float32)
         self.active=None
 
     def extra_conds(self,**kwargs):
-        if kwargs.get("p_image_source")!=self.native_source[0]:
-            raise ValueError("Use P-Image Metal Text Encode from the same model directory")
+        if kwargs.get("p_image_source")!=self.native_text_source:
+            raise ValueError("Use P-Image native text conditioning from the same text model files")
         if any(kwargs.get(key) is not None for key in ("control","denoise_mask","minimax_keyframes","minimax_refs","noise_concat","area","mask")):
             raise ValueError("Native P-Image supports text conditioning without masks or controls")
         context=kwargs.get("cross_attn")
@@ -128,19 +129,11 @@ def load_model(preset,models,loras):
 
 def encode(model,prompt):
     check_patcher(model)
-    if not prompt.strip() or len(prompt.encode("utf-8"))>16384:raise ValueError("Enter a prompt up to 16 KiB")
-    root=Path(model.model.native_source[0])/"source/diffusers"
-    model_management.unload_all_models()
-    model_management.soft_empty_cache()
-    with tempfile.TemporaryDirectory(prefix="p-image-condition-") as d:
-        folder=Path(d);out=folder/"text.f32"
-        client.run([str(client.binary()),"condition",str(root),prompt,str(out)],folder/"condition.log",
-                   model_management.throw_exception_if_processing_interrupted,lambda *_:None,1,
-                   extra_env={"P_IMAGE_TEXT_PREFETCH":"1"})
-        raw=np.fromfile(out,dtype="<f4")
-        if raw.size%5120 or not 5120<=raw.size<=1024*5120 or not np.isfinite(raw).all():
-            raise RuntimeError("Invalid native text context")
-        return [[torch.from_numpy(raw.reshape(1,-1,5120)),{"p_image_source":str(Path(model.model.native_source[0]))}]]
+    from .native_text import NativeTextEncoder
+    clip=NativeTextEncoder(model.model.native_source[0])
+    if clip.source!=model.model.native_text_source:
+        raise ValueError("P-Image text files changed; reload MODEL")
+    return clip.encode_from_tokens_scheduled(clip.tokenize(prompt))
 
 
 def empty_latent(width,height,batch_size=1):

@@ -30,6 +30,7 @@ def main():
     p.add_argument("--ksampler",action="store_true")
     p.add_argument("--steps",type=int,default=8)
     p.add_argument("--standard-lora",action="store_true")
+    p.add_argument("--stock-clip",action="store_true",help="Use standard CLIPTextEncode and paired LoraLoader with native text socket")
     p.add_argument("--stock-decode",action="store_true",help="Use ordinary VAEDecode with native decode-only VAE")
     p.add_argument("--split",type=int,help="Split Euler schedule at this step using two KSamplerAdvanced nodes")
     p.add_argument("--lora",nargs=2,action="append",default=[],metavar=("FILE","STRENGTH"))
@@ -107,6 +108,17 @@ def main():
                     g["5"]={"class_type":"KSamplerAdvanced","inputs":dict(base,add_noise="enable",start_at_step=0,end_at_step=a.split,return_with_leftover_noise="enable")}
                     g["200"]={"class_type":"KSamplerAdvanced","inputs":dict(base,add_noise="disable",start_at_step=a.split,end_at_step=a.steps,return_with_leftover_noise="disable",latent_image=["5",0])}
                     g["6"]["inputs"]["samples"]=["200",0]
+                if a.stock_clip:
+                    assert a.ksampler
+                    g["202"]={"class_type":"PImageMetalCLIPLoader","inputs":{"model_dir":str(models)}}
+                    clip=["202",0]
+                    if a.standard_lora:
+                        for i in range(len(a.lora)):
+                            node=g[str(first+i)]
+                            node["class_type"]="LoraLoader"
+                            node["inputs"].update(clip=clip,strength_clip=0.)
+                            clip=[str(first+i),1]
+                    g["3"]={"class_type":"CLIPTextEncode","inputs":{"text":g["3"]["inputs"]["prompt"],"clip":clip}}
                 if a.stock_decode:
                     assert a.ksampler
                     g["201"]={"class_type":"PImageMetalVAELoader","inputs":{"model_dir":str(models)}}

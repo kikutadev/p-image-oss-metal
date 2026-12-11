@@ -12,14 +12,18 @@ from comfyui_p_image_metal.predictor import Predictor
 child=r"""
 import sys,json
 r=sys.stdin.buffer;w=sys.stdout.buffer
-previous=None
+cache=[]
 w.write(b"ready\n");w.flush()
 while line:=r.readline():
  h=json.loads(line);n=(24*h["width"]*h["height"]//256+128)*4
  data=r.read(n)
- if h["reuse_context"]:
-  assert previous is not None and len(previous)==h["tokens"]*5120*4
- else:previous=r.read(h["tokens"]*5120*4)
+ slot=h["context_slot"]
+ if slot is None:
+  ctx=r.read(h["tokens"]*5120*4)
+  cache.insert(0,ctx);del cache[2:]
+ else:
+  assert len(cache[slot])==h["tokens"]*5120*4
+  cache.insert(0,cache.pop(slot))
  w.write(data);w.flush()
 """
 p=Predictor([sys.executable,"-c",child])
@@ -34,7 +38,7 @@ def record(data):
 p.write=record
 for _ in range(2):
  with p.session():
-  for ctx,expected in [(c,4),(c.clone(),3),(c+1,4),(c+1,3)]:
+  for ctx,expected in [(c,4),(c.clone(),3),(c+1,4),(c+1,3),(c+1.00001,3),(c,3)]:
    start=len(sent)
    x,y=p.evaluate(v,a,.8,ctx)
    assert torch.equal(v,x) and torch.equal(a,y)
@@ -42,11 +46,11 @@ for _ in range(2):
   c[0,0,0]=3
   start=len(sent);p.evaluate(v,a,.8,c);assert len(sent)-start==4
   c[0,0,0]=0
-  start=len(sent);p.evaluate(v,a,.8,c);assert len(sent)-start==4
+  start=len(sent);p.evaluate(v,a,.8,c);assert len(sent)-start==3
   start=len(sent)
   try:p.evaluate(v,a,.8,c+float("nan"))
   except ValueError:pass
   else:raise AssertionError("nonfinite context accepted")
   assert len(sent)==start
- assert p.previous_context is None and p.child is None
+ assert not p.contexts and p.child is None
 print("PASS: exact repeated-context suppression, changed/mutated inputs, no partial invalid frame, fresh-session reset")

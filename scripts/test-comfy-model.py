@@ -40,7 +40,7 @@ class Fake:
 
 with patch.object(n,"Predictor",Fake):
     model=n.load_model("q4-fast","",())
-    ctx=[[torch.zeros(1,3,5120),{"p_image_source":model.model.native_source[0]}]]
+    ctx=[[torch.zeros(1,3,5120),{"p_image_source":model.model.native_text_source}]]
     latent=n.empty_latent(128,192)
     result=nodes.common_ksampler(model,42,2,1.0,"euler","simple",ctx,ctx,latent)[0]
     assert len(calls)==2,calls
@@ -101,6 +101,23 @@ with patch.object(n,"decode",return_value=torch.ones(2,192,128,3)*.5) as native_
         else:raise AssertionError("unsupported VAE operation accepted")
 print("PASS standard VAEDecode socket, shared decoder and explicit unsupported operations")
 
+# Ordinary CLIPTextEncode is routed to the same native conditioning pipeline.
+from comfyui_p_image_metal.nodes import PImageMetalCLIPLoader
+from comfyui_p_image_metal import native_text
+with patch.object(native_text.client,"run") as run:
+    def fake_text(command,*args,**kwargs):
+        Path(command[4]).write_bytes(bytes(5120*4))
+    run.side_effect=fake_text
+    clip=PImageMetalCLIPLoader().load("")[0]
+    cond=nodes.CLIPTextEncode().encode(clip,"quiet forest")[0]
+    direct=n.encode(model,"quiet forest")
+    assert torch.equal(cond[0][0],direct[0][0])
+    assert cond[0][1]==direct[0][1]
+    assert cond[0][1]["p_image_source"]==model.model.native_text_source
+    try:nodes.CLIPSetLastLayer().set_last_layer(clip,-2)
+    except ValueError:pass
+    else:raise AssertionError("unsupported layer selection accepted")
+print("PASS standard CLIPTextEncode and native text signature")
 # Standard Comfy LoRA loader, using real community weights. All exported
 # factors must survive native format validation and clone isolation.
 root=Path(__file__).resolve().parents[1]
@@ -108,6 +125,13 @@ model=n.load_model("q4-fast","",())
 file=root/"models/lora-seedream/Seedreamstyle_H3_Resume_6K.safetensors"
 if file.is_file():
     weights=load_file(str(file))
+    clip=PImageMetalCLIPLoader().load("")[0]
+    with_clip,returned=sd.load_lora_for_models(model,clip,weights,.65,0.)
+    assert returned is clip and with_clip.get_attachment(adapters.KEY)
+    try:sd.load_lora_for_models(model,clip,weights,.65,.1)
+    except ValueError:pass
+    else:raise AssertionError("unsupported text LoRA accepted")
+
     # Reject partial application before Comfy can discard unknown keys.
     first=next(k for k in weights if k.endswith(".lora_down.weight"))
     stem=first.removesuffix(".lora_down.weight")

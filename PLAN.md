@@ -34,11 +34,11 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: standard CLIPTextEncode socket
 
-Expose the same native text encoder through a narrowly supported CLIP socket and ordinary CLIPTextEncode. Match text model signatures across MODEL and CLIP, support standard paired LoraLoader with zero CLIP strength, and reject unrelated text encoders or unsupported layer changes. Verify ordinary CLIPTextEncode / LoraLoader / KSampler / VAEDecode against existing native conditioning and MODEL-only graphs.
+Expose the same native text encoder through a narrowly supported CLIP socket and ordinary CLIPTextEncode. Match text model signatures across MODEL and CLIP, support standard paired LoraLoader with zero CLIP strength, and reject unrelated text encoders or unsupported layer changes. Verify ordinary CLIPTextEncode / LoraLoader / KSampler / VAEDecode against existing native conditioning and MODEL-only graphs. Completed: real standard CLIPTextEncode + paired LoraLoader (Seedreamstyle 0.65, CLIP 0) + KSampler + VAEDecode at 128×128/two steps matched the previous native-text graph RGB exactly. Text file signatures bind MODEL/CLIP; fixed CLIP layers and nonempty prompts only. Editor/API graph supplied.
 
 ## Current pass: alternating joint conditioning transport
 
-Extend the two-entry refined text cache to explicit wire references for both contexts. Match the exact BF16 rounding of the native text input, including signed zero, to keep the two LRUs synchronized even when different F32 inputs round to the same BF16. Qualify alternating contexts and eviction against full frames on real Metal; reject invalid references before inference.
+Extend the two-entry refined text cache to explicit wire references for both contexts. Match the exact BF16 rounding of the native text input, including signed zero, to keep the two LRUs synchronized even when different F32 inputs round to the same BF16. Qualify alternating contexts and eviction against full frames on real Metal; reject invalid references before inference. Completed: seven real joint predictions with alternating contexts/eviction match full frames exactly; omitted 2,273,280 bytes. CPU client tests include BF16 rounding collisions, mutation and session reset. 71 Rust tests and Clippy passed.
 
 ## Current pass: layer-major native VAE batch
 

@@ -11,7 +11,7 @@ struct Header {
     tokens: usize,
     sigma: f64,
     #[serde(default)]
-    reuse_context: bool,
+    context_slot: Option<usize>,
 }
 impl Header {
     fn counts(&self) -> Result<(usize, usize)> {
@@ -27,6 +27,10 @@ impl Header {
         ensure!(
             (1..=1024).contains(&self.tokens) && self.tokens + 4 + (w * h / 1024) as usize <= 16640,
             "invalid prediction token count"
+        );
+        ensure!(
+            self.context_slot.is_none_or(|slot| slot < 2),
+            "invalid context slot"
         );
         p_image_oss_metal::native_metal::validate_sigmas(&[self.sigma, 0.])?;
         Ok((24 * (w / 16 * h / 16) as usize, self.tokens * 5120))
@@ -149,10 +153,10 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
             let (nv, nc) = h.counts()?;
             let video = read_f32(&mut input, nv)?;
             let audio = read_f32(&mut input, 128)?;
-            let ctx = if h.reuse_context {
+            let ctx = if let Some(slot) = h.context_slot {
                 ensure!(
-                    cache.first().is_some_and(|(raw, _)| raw.len() == nc),
-                    "missing or mismatched previous context"
+                    cache.get(slot).is_some_and(|(raw, _)| raw.len() == nc),
+                    "missing or mismatched cached context"
                 );
                 None
             } else {
@@ -170,6 +174,8 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
                         cache.insert(0, (ctx, refined));
                     }
                 } else {
+                    let entry = cache.remove(h.context_slot.unwrap());
+                    cache.insert(0, entry);
                     hits += 1;
                     omitted_context_bytes += nc * 4;
                 }
@@ -252,7 +258,7 @@ mod tests {
             height: 192,
             tokens: 7,
             sigma: 0.5,
-            reuse_context: false,
+            context_slot: None,
         };
         assert_eq!(h.counts()?, (24 * 8 * 12, 7 * 5120));
         h.width = 129;
