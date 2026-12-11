@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Exercise the installed native node through a real ComfyUI API server."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from PIL import Image
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("comfy",type=Path)
+    p.add_argument("--model-dir",type=Path,required=True)
+    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--width",type=int,default=416)
+    p.add_argument("--height",type=int,default=608)
+    p.add_argument("--preset",default="q4-fast")
+    p.add_argument("--prompt-file",type=Path)
+    p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--count",type=int,default=1)
+    p.add_argument("--registration-only",action="store_true")
+    a=p.parse_args()
+    out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
+    models=a.model_dir.resolve()
+    with tempfile.TemporaryDirectory(prefix="p-image-comfy-qa-") as d:
+        root=Path(d);(root/"custom_nodes").mkdir()
+        (root/"custom_nodes/p_image_metal").symlink_to(ROOT/"comfyui_p_image_metal")
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+        url=f"http://127.0.0.1:{port}"
+        def request(path,data=None):
+            r=urllib.request.Request(url+path,data=None if data is None else json.dumps(data).encode(),
+                                    headers={"Content-Type":"application/json"})
+            with urllib.request.urlopen(r,timeout=15) as f:return json.load(f)
+        env={**os.environ,"P_IMAGE_METAL_BIN":str(ROOT/"target/release/p-image-oss-metal")}
+        with (out/"comfy.log").open("wb") as log:
+            proc=subprocess.Popen([sys.executable,str(a.comfy.resolve()/"main.py"),"--base-directory",str(root),
+                "--output-directory",str(out),"--listen","127.0.0.1","--port",str(port),"--cpu",
+                "--disable-all-custom-nodes","--whitelist-custom-nodes","p_image_metal"],env=env,
+                stdout=log,stderr=subprocess.STDOUT)
+            try:
+                for _ in range(90):
+                    if proc.poll() is not None: raise RuntimeError("ComfyUI failed to start")
+                    try: info=request("/object_info");break
+                    except OSError:time.sleep(1)
+                else:raise RuntimeError("ComfyUI startup failed")
+                assert info["PImageMetalGenerate"]["output"]==["IMAGE"]
+                print("Node registered",flush=True)
+                if a.registration_only:return
+                g=json.loads((ROOT/"comfyui_p_image_metal/workflows/generate-api.json").read_text())
+                g["1"]["inputs"].update(model_dir=str(models),width=a.width,height=a.height,seed=a.seed,preset=a.preset,batch_count=a.count)
+                if a.prompt_file:g["1"]["inputs"]["prompt"]=a.prompt_file.read_text()
+                (out/"graph.json").write_text(json.dumps(g,indent=2))
+                pid=request("/prompt",{"prompt":g})["prompt_id"]
+                while True:
+                    if proc.poll() is not None:raise RuntimeError("ComfyUI exited")
+                    history=request("/history/"+pid).get(pid)
+                    if history:
+                        (out/"history.json").write_text(json.dumps(history,indent=2))
+                        assert history["status"]["status_str"]=="success",history["status"]
+                        entries=history["outputs"]["2"]["images"]
+                        assert len(entries)==a.count
+                        for entry in entries:
+                            with Image.open(out/entry["subfolder"]/entry["filename"]) as im:
+                                assert im.size==(a.width,a.height)
+                                print(entry["filename"],hashlib.sha256(im.convert("RGB").tobytes()).hexdigest(),flush=True)
+                        print("PASS",flush=True);break
+                    time.sleep(1)
+            finally:
+                proc.terminate()
+                try:proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:proc.kill();proc.wait()
+if __name__=="__main__":main()

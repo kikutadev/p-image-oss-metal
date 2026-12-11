@@ -44,6 +44,12 @@ p-image-oss-metal generate "A snowy forest" --preset q4-fast --size 1664x2432 --
 
 [CLI・モデル設定](docs/DEVELOPMENT.md#runtime-options) · [開発への参加](CONTRIBUTING.md)
 
+## ComfyUI
+
+ネイティブ実行ファイルをビルドし、このリポジトリの `comfyui_p_image_metal` を ComfyUI の `custom_nodes` にシンボリックリンクしてください。再起動して[サンプルワークフロー](comfyui_p_image_metal/workflows/generate.json)を読み込めます。
+
+ネイティブ8ステップ推論を使用し、Q4 Fast・Q4 Low Memory・BF16を選択して標準IMAGEバッチを出力します。[導入手順と制限](docs/comfyui.md)。
+
 ## ライセンス
 
 コード：[MIT](LICENSE) · [第三者コードの表記](third-party/NOTICE.md)

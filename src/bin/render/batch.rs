@@ -73,12 +73,75 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
         args.len() == 4,
         "usage: p-image-oss-metal render-batch ROOT CHECKPOINT MANIFEST.json"
     );
-    let start = std::time::Instant::now();
-    let root = Path::new(&args[1]);
     let entries = parse_manifest(Path::new(&args[3]))?;
+    run_entries(&args[1], &args[2], entries)
+}
+
+/// Public batch accepts explicit output paths, never registers temporary
+/// artifacts in the standalone gallery, and shares the CLI preset parser.
+pub(crate) fn generate(args: &[String]) -> Result<()> {
+    let manifest = args.first().context("missing batch manifest")?;
+    let mut flags = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut iter = args[1..].iter();
+    while let Some(flag) = iter.next() {
+        ensure!(
+            matches!(flag.as_str(), "--preset" | "--model-dir"),
+            "unsupported batch option {flag}"
+        );
+        ensure!(seen.insert(flag.as_str()), "duplicate batch option {flag}");
+        let value = iter.next().context("missing batch option value")?;
+        if flag == "--preset" {
+            ensure!(
+                matches!(value.as_str(), "bf16" | "q4-fast" | "q4-low-memory"),
+                "unsupported batch preset"
+            );
+        }
+        flags.push(flag.clone());
+        flags.push(value.clone());
+    }
+    ensure!(
+        flags.iter().any(|v| v == "--preset"),
+        "batch requires an explicit preset"
+    );
+    let entries = parse_manifest(Path::new(manifest))?;
+    let mut common = None;
+    for entry in &entries {
+        ensure!(
+            entry.refinement.is_none(),
+            "generate-batch does not accept refinement"
+        );
+        let mut argv = vec![
+            entry.prompt.clone(),
+            "--size".into(),
+            format!("{}x{}", entry.width, entry.height),
+            "--seed".into(),
+            entry.seed.to_string(),
+            "-o".into(),
+            entry.output.clone(),
+        ];
+        if let Some(p) = &entry.latent_output {
+            argv.extend(["--latent-output".into(), p.clone()]);
+        }
+        argv.extend(flags.iter().cloned());
+        let parsed = native_options::parse(&argv, false)?;
+        let key = (parsed.args[1].clone(), parsed.args[2].clone(), parsed.env);
+        if let Some(existing) = &common {
+            ensure!(existing == &key, "batch settings differ");
+        } else {
+            common = Some(key);
+        }
+    }
+    let (root, checkpoint, env) = common.context("empty batch")?;
+    crate::apply_render_env(env);
+    run_entries(&root, &checkpoint, entries)
+}
+
+fn run_entries(root: &str, checkpoint: &str, entries: Vec<Entry>) -> Result<()> {
+    let start = std::time::Instant::now();
     let requests = entries
         .iter()
-        .map(|e| e.parse(&args[1], &args[2]))
+        .map(|e| e.parse(root, checkpoint))
         .collect::<Result<Vec<_>>>()?;
     let mut paths = BTreeSet::new();
     for r in &requests {
@@ -90,6 +153,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
         .iter()
         .map(|e| e.prompt.as_str())
         .collect::<Vec<_>>();
+    let root = Path::new(root);
     let ids = Runtime::tokenize_text_batch(root, &prompts)?;
     for (r, ids) in requests.iter().zip(&ids) {
         r.validate_tokens(ids.len())?;
@@ -98,7 +162,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     let mut progress = RequestProgress::new(requests.len(), start);
     objc::rc::autoreleasepool(|| -> Result<()> {
         let gpu = Runtime::new()?;
-        let checkpoint = Checkpoint::open(Path::new(&args[2]))?;
+        let checkpoint = Checkpoint::open(Path::new(checkpoint))?;
         let sequences = ids.iter().map(Vec::as_slice).collect::<Vec<_>>();
         let condition_start = std::time::Instant::now();
         let cond = objc::rc::autoreleasepool(|| gpu.condition_packed(root, &sequences, |_| {}))?;

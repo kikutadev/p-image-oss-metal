@@ -74,6 +74,10 @@ impl ModelLayout {
         }
     }
     pub fn installed(&self, model: Model) -> Result<()> {
+        self.verify_components()?;
+        self.verify_checkpoint(model)
+    }
+    pub(crate) fn verify_components(&self) -> Result<()> {
         let components = self.components();
         for name in [
             "vae/config.json",
@@ -87,6 +91,9 @@ impl ModelLayout {
         ] {
             ensure!(components.join(name).is_file(), "missing component {name}");
         }
+        Ok(())
+    }
+    pub(crate) fn verify_checkpoint(&self, model: Model) -> Result<()> {
         let weights = self.checkpoint(model);
         if let Some(group) = model.group() {
             ensure!(weights.join("config.json").is_file(), "missing DiT config");

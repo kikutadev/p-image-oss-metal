@@ -20,6 +20,7 @@ fn main() -> Result<()> {
             println!("p-image-oss-metal {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
+        Some("inspect-lora") => return p_image_oss_metal::lora::command(&args[1..]),
         Some("setup") => return p_image_oss_metal::setup::command(&args[1..]),
         Some("ui") => return web_ui::run(&args[1..]),
         Some("gallery") => return gallery::command(&args[1..]),
@@ -107,6 +108,7 @@ fn main() -> Result<()> {
             println!("{}",serde_json::json!(p_image_oss_metal::model::Model::ALL.map(|m|serde_json::json!({"model":m.name(),"installed":layout.installed(m).is_ok()}))));
             return Ok(());
         }
+        Some("generate-batch") => return render::generate_batch(&args[1..]),
         Some("generate" | "refine") => {
             if args.get(1).is_some_and(|v| v == "--help" || v == "-h") {
                 println!("{}", native_options::HELP);
@@ -115,24 +117,7 @@ fn main() -> Result<()> {
             let request = native_options::parse(&args[1..], args[0] == "refine")?;
             // This process has not started any inference or HTTP threads.
             // Apply only the validated public configuration before runtime creation.
-            unsafe {
-                for key in [
-                    "P_IMAGE_RESIDUAL_REUSE_STEP",
-                    "P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2",
-                    "P_IMAGE_REFINE_SIGMAS",
-                    "P_IMAGE_Q4_DIRECT",
-                    "P_IMAGE_Q4_PREFETCH",
-                    "P_IMAGE_WIDE_ATTENTION",
-                    "P_IMAGE_REUSE_ACTIVATIONS",
-                    "P_IMAGE_SPLIT_BLOCK",
-                    "P_IMAGE_SPLIT_PROJECTIONS",
-                ] {
-                    std::env::remove_var(key);
-                }
-                for (key, value) in request.env {
-                    std::env::set_var(key, value);
-                }
-            }
+            apply_render_env(request.env);
             publication = Some(request.metadata);
             args = request.args;
         }
@@ -162,5 +147,26 @@ fn resident_blocks() -> Result<usize> {
         }
         Err(std::env::VarError::NotPresent) => Ok(0),
         Err(e) => Err(e.into()),
+    }
+}
+
+fn apply_render_env(env: Vec<(&'static str, String)>) {
+    unsafe {
+        for key in [
+            "P_IMAGE_RESIDUAL_REUSE_STEP",
+            "P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2",
+            "P_IMAGE_REFINE_SIGMAS",
+            "P_IMAGE_Q4_DIRECT",
+            "P_IMAGE_Q4_PREFETCH",
+            "P_IMAGE_WIDE_ATTENTION",
+            "P_IMAGE_REUSE_ACTIVATIONS",
+            "P_IMAGE_SPLIT_BLOCK",
+            "P_IMAGE_SPLIT_PROJECTIONS",
+        ] {
+            std::env::remove_var(key);
+        }
+        for (key, value) in env {
+            std::env::set_var(key, value);
+        }
     }
 }

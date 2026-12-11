@@ -12,6 +12,8 @@ pub const HELP: &str = r#"Usage:
       [--q4-preparation direct|fused|tiled|fragment]
       [--checked-attention] [--reuse-step 2..7 [--reuse-max-rel-l2 N]]
       [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
+  p-image-oss-metal inspect-lora CHECKPOINT ADAPTER
+  p-image-oss-metal generate-batch MANIFEST.json --preset bf16|q4-fast|q4-low-memory [--model-dir DIR]
   p-image-oss-metal refine GALLERY_ID PROMPT [--steps 1..7] [--scale N | --size WIDTHxHEIGHT]
       [same model, profile, output, seed, checked-attention and save options]
   p-image-oss-metal ui [--port 7868] [--no-open]
@@ -131,7 +133,6 @@ pub struct PublicRender {
     pub env: Vec<(&'static str, String)>,
 }
 pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
-    let gallery = crate::gallery::Gallery::open()?;
     let parent = if refine {
         Some(args.first().context("missing gallery ID")?.clone())
     } else {
@@ -139,7 +140,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     };
     let source = parent
         .as_ref()
-        .map(|id| gallery.native_latent(id))
+        .map(|id| crate::gallery::Gallery::open()?.native_latent(id))
         .transpose()?;
     let args = if refine { &args[1..] } else { args };
     let (expanded, preset) = expand_preset(args, refine)?;
@@ -308,7 +309,10 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
             .unwrap_or_default()
             .as_nanos() as u64
     });
-    let output = output.unwrap_or_else(|| gallery.default_output(seed));
+    let output = match output {
+        Some(p) => p,
+        None => crate::gallery::Gallery::open()?.default_output(seed),
+    };
     ensure!(
         output
             .extension()

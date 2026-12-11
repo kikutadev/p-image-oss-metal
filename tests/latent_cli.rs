@@ -110,3 +110,36 @@ fn render_batch_rejects_invalid_manifests_before_inference() -> anyhow::Result<(
     assert!(String::from_utf8_lossy(&result.stderr).contains("64 KiB"));
     Ok(())
 }
+
+#[test]
+fn public_batch_rejects_unsupported_options_before_gpu() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let gallery = dir.path().join("gallery");
+    for (flags, expected) in [
+        (vec![], "explicit preset"),
+        (vec!["--preset", "unknown"], "unsupported batch preset"),
+        (
+            vec!["--preset", "q4-fast", "--preset", "q4-fast"],
+            "duplicate batch option",
+        ),
+        (
+            vec!["--preset", "q4-fast", "--size", "64x64"],
+            "unsupported batch option",
+        ),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_p-image-oss-metal"))
+            .current_dir(dir.path())
+            .env("P_IMAGE_GALLERY_DIR", &gallery)
+            .args(["generate-batch", "absent.json"])
+            .args(flags)
+            .output()?;
+        assert!(!result.status.success());
+        assert!(
+            String::from_utf8_lossy(&result.stderr).contains(expected),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(!gallery.exists());
+    }
+    Ok(())
+}

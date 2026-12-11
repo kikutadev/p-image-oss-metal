@@ -58,7 +58,7 @@ fn quantize_group(bytes: &[u8]) -> Result<([u8; 32], u16, u16)> {
     }
     Ok((packed, bf16(scale), bf16(bias)))
 }
-fn original_row(key: &str, row: usize) -> usize {
+pub(crate) fn original_row(key: &str, row: usize) -> usize {
     if key.ends_with(".attn.qkv_proj.weight") {
         // Original [Q all heads, K all heads, V all heads] -> [head,Q/K/V,128].
         let head = row / (3 * 128);

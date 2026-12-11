@@ -1,0 +1,24 @@
+{
+  "1": {
+    "class_type": "PImageMetalGenerate",
+    "inputs": {
+      "prompt": "A quiet winter forest, soft daylight",
+      "preset": "q4-fast",
+      "width": 768,
+      "height": 1024,
+      "seed": 42,
+      "batch_count": 1,
+      "model_dir": ""
+    }
+  },
+  "2": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "filename_prefix": "PImageMetal"
+    }
+  }
+}

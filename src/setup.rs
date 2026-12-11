@@ -37,12 +37,11 @@ fn download(repo: &str, rev: &str, folder: &Path, patterns: &[&str]) -> Result<(
     );
     eprintln!("Downloading {repo} (pinned revision {rev})");
     let mut c = Command::new(executable);
-    c.args(["download", repo, "--revision", rev, "--local-dir"])
+    c.args(["download", repo])
+        .args(patterns)
+        .args(["--revision", rev, "--local-dir"])
         .arg(folder)
         .args(["--max-workers", "2"]);
-    for pattern in patterns {
-        c.args(["--include", pattern]);
-    }
     ensure!(
         c.status()
             .context("install Hugging Face CLI (hf) for downloads")?
@@ -51,14 +50,7 @@ fn download(repo: &str, rev: &str, folder: &Path, patterns: &[&str]) -> Result<(
     );
     Ok(())
 }
-fn download_sources(root: &Path, include_dit: bool) -> Result<()> {
-    let layout = ModelLayout::new(root);
-    let comfy = layout.comfy();
-    let mut patterns = vec!["LICENSE*", "NOTICE*"];
-    if include_dit {
-        patterns.push("diffusion_models/p-image-oss_bf16.safetensors");
-    }
-    download("PrunaAI/P-Image-OSS-Comfy", COMFY, &comfy, &patterns)?;
+fn download_components(layout: &ModelLayout) -> Result<()> {
     download(
         "PrunaAI/P-Image-OSS",
         DIFFUSERS,
@@ -74,11 +66,41 @@ fn download_sources(root: &Path, include_dit: bool) -> Result<()> {
             "scheduler/*",
             "modular_model_index.json",
         ],
-    )?;
-    Ok(())
+    )
+}
+fn download_dit(layout: &ModelLayout) -> Result<()> {
+    download(
+        "PrunaAI/P-Image-OSS-Comfy",
+        COMFY,
+        &layout.comfy(),
+        &[
+            "LICENSE*",
+            "NOTICE*",
+            "diffusion_models/p-image-oss_bf16.safetensors",
+        ],
+    )
 }
 pub fn download_bf16(root: &Path) -> Result<()> {
-    download_sources(root, true)
+    let layout = ModelLayout::new(root);
+    if layout.verify_components().is_err() {
+        download_components(&layout)?;
+    }
+    if layout.verify_checkpoint(Model::Bf16).is_err() {
+        download_dit(&layout)?;
+    }
+    layout.installed(Model::Bf16)
+}
+
+/// Model and shared components are independent download decisions.
+/// An existing valid Q4 does not need a BF16 source checkpoint.
+fn setup_actions(layout: &ModelLayout, model: Model) -> Result<(bool, bool, bool)> {
+    let components = layout.verify_components().is_err();
+    let convert = model == Model::Q4 && !layout.checkpoint(Model::Q4).exists();
+    if model == Model::Q4 && !convert {
+        layout.verify_checkpoint(Model::Q4)?;
+    }
+    let dit = (model == Model::Bf16 || convert) && layout.verify_checkpoint(Model::Bf16).is_err();
+    Ok((components, dit, convert))
 }
 
 pub fn command(args: &[String]) -> Result<()> {
@@ -106,12 +128,14 @@ pub fn command(args: &[String]) -> Result<()> {
         None => crate::model::model_dir()?,
     });
     if !verify {
-        if layout.installed(Model::Bf16).is_err()
-            && (model == Model::Bf16 || layout.installed(model).is_err())
-        {
-            download_bf16(layout.root())?;
+        let (components, dit, convert) = setup_actions(&layout, model)?;
+        if components {
+            download_components(&layout)?;
         }
-        if model == Model::Q4 && !layout.checkpoint(model).exists() {
+        if dit {
+            download_dit(&layout)?;
+        }
+        if convert {
             layout.installed(Model::Bf16)?;
             crate::quantize::convert(
                 &layout.checkpoint(Model::Bf16),
@@ -148,6 +172,28 @@ pub fn command(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn q4_component_recovery_never_downloads_bf16() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let layout = ModelLayout::new(dir.path());
+        assert_eq!(setup_actions(&layout, Model::Q4)?, (true, true, true));
+        let q4 = layout.checkpoint(Model::Q4);
+        std::fs::create_dir_all(&q4)?;
+        std::fs::write(q4.join("config.json"), b"{}")?;
+        std::fs::write(
+            q4.join("quant_config.json"),
+            br#"{"bits":4,"group_size":64}"#,
+        )?;
+        std::fs::write(
+            q4.join("model.safetensors.index.json"),
+            br#"{"weight_map":{"tensor":"model.safetensors"}}"#,
+        )?;
+        assert!(setup_actions(&layout, Model::Q4).is_err());
+        std::fs::write(q4.join("model.safetensors"), b"")?;
+        assert_eq!(setup_actions(&layout, Model::Q4)?, (true, false, false));
+        assert_eq!(setup_actions(&layout, Model::Bf16)?, (true, true, false));
+        Ok(())
+    }
     #[test]
     fn rejects_unaccepted_download_and_unsupported_model() {
         assert!(command(&[]).is_err());
