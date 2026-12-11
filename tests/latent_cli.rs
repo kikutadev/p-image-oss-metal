@@ -143,3 +143,38 @@ fn public_batch_rejects_unsupported_options_before_gpu() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn decode_batch_preflight_never_publishes_invalid_requests() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    fs::write(dir.path().join("good.f32"), vec![0; 96 * 4])?;
+    fs::write(dir.path().join("short.f32"), vec![0; 96 * 4 - 1])?;
+    for (tail, expected) in [
+        (
+            vec!["good.f32", "a.png", "good.f32", "a.png"],
+            "duplicate decode output",
+        ),
+        (
+            vec!["good.f32", "a.png", "short.f32", "b.png"],
+            "invalid latent input length",
+        ),
+        (vec!["good.f32", "a.invalid"], "image format"),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_p-image-oss-metal"))
+            .current_dir(dir.path())
+            .args([
+                "decode-batch",
+                "missing.safetensors",
+                "missing.json",
+                "32",
+                "32",
+            ])
+            .args(tail)
+            .output()?;
+        assert!(!result.status.success());
+        let error = String::from_utf8_lossy(&result.stderr);
+        assert!(error.to_lowercase().contains(expected), "{error}");
+        assert!(!dir.path().join("a.png").exists() && !dir.path().join("b.png").exists());
+    }
+    Ok(())
+}

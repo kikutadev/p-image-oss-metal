@@ -565,3 +565,67 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
     println!("{metrics}");
     Ok(())
 }
+
+/// Bounded image groups share one runtime and one layer stream per group.
+pub(super) fn decode_batch(args: &[String]) -> Result<()> {
+    ensure!(
+        args.len() >= 7 && (args.len() - 5).is_multiple_of(2) && args.len() <= 21,
+        "usage: decode-batch WEIGHTS CONFIG WIDTH HEIGHT LATENT PNG [LATENT PNG ...]"
+    );
+    let (w, h) = (args[3].parse::<usize>()?, args[4].parse::<usize>()?);
+    let (lh, lw) = {
+        let (lw, lh) = io::geometry(w, h)?;
+        (lh, lw)
+    };
+    let count = (args.len() - 5) / 2;
+    ensure!(
+        w * h <= 2912 * 2912 && w * h * count <= 16 * 1024 * 1024,
+        "decode batch exceeds pixel limit"
+    );
+    let mut inputs = Vec::with_capacity(count);
+    let mut outputs = Vec::with_capacity(count);
+    let mut unique = std::collections::HashSet::new();
+    for pair in args[5..].as_chunks::<2>().0 {
+        let output = io::new_output(Path::new(&pair[1]))?;
+        ensure!(unique.insert(output.clone()), "duplicate decode output");
+        let format = image::ImageFormat::from_path(&output)?;
+        inputs.push(io::read_latent(Path::new(&pair[0]), w, h)?);
+        outputs.push((output, format));
+    }
+    let group = (2 * 1024 * 1024 / (w * h)).max(1);
+    let gpu = Runtime::new()?;
+    let mut done = 0;
+    for chunk in inputs.chunks(group) {
+        objc::rc::autoreleasepool(|| -> Result<()> {
+            let refs = chunk.iter().map(Vec::as_slice).collect::<Vec<_>>();
+            let decoded = gpu.decode_images(
+                Path::new(&args[1]),
+                Path::new(&args[2]),
+                &refs,
+                lh,
+                lw,
+                |i| {
+                    if i % 6 == 0 {
+                        eprintln!("decoder layer {i}/36");
+                    }
+                },
+            )?;
+            for image in decoded {
+                let (out, format) = &outputs[done];
+                io::publish(
+                    io::stage(out, |f| Ok(image.rgb.write_to(f, *format)?))?,
+                    out,
+                )?;
+                done += 1;
+                eprintln!("decoded {done}/{count}");
+            }
+            Ok(())
+        })?;
+    }
+    report_allocation(&gpu, None);
+    println!(
+        "{}",
+        serde_json::json!({"decoded":done,"groups":count.div_ceil(group)})
+    );
+    Ok(())
+}

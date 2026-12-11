@@ -97,6 +97,8 @@ def run(command, logfile, interrupt, progress, total, *, extra_env=None):
                 lines = pending.split(b"\n")
                 pending = lines.pop()
                 for line in lines:
+                    if re.match(rb"decoded \d+/\d+$",line):
+                        done=int(line.split()[1].split(b"/")[0]);progress(min(done,total),total)
                     if re.match(rb"denoise \d+/8:", line):
                         done += 1
                         progress(min(done,total),total)

@@ -69,7 +69,7 @@ Set batch_size (1–8, subject to the total pixel limit) on Empty Latent. Both i
 
 Import [ksampler-advanced.json](../comfyui_p_image_metal/workflows/ksampler-advanced.json) ([API](../comfyui_p_image_metal/workflows/ksampler-advanced-api.json)). The first KSamplerAdvanced returns leftover noise; the second continues the same Euler/simple schedule without adding noise. Use a shared MODEL and the same schedule/conditioning for both. A real 128×128 four-step split at step two had RGB MAE 0.162/255 versus the uninterrupted graph. Two-image batch also completed.
 
-The P-Image-OSS Metal VAE Loader (Decode Only) connects to ordinary VAEDecode and uses the same Metal decoder as the dedicated Decode node. Real 128×128 standard VAEDecode output matched the dedicated node exactly. VAEEncode and VAEDecodeTiled are not implemented; the native decoder manages its own tiling.
+The P-Image-OSS Metal VAE Loader (Decode Only) connects to ordinary VAEDecode and uses the same Metal decoder as the dedicated Decode node. Real 128×128 standard VAEDecode output matched the dedicated node exactly. VAEEncode and VAEDecodeTiled are not implemented; the native decoder manages its own tiling. For image batches, the native decoder shares its 36-layer weight stream across groups of up to 2 Mi pixels (or one larger image). Two independent 768×1024 latent fixtures decoded to exactly the same RGB pixels as separate processes.
 
 The sampling worker omits consecutive bit-identical text contexts from its wire frames. Real six-frame joint predictions matched full-context frames exactly; three 757,760-byte context transfers were omitted.
 

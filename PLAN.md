@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: layer-major native VAE batch
 
-Decode independent same-geometry images in one native process, sharing layer preparation across each bounded image group instead of repeating all 36 layer loads. Preserve per-image tile batch shapes and stitching, use at most two megapixels per group (or one larger image), and compare real batch RGB against independent old decodes. Make the ordinary VAE socket use this path; no claim of arbitrary VAE encode support.
+Decode independent same-geometry images in one native process, sharing layer preparation across each bounded image group instead of repeating all 36 layer loads. Preserve per-image tile batch shapes and stitching, use at most two megapixels per group (or one larger image), and compare real batch RGB against independent old decodes. Make the ordinary VAE socket use this path; no claim of arbitrary VAE encode support. Completed: real two-image 768×1024 old separate/new batch/new batch/old separate 8.855/8.335/7.979/8.134 s, all RGB outputs identical. Mean 8.494→8.157 s, not a robust speed claim. Actual two-image 128×128 standard VAEDecode graph matches previous outputs exactly. Duplicate destination, invalid geometry and truncated input fail before any decode; batch grouping bounded. Q4 QKV factor conversion now directly fills final 128-row segments, avoiding a second F32 up-factor matrix; real Seedreamstyle/publisher independent checks 600+624, maximum BF16 error zero. 71 regular Rust tests and Clippy passed; six Python client tests and actual MODEL socket CPU integration passed.
 
 ## Current pass: standard VAE socket and ready-to-use workflows
 
@@ -221,3 +221,5 @@ The history of individual experiments is retained in Git and
 [benchmark evidence](docs/benchmarks.md), with raw data under `assets/`.
 The README, preset JSON and actual implementation describe current
 behavior. Update only the relevant current gate and next action here.
+
+- Final regression: real standard KSampler with active Seedreamstyle 0.65 and standard VAEDecode reproduced the previous RGB output exactly.

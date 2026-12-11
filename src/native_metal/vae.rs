@@ -397,24 +397,65 @@ impl Runtime {
         self.decode_image_impl(weights, config, video, (h, w), on_layer, |_, _, _| Ok(()))
     }
 
+    /// Share the decoder layer weights across independent image tile batches.
+    /// Tile batch boundaries stay identical to single-image decoding.
+    pub fn decode_images(
+        &self,
+        weights: &Path,
+        config: &Path,
+        videos: &[&[f32]],
+        h: usize,
+        w: usize,
+        on_layer: impl FnMut(usize),
+    ) -> Result<Vec<DecodedImage>> {
+        self.decode_images_impl(weights, config, videos, (h, w), on_layer, |_, _, _| Ok(()))
+    }
+
     fn decode_image_impl(
         &self,
         weights: &Path,
         config: &Path,
         video: &[f32],
         (h, w): (usize, usize),
+        on_layer: impl FnMut(usize),
+        after_submit: impl FnMut(usize, usize, LayerPhase) -> Result<()>,
+    ) -> Result<DecodedImage> {
+        let mut decoded =
+            self.decode_images_impl(weights, config, &[video], (h, w), on_layer, after_submit)?;
+        Ok(decoded.pop().unwrap())
+    }
+
+    fn decode_images_impl(
+        &self,
+        weights: &Path,
+        config: &Path,
+        videos: &[&[f32]],
+        (h, w): (usize, usize),
         mut on_layer: impl FnMut(usize),
         mut after_submit: impl FnMut(usize, usize, LayerPhase) -> Result<()>,
-    ) -> Result<DecodedImage> {
+    ) -> Result<Vec<DecodedImage>> {
+        ensure!(
+            !videos.is_empty() && videos.len() <= 8,
+            "invalid decode batch count"
+        );
         ensure!(
             (2..=512).contains(&h)
                 && (2..=512).contains(&w)
                 && h.is_multiple_of(2)
                 && w.is_multiple_of(2)
-                && video.len() == h * w * 24,
+                && videos.iter().all(|v| v.len() == h * w * 24),
             "invalid latent geometry"
         );
-        ensure!(video.iter().all(|v| v.is_finite()), "nonfinite latent");
+        ensure!(
+            videos
+                .iter()
+                .all(|video| video.iter().all(|v| v.is_finite())),
+            "nonfinite latent"
+        );
+        ensure!(
+            videos.len() == 1 || videos.len() * h * w * 256 <= 2 * 1024 * 1024,
+            "VAE batch group exceeds 2 Mi pixels"
+        );
         let start = Instant::now();
         let batch = match std::env::var("P_IMAGE_VAE_BATCH") {
             Ok(v) => v.parse::<usize>()?,
@@ -501,38 +542,40 @@ impl Runtime {
         // even through the partial final tile batch.
         let activation_bytes = rows * DIM * 4;
         // Gather real latent tile pixels in the source patch order.
-        for chunk in tile_list.chunks(batch) {
-            let count = chunk.len();
-            let rows = count * spatial;
-            let mut z = Vec::with_capacity(rows * 24);
-            for tile in chunk {
-                for y in tile.y / PATCH..tile.y / PATCH + lh {
-                    for x in tile.x / PATCH..tile.x / PATCH + lw {
-                        let patch = (y / 2 * (w / 2) + x / 2) * 96;
-                        for c in 0..24 {
-                            let value = video[patch + c * 4 + (y % 2) * 2 + x % 2];
-                            z.push(value * std[c] + mean[c]);
+        for video in videos {
+            for chunk in tile_list.chunks(batch) {
+                let count = chunk.len();
+                let rows = count * spatial;
+                let mut z = Vec::with_capacity(rows * 24);
+                for tile in chunk {
+                    for y in tile.y / PATCH..tile.y / PATCH + lh {
+                        for x in tile.x / PATCH..tile.x / PATCH + lw {
+                            let patch = (y / 2 * (w / 2) + x / 2) * 96;
+                            for c in 0..24 {
+                                let value = video[patch + c * 4 + (y % 2) * 2 + x % 2];
+                                z.push(value * std[c] + mean[c]);
+                            }
                         }
                     }
                 }
+                let z = self.upload(fbytes(&z))?;
+                let p = self.buffer(rows * 24 * 4)?;
+                let emb = self.buffer(rows * DIM * 4)?;
+                let x = self.buffer(activation_bytes)?;
+                self.submit(|cb| {
+                    self.vae_linear(cb, &self.vae.short, &z, &pq, &p, rows);
+                    self.vae_linear(cb, &self.vae.short, &p, &embed, &emb, rows);
+                    Self::encode(
+                        cb,
+                        &self.vae.registers,
+                        &[&emb, &reg, &x],
+                        shape(count, spatial, DIM),
+                        linear(count * tokens * DIM),
+                        128,
+                    );
+                })?;
+                batches.push(TileBatch { x, count });
             }
-            let z = self.upload(fbytes(&z))?;
-            let p = self.buffer(rows * 24 * 4)?;
-            let emb = self.buffer(rows * DIM * 4)?;
-            let x = self.buffer(activation_bytes)?;
-            self.submit(|cb| {
-                self.vae_linear(cb, &self.vae.short, &z, &pq, &p, rows);
-                self.vae_linear(cb, &self.vae.short, &p, &embed, &emb, rows);
-                Self::encode(
-                    cb,
-                    &self.vae.registers,
-                    &[&emb, &reg, &x],
-                    shape(count, spatial, DIM),
-                    linear(count * tokens * DIM),
-                    128,
-                );
-            })?;
-            batches.push(TileBatch { x, count });
         }
         drop(pq);
         drop(embed);
@@ -718,41 +761,52 @@ impl Runtime {
         let nb = self.upload(tensor(&cp, "decoder.norm_out.bias", &[DIM])?)?;
         let normalized = self.buffer(rows * DIM * 4)?;
         let pixels = self.buffer(rows * 768 * 4)?;
-        let mut stitcher = Stitcher::new(&ys, &xs, &yo, &xo, th, tw, h * 16, w * 16);
-        for b in batches {
-            let m = b.count * tokens;
-            self.submit(|cb| {
-                Self::encode(
-                    cb,
-                    &self.vae.layer_norm,
-                    &[&b.x, &nw, &nb, &normalized],
-                    shape(m, DIM, 0),
-                    groups(m, 1),
-                    128,
-                );
-                self.vae_linear(cb, &self.vae.float, &normalized, &head, &pixels, m);
-            })?;
-            let p = fwords(&pixels);
-            for i in 0..b.count {
-                let start = i * tokens * 768;
-                let t = unpack_tile(&p[start..start + spatial * 768], th, tw)?;
-                stitcher.push(t)?;
+        let mut decoded = Vec::with_capacity(videos.len());
+        let mut batches = batches.into_iter();
+        let batches_per_image = tile_list.len().div_ceil(batch);
+        for _ in videos {
+            let mut stitcher = Stitcher::new(&ys, &xs, &yo, &xo, th, tw, h * 16, w * 16);
+            for b in batches.by_ref().take(batches_per_image) {
+                let m = b.count * tokens;
+                self.submit(|cb| {
+                    Self::encode(
+                        cb,
+                        &self.vae.layer_norm,
+                        &[&b.x, &nw, &nb, &normalized],
+                        shape(m, DIM, 0),
+                        groups(m, 1),
+                        128,
+                    );
+                    self.vae_linear(cb, &self.vae.float, &normalized, &head, &pixels, m);
+                })?;
+                let p = fwords(&pixels);
+                for i in 0..b.count {
+                    let start = i * tokens * 768;
+                    let t = unpack_tile(&p[start..start + spatial * 768], th, tw)?;
+                    stitcher.push(t)?;
+                }
             }
+            let rgb = stitcher.finish()?;
+            decoded.push(DecodedImage {
+                rgb,
+                seconds: start.elapsed().as_secs_f64(),
+                tiles: tile_list.len(),
+                overlap,
+                batch,
+                precision: match half {
+                    Some(0) => "half8",
+                    Some(1) => "half32",
+                    Some(2) => "tiled8",
+                    _ => "bf16",
+                },
+            });
         }
-        let rgb = stitcher.finish()?;
-        Ok(DecodedImage {
-            rgb,
-            seconds: start.elapsed().as_secs_f64(),
-            tiles: tile_list.len(),
-            overlap,
-            batch,
-            precision: match half {
-                Some(0) => "half8",
-                Some(1) => "half32",
-                Some(2) => "tiled8",
-                _ => "bf16",
-            },
-        })
+        ensure!(batches.next().is_none(), "unused tile batch");
+        let seconds = start.elapsed().as_secs_f64();
+        for item in &mut decoded {
+            item.seconds = seconds;
+        }
+        Ok(decoded)
     }
 }
 

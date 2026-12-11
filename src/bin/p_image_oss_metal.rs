@@ -137,6 +137,7 @@ fn main() -> Result<()> {
             render::render(&args, publication, &loras)
         }
         Some("decode") => render::decode(&args),
+        Some("decode-batch") => render::decode_batch(&args),
         _ => diagnostics::run(&args),
     }
 }

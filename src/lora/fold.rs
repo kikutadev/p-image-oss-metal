@@ -16,36 +16,59 @@ pub(super) fn f16_to_f32(w: u16) -> f32 {
     }
 }
 
-pub(super) fn floats(t: safetensors::tensor::TensorView<'_>) -> Result<Vec<f32>> {
-    let values = match t.dtype() {
-        Dtype::BF16 => t
-            .data()
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| crate::native_metal::from_bf16(u16::from_le_bytes([b[0], b[1]])))
-            .collect::<Vec<_>>(),
-        Dtype::F16 => t
-            .data()
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| f16_to_f32(u16::from_le_bytes([b[0], b[1]])))
-            .collect(),
-        Dtype::F32 => t
-            .data()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| f32::from_le_bytes(*b))
-            .collect(),
-        _ => anyhow::bail!("unsupported LoRA dtype"),
-    };
+fn floats_into(dtype: Dtype, data: &[u8], out: &mut [f32]) -> Result<()> {
     ensure!(
-        values.iter().all(|x| x.is_finite()),
-        "nonfinite LoRA factor"
+        data.len() == out.len() * (dtype.bitsize() / 8),
+        "invalid factor span"
     );
+    match dtype {
+        Dtype::BF16 => {
+            for (dst, b) in out.iter_mut().zip(data.as_chunks::<2>().0) {
+                *dst = crate::native_metal::from_bf16(u16::from_le_bytes(*b));
+            }
+        }
+        Dtype::F16 => {
+            for (dst, b) in out.iter_mut().zip(data.as_chunks::<2>().0) {
+                *dst = f16_to_f32(u16::from_le_bytes(*b));
+            }
+        }
+        Dtype::F32 => {
+            for (dst, b) in out.iter_mut().zip(data.as_chunks::<4>().0) {
+                *dst = f32::from_le_bytes(*b);
+            }
+        }
+        _ => anyhow::bail!("unsupported LoRA dtype"),
+    }
+    ensure!(out.iter().all(|x| x.is_finite()), "nonfinite LoRA factor");
+    Ok(())
+}
+
+pub(super) fn floats(t: safetensors::tensor::TensorView<'_>) -> Result<Vec<f32>> {
+    let mut values = vec![0.; t.shape().iter().product()];
+    floats_into(t.dtype(), t.data(), &mut values)?;
     Ok(values)
+}
+
+fn qkv_up(t: safetensors::tensor::TensorView<'_>, rank: usize, key: &str) -> Result<Vec<f32>> {
+    const ROWS: usize = 3 * 56 * 128;
+    ensure!(
+        t.shape() == [ROWS, rank] && rank > 0,
+        "unexpected QKV dimensions"
+    );
+    let mut mapped = vec![0.; ROWS * rank];
+    let row_bytes = rank * (t.dtype().bitsize() / 8);
+    let name = format!("{key}.weight");
+    // Each consecutive 128-row head segment is contiguous in both layouts.
+    // Convert the original segment straight into the final destination.
+    for (block, dst) in mapped.chunks_exact_mut(128 * rank).enumerate() {
+        let original = crate::quantize::original_row(&name, block * 128);
+        floats_into(
+            t.dtype(),
+            &t.data()[original * row_bytes..(original + 128) * row_bytes],
+            dst,
+        )?;
+    }
+    Ok(mapped)
 }
 
 // The scalar finiteness checks in the original loop prevented vectorization.
@@ -137,17 +160,14 @@ impl Fold {
             };
             ensure!(p.rows == rows && p.cols == cols, "fold dimensions changed");
             let down = floats(adapter.weights.view(&p.down)?)?;
-            let mut up = floats(adapter.weights.view(&p.up)?)?;
-            if matches!(cp.format, Format::AffineQ4 { .. }) && key.ends_with(".attn.qkv_proj") {
-                ensure!(rows == 3 * 56 * 128, "unexpected QKV dimensions");
-                let mut mapped = vec![0.; up.len()];
-                let name = format!("{key}.weight");
-                for (row, dst) in mapped.chunks_exact_mut(p.rank).enumerate() {
-                    let original = crate::quantize::original_row(&name, row);
-                    dst.copy_from_slice(&up[original * p.rank..(original + 1) * p.rank]);
-                }
-                up = mapped;
-            }
+            let up_view = adapter.weights.view(&p.up)?;
+            let up = if matches!(cp.format, Format::AffineQ4 { .. })
+                && key.ends_with(".attn.qkv_proj")
+            {
+                qkv_up(up_view, p.rank, key)?
+            } else {
+                floats(up_view)?
+            };
             let scale = adapter.strength * (p.alpha / p.rank as f32);
             if scale != 0.0 {
                 pairs.push(FoldPair {
@@ -269,6 +289,27 @@ fn sgemm(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn qkv_factors_direct_conversion_matches_previous_permutation() -> Result<()> {
+        let rank = 3;
+        let n = 3 * 56 * 128;
+        let words = (0..n * rank)
+            .map(|i| crate::native_metal::bf16((i % 997) as f32 / 32. - 15.))
+            .collect::<Vec<_>>();
+        let raw = words
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect::<Vec<_>>();
+        let view = || safetensors::tensor::TensorView::new(Dtype::BF16, vec![n, rank], &raw);
+        let key = "blocks.0.attn.qkv_proj";
+        let reference = floats(view()?)?;
+        let actual = qkv_up(view()?, rank, key)?;
+        for (row, dst) in actual.chunks_exact(rank).enumerate() {
+            let original = crate::quantize::original_row(&format!("{key}.weight"), row);
+            assert_eq!(dst, &reference[original * rank..(original + 1) * rank]);
+        }
+        Ok(())
+    }
     #[test]
     fn vector_conversion_matches_scalar_and_rejects_nonfinite() -> Result<()> {
         use crate::native_metal::{bf16, from_bf16};

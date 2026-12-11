@@ -162,17 +162,20 @@ def decode(latent,models,interrupt,progress):
     images=[]
     with tempfile.TemporaryDirectory(prefix="p-image-decode-") as d:
         folder=Path(d)
+        command=[str(client.binary()),"decode-batch",str(root/"diffusion_pytorch_model.safetensors"),
+                 str(root/"config.json"),str(w*16),str(h*16)]
+        outputs=[]
         for i in range(samples.shape[0]):
             raw=folder/f"{i}.f32";out=folder/f"{i}.png"
             values=f32(patch_video(samples[i:i+1]))
             if not np.isfinite(values).all():raise ValueError("Nonfinite P-Image latent")
             values.tofile(raw)
-            client.run([str(client.binary()),"decode",str(root/"diffusion_pytorch_model.safetensors"),
-                        str(root/"config.json"),str(raw),str(w*16),str(h*16),str(out)],
-                        folder/f"{i}.log",interrupt,lambda *_:None,1,
-                        extra_env={"P_IMAGE_VAE_PREFETCH":"1","P_IMAGE_VAE_HALF":"8","P_IMAGE_VAE_BATCH":"4","P_IMAGE_VAE_OVERLAP":"64"})
+            command.extend((str(raw),str(out)))
+            outputs.append(out)
+        client.run(command,folder/"decode.log",interrupt,progress,len(outputs),
+                   extra_env={"P_IMAGE_VAE_PREFETCH":"1","P_IMAGE_VAE_HALF":"8","P_IMAGE_VAE_BATCH":"4","P_IMAGE_VAE_OVERLAP":"64"})
+        for out in outputs:
             with Image.open(out) as im:
                 if im.size!=(w*16,h*16):raise RuntimeError("Unexpected native decoded geometry")
                 images.append(np.asarray(im.convert("RGB"),dtype=np.float32)/255.)
-            progress(i+1,samples.shape[0])
     return torch.from_numpy(np.stack(images))
