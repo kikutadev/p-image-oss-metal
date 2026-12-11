@@ -1,6 +1,7 @@
 """Sampling-scoped resident subprocess, with bounded binary IO."""
 import contextlib
 import json
+import logging
 import os
 import select
 import subprocess
@@ -41,11 +42,13 @@ class Predictor:
     def __init__(self,command):
         self.command=command
         self.child=None
+        self.previous_context=None
 
     @contextlib.contextmanager
     def session(self):
         if self.child is not None:
             raise RuntimeError("Concurrent P-Image predictor session")
+        self.previous_context=None
         with tempfile.TemporaryFile() as log:
             self.child=subprocess.Popen(self.command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                         stderr=log,bufsize=0,env=client.child_env())
@@ -53,11 +56,14 @@ class Predictor:
                 if self.read(6)!=b"ready\n":
                     raise RuntimeError("P-Image predictor startup failed")
                 yield self
-            except (EOFError,BrokenPipeError) as exc:
-                log.seek(0)
-                raise RuntimeError("P-Image predictor failed: "+log.read().decode(errors="replace")[-8192:]) from exc
+            except (EOFError,BrokenPipeError,RuntimeError) as exc:
+                if self.child.poll() is not None or isinstance(exc,(EOFError,BrokenPipeError)):
+                    log.seek(0)
+                    raise RuntimeError("P-Image predictor failed: "+log.read().decode(errors="replace")[-8192:]) from exc
+                raise
             finally:
                 child,self.child=self.child,None
+                self.previous_context=None
                 try:child.stdin.close()
                 except BrokenPipeError:pass
                 try:child.wait(timeout=3)
@@ -67,6 +73,11 @@ class Predictor:
                     except subprocess.TimeoutExpired:
                         child.kill();child.wait()
                 child.stdout.close()
+                if child.returncode==0:
+                    log.seek(0)
+                    diagnostics=log.read().decode(errors="replace").strip()
+                    if diagnostics:
+                        logging.info("P-Image Metal predictor: %s",diagnostics[-8192:])
 
     def read(self,size):
         result=bytearray(size)
@@ -99,10 +110,16 @@ class Predictor:
             raise ValueError("Invalid P-Image text context")
         arrays=[f32(patch_video(video)),f32(patch_audio(audio)),f32(context)]
         if not all(np.isfinite(a).all() for a in arrays):raise ValueError("Nonfinite P-Image predictor input")
-        self.write(json.dumps(dict(width=w*16,height=h*16,tokens=context.shape[1],sigma=float(sigma)),allow_nan=False).encode()+b"\n")
-        for a in arrays:self.write(a)
+        # Exact F32 bit comparison, including signed zeros. Copy on misses
+        # only; never retain caller-owned mutable tensor storage as the key.
+        words=arrays[2].view("<u4")
+        reuse=self.previous_context is not None and np.array_equal(words,self.previous_context)
+        self.write(json.dumps(dict(width=w*16,height=h*16,tokens=context.shape[1],sigma=float(sigma),reuse_context=reuse),allow_nan=False).encode()+b"\n")
+        for a in arrays[:2]:self.write(a)
+        if not reuse:self.write(arrays[2])
         raw=self.read((24*h*w+128)*4)
         out=np.frombuffer(raw,dtype="<f4")
         if not np.isfinite(out).all():raise RuntimeError("Nonfinite native prediction")
+        if not reuse:self.previous_context=words.copy()
         out=torch.from_numpy(out)
         return unpatch_video(out[:-128],h,w).to(video.device),unpatch_audio(out[-128:]).to(audio.device)

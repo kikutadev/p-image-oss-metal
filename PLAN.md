@@ -34,17 +34,17 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: standard VAE socket and ready-to-use workflows
 
-Expose the existing native single-frame decoder through the standard VAE socket without implementing a second decoder or claiming encode support. Qualify standard VAEDecode against the existing native decode path using identical sampler inputs. Ship a standard advanced split graph and batch settings.
+Expose the existing native single-frame decoder through the standard VAE socket without implementing a second decoder or claiming encode support. Qualify standard VAEDecode against the existing native decode path using identical sampler inputs. Ship a standard advanced split graph and batch settings. Completed: real 128×128 standard VAEDecode matched dedicated decode RGB exactly; CPU socket test confirms decode-only contract. Editor/API split examples added.
 
 ## Current pass: advanced sampling and joint batch
 
-Qualify standard KSamplerAdvanced split/resume and nested image/audio batches with the existing native Euler predictor. Keep the flow normalization contract explicit; validate both streams against full-schedule inputs, and retain one sampler session per graph. Recover current-revision high-resolution outputs and record measured results. Do not claim support for other samplers or masks.
+Qualify standard KSamplerAdvanced split/resume and nested image/audio batches with the existing native Euler predictor. Keep the flow normalization contract explicit; validate both streams against full-schedule inputs, and retain one sampler session per graph. Recover current-revision high-resolution outputs and record measured results. Do not claim support for other samplers or masks. Completed: full/split/batch real graphs (128×128, four Euler steps); split MAE 0.162/255; joint CPU trajectories close on both streams; six real predictions with wire-context omission byte-exact (2,273,280 bytes omitted). 69 Rust tests, Clippy and CPU transport pass.
 
 ## Current pass: adapter interoperability and bounded export
 
 Normalize all supported ordinary factor spellings before standard Comfy loading, check exact accepted target coverage, and remove unnecessary copies when exporting independent contiguous tensors. Preserve clone isolation and reject malformed adapters before inference. Run current-build real zero/active KSampler and a full portrait using the existing private shared design. Keep other native node packages independent and verify coexistence.
 
-Completed standard factor normalization and exact accepted target coverage, selective export copies, direct aligned F32 read and bounded 64 KiB scratch for streaming F32-to-BF16 context conversion. Two-entry refined context cache now evicts least-recently-used entries. 69 regular Rust tests, six Python client tests, Clippy and real community/publisher adapter exports (1,224 tensors) passed; six co-installed hook orders passed. Current-build real zero/active KSampler and portrait GPU qualification pending.
+Completed standard factor normalization and exact accepted target coverage, selective export copies, direct aligned F32 read and bounded 64 KiB scratch for streaming F32-to-BF16 context conversion. Two-entry refined context cache now evicts least-recently-used entries. 69 regular Rust tests, six Python client tests, Clippy and real community/publisher adapter exports (1,224 tensors) passed; six co-installed hook orders passed. Current-build 128×128 zero/active RGB matches prior build exactly. Both 768×1024 portraits completed (158.52/204.53 s; uncontrolled load), inspected privately.
 
 ## Reuse external sampler workspace
 

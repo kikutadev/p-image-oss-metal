@@ -85,13 +85,54 @@ class PImageMetalEmptyLatent:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required":{"width":("INT",{"default":768,"min":64,"max":8192,"step":32}),
-                            "height":("INT",{"default":1024,"min":64,"max":8192,"step":32})}}
+                            "height":("INT",{"default":1024,"min":64,"max":8192,"step":32})}, "optional":{"batch_size":("INT",{"default":1,"min":1,"max":8})}}
     CATEGORY="P-Image-OSS Metal"
     FUNCTION="create"
     RETURN_TYPES=("LATENT",)
-    def create(self,width,height):
+    def create(self,width,height,batch_size=1):
         from .native_model import empty_latent
-        return (empty_latent(width,height),)
+        return (empty_latent(width,height,batch_size),)
+
+class NativeDecodeVAE:
+    """Decode-only VAE socket backed by the native Metal decoder."""
+    def __init__(self,model_dir):
+        self.model_dir=str(client.model_dir(model_dir))
+        client.model_signatures(self.model_dir,vae=True)
+
+    def decode(self,samples):
+        from .native_model import decode
+        model_management.unload_all_models()
+        model_management.soft_empty_cache()
+        bar=ProgressBar(samples.shape[0])
+        return decode({"samples":samples},self.model_dir,
+                      model_management.throw_exception_if_processing_interrupted,bar.update_absolute)
+
+    def encode(self,*args,**kwargs):
+        raise ValueError("P-Image Metal VAE is decode-only; image encoding is not implemented")
+
+    def decode_tiled(self,*args,**kwargs):
+        raise ValueError("Use ordinary VAEDecode; native Metal manages its own tiling")
+
+    def temporal_compression_decode(self):
+        return 4
+
+    def spacial_compression_decode(self):
+        return 16
+
+
+class PImageMetalVAELoader:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"model_dir":("STRING",{"default":""})}}
+    CATEGORY="P-Image-OSS Metal"
+    FUNCTION="load"
+    RETURN_TYPES=("VAE",)
+    @classmethod
+    def IS_CHANGED(cls,model_dir,**kwargs):
+        return client.model_signatures(model_dir,vae=True)
+    def load(self,model_dir):
+        return (NativeDecodeVAE(model_dir),)
+
 
 class PImageMetalDecode:
     @classmethod
@@ -104,9 +145,4 @@ class PImageMetalDecode:
     def IS_CHANGED(cls,model_dir,**kwargs):
         return client.model_signatures(model_dir,vae=True)
     def decode(self,samples,model_dir):
-        from .native_model import decode
-        model_management.unload_all_models()
-        model_management.soft_empty_cache()
-        n=samples["samples"].shape[0]
-        bar=ProgressBar(n)
-        return (decode(samples,model_dir,model_management.throw_exception_if_processing_interrupted,bar.update_absolute),)
+        return (NativeDecodeVAE(model_dir).decode(samples["samples"]),)

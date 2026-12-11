@@ -10,6 +10,8 @@ struct Header {
     height: u32,
     tokens: usize,
     sigma: f64,
+    #[serde(default)]
+    reuse_context: bool,
 }
 impl Header {
     fn counts(&self) -> Result<(usize, usize)> {
@@ -130,6 +132,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
         let mut cache: Vec<(Vec<u16>, Vec<u16>)> = Vec::new();
         let mut session = p_image_oss_metal::native_metal::DenoiseSession::new(&gpu, &cp);
         let mut hits = 0usize;
+        let mut omitted_context_bytes = 0usize;
         output.write_all(b"ready\n")?;
         output.flush()?;
         loop {
@@ -146,16 +149,29 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
             let (nv, nc) = h.counts()?;
             let video = read_f32(&mut input, nv)?;
             let audio = read_f32(&mut input, 128)?;
-            let ctx = read_context(&mut input, nc)?;
+            let ctx = if h.reuse_context {
+                ensure!(
+                    cache.first().is_some_and(|(raw, _)| raw.len() == nc),
+                    "missing or mismatched previous context"
+                );
+                None
+            } else {
+                Some(read_context(&mut input, nc)?)
+            };
             objc::rc::autoreleasepool(|| -> Result<()> {
-                if cache_index(&mut cache, &ctx) {
-                    hits += 1;
-                } else {
-                    let refined = gpu.refine_text(&cp, &ctx)?;
-                    if cache.len() == 2 {
-                        cache.pop();
+                if let Some(ctx) = ctx {
+                    if cache_index(&mut cache, &ctx) {
+                        hits += 1;
+                    } else {
+                        let refined = gpu.refine_text(&cp, &ctx)?;
+                        if cache.len() == 2 {
+                            cache.pop();
+                        }
+                        cache.insert(0, (ctx, refined));
                     }
-                    cache.insert(0, (ctx, refined));
+                } else {
+                    hits += 1;
+                    omitted_context_bytes += nc * 4;
                 }
                 let result = session.predict(DenoiseInput {
                     text: &cache[0].1,
@@ -176,7 +192,9 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
             "reused predictor workspaces: {}",
             session.reused_evaluations()
         );
-        eprintln!("refined context cache hits: {hits}");
+        eprintln!(
+            "refined context cache hits: {hits}; omitted context bytes: {omitted_context_bytes}"
+        );
         drop(session);
         report_allocation(&gpu, None);
         Ok(())
@@ -234,6 +252,7 @@ mod tests {
             height: 192,
             tokens: 7,
             sigma: 0.5,
+            reuse_context: false,
         };
         assert_eq!(h.counts()?, (24 * 8 * 12, 7 * 5120));
         h.width = 129;

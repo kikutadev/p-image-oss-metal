@@ -1,0 +1,115 @@
+{
+  "1": {
+    "class_type": "PImageMetalModel",
+    "inputs": {
+      "preset": "q4-fast",
+      "model_dir": ""
+    }
+  },
+  "2": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "6",
+        0
+      ],
+      "filename_prefix": "PImageMetalKSampler"
+    }
+  },
+  "3": {
+    "class_type": "PImageMetalTextEncode",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "prompt": "A quiet winter forest, soft daylight"
+    }
+  },
+  "4": {
+    "class_type": "PImageMetalEmptyLatent",
+    "inputs": {
+      "width": 768,
+      "height": 1024
+    }
+  },
+  "5": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "4",
+        0
+      ],
+      "noise_seed": 42,
+      "add_noise": "enable",
+      "start_at_step": 0,
+      "end_at_step": 4,
+      "return_with_leftover_noise": "enable"
+    }
+  },
+  "6": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "7",
+        0
+      ],
+      "vae": [
+        "8",
+        0
+      ]
+    }
+  },
+  "7": {
+    "class_type": "KSamplerAdvanced",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "5",
+        0
+      ],
+      "noise_seed": 42,
+      "add_noise": "disable",
+      "start_at_step": 4,
+      "end_at_step": 8,
+      "return_with_leftover_noise": "disable"
+    }
+  },
+  "8": {
+    "class_type": "PImageMetalVAELoader",
+    "inputs": {
+      "model_dir": ""
+    }
+  }
+}

@@ -102,8 +102,14 @@ def load_model(preset,models,loras):
         if getattr(getattr(sampler,"sampler_function",None),"__name__","")!="sample_euler":
             raise ValueError("Use Euler with the simple scheduler for native P-Image")
         levels=sigmas.detach().cpu().float().tolist()
-        if not 2<=len(levels)<=9 or levels[-1]!=0 or any(not math.isfinite(v) or v<=0 or v>1 for v in levels[:-1]) or any(a<=b for a,b in zip(levels,levels[1:])):
-            raise ValueError("P-Image requires 1–8 strictly descending positive sigmas followed by zero")
+        if not 2<=len(levels)<=9 or not 0<=levels[-1]<1 or any(not math.isfinite(v) or v<=0 or v>1 for v in levels[:-1]) or any(a<=b for a,b in zip(levels,levels[1:])):
+            raise ValueError("P-Image requires 1–8 strictly descending Euler steps, ending at zero or a lower positive sigma")
+        if latent_shapes is None or len(latent_shapes)!=2:
+            raise ValueError("Expected joint image/audio LATENT")
+        v,a=latent_shapes
+        if len(v)!=5 or len(a)!=4 or tuple(v[1:3])!=(24,1) or tuple(a[1:])!=(32,2,2) or v[0]!=a[0]:
+            raise ValueError("Invalid joint image/audio shapes")
+        client.validate("latent",preset,v[-1]*16,v[-2]*16,0,v[0])
         if not lock.acquire(blocking=False):raise RuntimeError("Concurrent sampling of one P-Image MODEL is unsupported")
         try:
             model_management.unload_all_models()
@@ -137,10 +143,10 @@ def encode(model,prompt):
         return [[torch.from_numpy(raw.reshape(1,-1,5120)),{"p_image_source":str(Path(model.model.native_source[0]))}]]
 
 
-def empty_latent(width,height):
-    client.validate("latent","q4-fast",width,height,0,1)
-    return {"samples":NestedTensor((torch.zeros((1,24,1,height//16,width//16)),
-                                    torch.zeros((1,32,2,2))))}
+def empty_latent(width,height,batch_size=1):
+    client.validate("latent","q4-fast",width,height,0,batch_size)
+    return {"samples":NestedTensor((torch.zeros((batch_size,24,1,height//16,width//16)),
+                                    torch.zeros((batch_size,32,2,2))))}
 
 
 def decode(latent,models,interrupt,progress):

@@ -52,11 +52,54 @@ with patch.object(n,"Predictor",Fake):
     torch.testing.assert_close(video,torch.full_like(video,0.25))
     torch.testing.assert_close(audio,torch.full_like(audio,0.75))
     assert model.model.active is None
+    # A flow partial sample is normalized by Comfy at the split point.
+    # Resume without new noise and compare every evaluated stream, not just
+    # the final constant x0 returned by the fake predictor.
+    calls.clear()
+    full=nodes.common_ksampler(model,42,4,1.0,"euler","simple",ctx,ctx,latent)[0]
+    expected=list(calls);calls.clear()
+    first=nodes.common_ksampler(model,42,4,1.0,"euler","simple",ctx,ctx,latent,last_step=2)[0]
+    split=nodes.common_ksampler(model,42,4,1.0,"euler","simple",ctx,ctx,first,disable_noise=True,start_step=2)[0]
+    assert len(calls)==len(expected)==4
+    for before,after in zip(expected,calls):
+        assert before[2]==after[2]
+        for x,y in zip(before[:2],after[:2]):torch.testing.assert_close(x,y,rtol=1e-5,atol=1e-6)
+    for x,y in zip(full["samples"].unbind(),split["samples"].unbind()):torch.testing.assert_close(x,y)
+    calls.clear()
+    batched=nodes.common_ksampler(model,42,2,1.0,"euler","simple",ctx,ctx,n.empty_latent(128,192,2))[0]
+    assert len(calls)==4
+    assert not torch.equal(calls[0][0],calls[1][0])
+    assert not torch.equal(calls[0][1],calls[1][1])
+    assert [tuple(x.shape) for x in batched["samples"].unbind()]==[(2,24,1,12,8),(2,32,2,2)]
+    for bad in (torch.ones(1,24,1,12,8),
+                n.NestedTensor((torch.zeros(1,24,1,12,8),torch.zeros(1,32,2,3)))):
+        try:nodes.common_ksampler(model,42,2,1.0,"euler","simple",ctx,ctx,{"samples":bad})
+        except ValueError as e:assert "joint" in str(e)
+        else:raise AssertionError("malformed joint latent accepted")
+    stock_empty=nodes.common_ksampler(model,42,2,1.0,"euler","simple",ctx,ctx,{"samples":torch.zeros(1,24,1,12,8)})[0]
+    assert [tuple(x.shape) for x in stock_empty["samples"].unbind()]==[(1,24,1,12,8),(1,32,2,2)]
+    assert model.model.active is None
+    print("PASS joint batch, split/resume trajectory on both streams")
     try:nodes.common_ksampler(model,42,2,1.0,"heun","simple",ctx,ctx,latent)
     except ValueError as e:assert "Euler" in str(e)
     else:raise AssertionError("Unsupported sampler was accepted")
 print("PASS: layout, real KSampler schedule, joint audio trajectory, output, cleanup, sampler rejection")
 
+
+# The standard decode socket calls exactly the same implementation.
+from comfyui_p_image_metal.nodes import PImageMetalVAELoader,PImageMetalDecode
+with patch.object(n,"decode",return_value=torch.ones(2,192,128,3)*.5) as native_decode:
+    vae=PImageMetalVAELoader().load("")[0]
+    latent=n.empty_latent(128,192,2)
+    standard=nodes.VAEDecode().decode(vae,latent)[0]
+    direct=PImageMetalDecode().decode(latent,"")[0]
+    assert torch.equal(standard,direct)
+    assert torch.equal(native_decode.call_args_list[0].args[0]["samples"],latent["samples"].unbind()[0])
+    for method in (vae.encode,vae.decode_tiled):
+        try:method(None)
+        except ValueError:pass
+        else:raise AssertionError("unsupported VAE operation accepted")
+print("PASS standard VAEDecode socket, shared decoder and explicit unsupported operations")
 
 # Standard Comfy LoRA loader, using real community weights. All exported
 # factors must survive native format validation and clone isolation.

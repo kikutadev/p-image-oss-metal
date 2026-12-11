@@ -30,6 +30,8 @@ def main():
     p.add_argument("--ksampler",action="store_true")
     p.add_argument("--steps",type=int,default=8)
     p.add_argument("--standard-lora",action="store_true")
+    p.add_argument("--stock-decode",action="store_true",help="Use ordinary VAEDecode with native decode-only VAE")
+    p.add_argument("--split",type=int,help="Split Euler schedule at this step using two KSamplerAdvanced nodes")
     p.add_argument("--lora",nargs=2,action="append",default=[],metavar=("FILE","STRENGTH"))
     a=p.parse_args()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -70,11 +72,10 @@ def main():
                 print("Node registered",flush=True)
                 if a.registration_only:return
                 if a.ksampler:
-                    assert a.count==1
                     g=json.loads((ROOT/"comfyui_p_image_metal/workflows/ksampler-api.json").read_text())
                     g["1"]["inputs"].update(model_dir=str(models),preset=a.preset)
                     g["6"]["inputs"]["model_dir"]=str(models)
-                    g["4"]["inputs"].update(width=a.width,height=a.height)
+                    g["4"]["inputs"].update(width=a.width,height=a.height,batch_size=a.count)
                     g["5"]["inputs"].update(seed=a.seed,steps=a.steps)
                     if a.prompt_file:g["3"]["inputs"]["prompt"]=a.prompt_file.read_text()
                     first=7
@@ -98,11 +99,27 @@ def main():
                         if i:inputs["previous"]=[str(first+i-1),0]
                         g[node]={"class_type":"PImageMetalLoRA","inputs":inputs}
                         g["1"]["inputs"]["loras"]=[node,0]
+                if a.split is not None:
+                    assert a.ksampler and 0<a.split<a.steps
+                    k=g["5"]["inputs"]
+                    base={**k,"noise_seed":k["seed"]}
+                    base.pop("seed");base.pop("denoise")
+                    g["5"]={"class_type":"KSamplerAdvanced","inputs":dict(base,add_noise="enable",start_at_step=0,end_at_step=a.split,return_with_leftover_noise="enable")}
+                    g["200"]={"class_type":"KSamplerAdvanced","inputs":dict(base,add_noise="disable",start_at_step=a.split,end_at_step=a.steps,return_with_leftover_noise="disable",latent_image=["5",0])}
+                    g["6"]["inputs"]["samples"]=["200",0]
+                if a.stock_decode:
+                    assert a.ksampler
+                    g["201"]={"class_type":"PImageMetalVAELoader","inputs":{"model_dir":str(models)}}
+                    g["6"]={"class_type":"VAEDecode","inputs":{"samples":g["6"]["inputs"]["samples"],"vae":["201",0]}}
                 (out/"graph.json").write_text(json.dumps(g,indent=2))
                 pid=request("/prompt",{"prompt":g})["prompt_id"]
                 while True:
                     if proc.poll() is not None:raise RuntimeError("ComfyUI exited")
-                    history=request("/history/"+pid).get(pid)
+                    try:
+                        history=request("/history/"+pid).get(pid)
+                    except (TimeoutError,ConnectionError):
+                        time.sleep(1)
+                        continue
                     if history:
                         (out/"history.json").write_text(json.dumps(history,indent=2))
                         assert history["status"]["status_str"]=="success",history["status"]
