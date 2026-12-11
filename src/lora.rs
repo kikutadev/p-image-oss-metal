@@ -1,12 +1,9 @@
-//! Structural preflight for H3/P-Image linear LoRA adapters.
-//! No weights are modified. Q4 folding needs a QKV row permutation.
-use crate::checkpoint::{Checkpoint, Format};
+//! Validated LoRA plans and bounded FP32 folding into streamed BF16 weights.
+use crate::checkpoint::{Checkpoint, Format, Shard};
 use anyhow::{Context, Result, ensure};
-use memmap2::Mmap;
-use safetensors::{SafeTensors, tensor::Dtype};
+use safetensors::tensor::Dtype;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::File,
     path::Path,
 };
 
@@ -31,10 +28,23 @@ fn alpha(t: safetensors::tensor::TensorView<'_>) -> Result<f32> {
     Ok(x)
 }
 
-pub fn inspect(cp: &Checkpoint, path: &Path) -> Result<serde_json::Value> {
-    let file = File::open(path)?;
-    let map = unsafe { Mmap::map(&file)? };
-    let adapter = SafeTensors::deserialize(&map)?;
+#[derive(Clone, Debug)]
+struct Pair {
+    down: String,
+    up: String,
+    rank: usize,
+    rows: usize,
+    cols: usize,
+    alpha: f32,
+}
+
+pub(crate) struct Adapter {
+    weights: Shard,
+    pairs: BTreeMap<String, Pair>,
+    strength: f32,
+}
+
+fn aliases(cp: &Checkpoint) -> Result<BTreeMap<String, &str>> {
     let mut aliases = BTreeMap::new();
     for key in cp
         .keys()
@@ -50,70 +60,144 @@ pub fn inspect(cp: &Checkpoint, path: &Path) -> Result<serde_json::Value> {
             ensure!(aliases.insert(name, key).is_none(), "ambiguous alias {key}");
         }
     }
-    let mut used = BTreeSet::new();
-    let mut mapped = BTreeSet::new();
-    let mut ranks = BTreeSet::new();
-    let mut qkv = 0;
-    let mut refiners = 0;
-    for name in adapter.names() {
-        let (stem, up_suffix) = if let Some(s) = name.strip_suffix(".lora_down.weight") {
-            (s, ".lora_up.weight")
-        } else if let Some(s) = name.strip_suffix(".lora_A.weight") {
-            (s, ".lora_B.weight")
-        } else {
-            continue;
-        };
-        let key = *aliases
-            .get(stem)
-            .with_context(|| format!("unknown target {stem}"))?;
-        ensure!(mapped.insert(key), "duplicate target {key}");
-        cp.verify_linear(key)?;
-        let base = cp.view(&format!("{key}.weight"))?;
-        let cols = base.shape()[1]
-            .checked_mul(if matches!(cp.format, Format::AffineQ4 { .. }) {
-                8
-            } else {
-                1
-            })
-            .context("shape overflow")?;
-        let up_name = format!("{stem}{up_suffix}");
-        let down = adapter.tensor(name)?;
-        let up = adapter.tensor(&up_name)?;
-        ensure!(
-            down.shape().len() == 2 && up.shape().len() == 2,
-            "not matrix {key}"
-        );
-        let rank = down.shape()[0];
-        ensure!(
-            rank > 0 && down.shape()[1] == cols && up.shape() == [base.shape()[0], rank],
-            "shape mismatch {key}"
-        );
-        ensure!(
-            [down.dtype(), up.dtype()]
-                .iter()
-                .all(|d| matches!(d, Dtype::BF16 | Dtype::F16 | Dtype::F32)),
-            "unsupported adapter dtype {key}"
-        );
-        used.insert(name.to_owned());
-        used.insert(up_name);
-        let alpha_name = format!("{stem}.alpha");
-        if let Ok(t) = adapter.tensor(&alpha_name) {
-            alpha(t)?;
-            used.insert(alpha_name);
-        }
-        ranks.insert(rank);
-        qkv += usize::from(key.ends_with(".attn.qkv_proj"));
-        refiners += usize::from(key.starts_with("token_refiner."));
-    }
-    ensure!(!mapped.is_empty(), "no supported LoRA pairs");
-    ensure!(
-        used.len() == adapter.names().len(),
-        "unmapped or orphan adapter tensors"
-    );
-    Ok(
-        serde_json::json!({"targets":mapped.len(),"core_targets":mapped.len()-refiners,"refiner_targets":refiners,"qkv_targets":qkv,"ranks":ranks,"checkpoint_format":format!("{:?}",cp.format),"q4_qkv_row_remap_required":matches!(cp.format,Format::AffineQ4{..}) && qkv>0,"runtime_applied":false}),
-    )
+    Ok(aliases)
 }
+impl Adapter {
+    fn load(
+        cp: &Checkpoint,
+        aliases: &BTreeMap<String, &str>,
+        path: &Path,
+        strength: f32,
+    ) -> Result<Self> {
+        ensure!(strength.is_finite(), "nonfinite LoRA strength");
+        ensure!(path.is_file(), "expected a single LoRA safetensors file");
+        let adapter = Shard::open(path)?;
+        let names = adapter.keys();
+        let mut used = BTreeSet::new();
+        let mut mapped = BTreeSet::new();
+        let mut pairs = BTreeMap::new();
+        for name in &names {
+            let (stem, up_suffix) = if let Some(s) = name.strip_suffix(".lora_down.weight") {
+                (s, ".lora_up.weight")
+            } else if let Some(s) = name.strip_suffix(".lora_A.weight") {
+                (s, ".lora_B.weight")
+            } else {
+                continue;
+            };
+            let key = *aliases
+                .get(stem)
+                .with_context(|| format!("unknown target {stem}"))?;
+            ensure!(mapped.insert(key), "duplicate target {key}");
+            cp.verify_linear(key)?;
+            let base = cp.view(&format!("{key}.weight"))?;
+            let cols = base.shape()[1]
+                .checked_mul(if matches!(cp.format, Format::AffineQ4 { .. }) {
+                    8
+                } else {
+                    1
+                })
+                .context("shape overflow")?;
+            let up_name = format!("{stem}{up_suffix}");
+            let down = adapter.view(name)?;
+            let up = adapter.view(&up_name)?;
+            ensure!(
+                down.shape().len() == 2 && up.shape().len() == 2,
+                "not matrix {key}"
+            );
+            let rank = down.shape()[0];
+            ensure!(
+                rank > 0
+                    && rank <= cols.min(base.shape()[0])
+                    && down.shape()[1] == cols
+                    && up.shape() == [base.shape()[0], rank],
+                "shape mismatch {key}"
+            );
+            ensure!(
+                [down.dtype(), up.dtype()]
+                    .iter()
+                    .all(|d| matches!(d, Dtype::BF16 | Dtype::F16 | Dtype::F32)),
+                "unsupported adapter dtype {key}"
+            );
+            used.insert(name.to_owned());
+            used.insert(up_name.clone());
+            let alpha_name = format!("{stem}.alpha");
+            let scale = if let Ok(t) = adapter.view(&alpha_name) {
+                used.insert(alpha_name);
+                alpha(t)?
+            } else {
+                rank as f32
+            };
+            ensure!(
+                (strength * (scale / rank as f32)).is_finite(),
+                "invalid LoRA scale"
+            );
+            pairs.insert(
+                key.to_owned(),
+                Pair {
+                    down: name.to_owned(),
+                    up: up_name,
+                    rank,
+                    rows: base.shape()[0],
+                    cols,
+                    alpha: scale,
+                },
+            );
+        }
+        ensure!(!mapped.is_empty(), "no supported LoRA pairs");
+        ensure!(
+            used.len() == names.len(),
+            "unmapped or orphan adapter tensors"
+        );
+        Ok(Self {
+            weights: adapter,
+            pairs,
+            strength,
+        })
+    }
+    fn report(&self, format: Format) -> serde_json::Value {
+        let ranks = self.pairs.values().map(|p| p.rank).collect::<BTreeSet<_>>();
+        let refiners = self
+            .pairs
+            .keys()
+            .filter(|k| k.starts_with("token_refiner."))
+            .count();
+        let qkv = self
+            .pairs
+            .keys()
+            .filter(|k| k.ends_with(".attn.qkv_proj"))
+            .count();
+        serde_json::json!({"targets":self.pairs.len(),"core_targets":self.pairs.len()-refiners,"refiner_targets":refiners,"qkv_targets":qkv,"ranks":ranks,"checkpoint_format":format!("{:?}",format),"q4_qkv_row_remap_required":matches!(format,Format::AffineQ4{..}) && qkv>0,"runtime_applied":false})
+    }
+}
+
+/// Load ordered adapters once, before creating the GPU runtime.
+/// Exact zero bypasses all folding, but validates the selected adapter.
+pub fn attach(cp: &mut Checkpoint, specs: &[(std::path::PathBuf, f32)]) -> Result<()> {
+    ensure!(specs.len() <= 8, "at most eight LoRA adapters");
+    let mut adapters = Vec::new();
+    if specs.is_empty() {
+        cp.loras.clear();
+        return Ok(());
+    }
+    let aliases = aliases(cp)?;
+    for (path, strength) in specs {
+        let adapter = Adapter::load(cp, &aliases, path, *strength)?;
+        if *strength != 0.0 {
+            adapters.push(adapter);
+        }
+    }
+    drop(aliases);
+    cp.loras = adapters;
+    Ok(())
+}
+pub fn inspect(cp: &Checkpoint, path: &Path) -> Result<serde_json::Value> {
+    Ok(Adapter::load(cp, &aliases(cp)?, path, 1.0)?.report(cp.format))
+}
+
+mod fold;
+pub(crate) use fold::Fold;
+#[cfg(test)]
+use fold::{FoldPair, f16_to_f32, floats};
 
 pub fn command(args: &[String]) -> Result<()> {
     ensure!(
@@ -190,6 +274,157 @@ mod tests {
             ));
             serialize_to_file(orphan, None, &adapter)?;
             assert!(inspect(&cp, &adapter).is_err());
+        }
+        Ok(())
+    }
+    #[test]
+    fn fold_accumulates_ordered_adapters_in_fp32() -> Result<()> {
+        use crate::native_metal::{bf16, from_bf16};
+        let mut fold = Fold {
+            pairs: vec![
+                FoldPair {
+                    down: vec![1., 2., 3., 4., 5., 6.],
+                    up: vec![1., 2., 3., 4., 5., 6.],
+                    rank: 2,
+                    scale: 0.5,
+                },
+                FoldPair {
+                    down: vec![2., 3., 4.],
+                    up: vec![1., 2., 3.],
+                    rank: 1,
+                    scale: -0.25,
+                },
+            ],
+            rows: 3,
+            cols: 3,
+            scratch: Vec::new(),
+        };
+        let mut words = [bf16(1.); 9];
+        fold.apply(0, &mut words[..3])?;
+        fold.apply(1, &mut words[3..])?;
+        for r in 0..3 {
+            for c in 0..3 {
+                let expected = 1.
+                    + 0.5
+                        * ((2 * r + 1) as f32 * (c + 1) as f32
+                            + (2 * r + 2) as f32 * (c + 4) as f32)
+                    - 0.25 * (r + 1) as f32 * (c + 2) as f32;
+                assert_eq!(from_bf16(words[r * 3 + c]), from_bf16(bf16(expected)));
+            }
+        }
+        assert!(fold.apply(3, &mut words[..3]).is_err());
+        Ok(())
+    }
+    #[test]
+    fn fp16_conversion_covers_subnormal_and_nonfinite() {
+        assert_eq!(f16_to_f32(0x3c00), 1.);
+        assert_eq!(f16_to_f32(0xc000), -2.);
+        assert_eq!(f16_to_f32(1), 2f32.powi(-24));
+        assert_eq!(f16_to_f32(0x8000).to_bits(), (-0f32).to_bits());
+        assert!(f16_to_f32(0x7c00).is_infinite());
+        assert!(f16_to_f32(0x7e00).is_nan());
+    }
+    #[test]
+    #[ignore = "CPU-only actual installed checkpoint and adapter factors"]
+    fn actual_lora_fold_matches_scalar_reference() -> Result<()> {
+        use crate::native_metal::{bf16, from_bf16};
+        let path = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_LORA")?);
+        let mut cp = Checkpoint::open(Path::new(&std::env::var("P_IMAGE_TEST_CHECKPOINT")?))?;
+        attach(&mut cp, &[(path.clone(), 0.)])?;
+        assert!(!cp.has_loras());
+        attach(&mut cp, &[(path, 0.65)])?;
+        let keys = cp.loras[0].pairs.keys().cloned().collect::<Vec<_>>();
+        let mut checked = 0;
+        let mut max_error = 0f32;
+        for key in keys {
+            let pair = &cp.loras[0].pairs[&key];
+            let (rows, cols) = (pair.rows, pair.cols);
+            let mut fold = Fold::prepare(&cp, &key, rows, cols)?;
+            let first = if key.ends_with(".attn.qkv_proj") {
+                128
+            } else {
+                rows / 2
+            };
+            // Compare using the actual dequantized base row, not a constant.
+            let packed = cp.view(&format!("{key}.weight"))?;
+            let scales = cp.view(&format!("{key}.scales"))?;
+            let biases = cp.view(&format!("{key}.biases"))?;
+            let g = cols / 64;
+            let mut words = (0..cols)
+                .map(|c| {
+                    let byte = packed.data()[first * cols / 2 + c / 2];
+                    let q = (byte >> (4 * (c % 2))) & 15;
+                    let i = (first * g + c / 64) * 2;
+                    let a = from_bf16(u16::from_le_bytes([scales.data()[i], scales.data()[i + 1]]));
+                    let b = from_bf16(u16::from_le_bytes([biases.data()[i], biases.data()[i + 1]]));
+                    bf16(f32::from(q).mul_add(a, b))
+                })
+                .collect::<Vec<_>>();
+            let base = words.clone();
+            fold.apply(first, &mut words)?;
+            let up = floats(cp.loras[0].weights.view(&pair.up)?)?;
+            let down = floats(cp.loras[0].weights.view(&pair.down)?)?;
+            let original = if key.ends_with(".attn.qkv_proj") {
+                crate::quantize::original_row(&format!("{key}.weight"), first)
+            } else {
+                first
+            };
+            for c in [0, cols / 2, cols - 1] {
+                let sum = (0..pair.rank)
+                    .map(|r| up[original * pair.rank + r] as f64 * down[r * cols + c] as f64)
+                    .sum::<f64>();
+                let expected = from_bf16(bf16(
+                    (from_bf16(base[c]) as f64
+                        + sum * 0.65 * (pair.alpha as f64 / pair.rank as f64))
+                        as f32,
+                ));
+                let got = from_bf16(words[c]);
+                let error = (got - expected).abs();
+                max_error = max_error.max(error);
+                assert!(
+                    error <= 1e-7_f32.max(expected.abs() * 0.008),
+                    "{key} {c}: {got} vs {expected}"
+                );
+                checked += 1;
+            }
+        }
+        eprintln!("actual adapter scalar checks: {checked}, maximum BF16 error: {max_error}");
+        Ok(())
+    }
+    #[test]
+    #[ignore = "CPU-only real projection folding throughput"]
+    fn actual_lora_stripe_benchmark() -> Result<()> {
+        use crate::native_metal::bf16;
+        let path = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_LORA")?);
+        let mut cp = Checkpoint::open(Path::new(&std::env::var("P_IMAGE_TEST_CHECKPOINT")?))?;
+        attach(&mut cp, &[(path, 0.65)])?;
+        let key = "blocks.0.mlp.fc1";
+        let p = &cp.loras[0].pairs[key];
+        let cols = p.cols;
+        let rows = 4096.min(p.rows);
+        let mut baseline = Vec::new();
+        for stripe in [64, 256, 512, 1024] {
+            let mut fold = Fold::prepare(&cp, key, p.rows, cols)?;
+            let mut weights = vec![bf16(0.015625); rows * cols];
+            let start = std::time::Instant::now();
+            for (i, w) in weights.chunks_mut(stripe * cols).enumerate() {
+                fold.apply(i * stripe, w)?;
+            }
+            let elapsed = start.elapsed().as_secs_f64();
+            let different = if baseline.is_empty() {
+                baseline = weights;
+                0
+            } else {
+                baseline
+                    .iter()
+                    .zip(weights)
+                    .filter(|(a, b)| **a != *b)
+                    .count()
+            };
+            eprintln!(
+                "stripe {stripe}: {elapsed:.6} s, different BF16 words {different}, rows {rows} cols {cols} rank {}",
+                p.rank
+            );
         }
         Ok(())
     }

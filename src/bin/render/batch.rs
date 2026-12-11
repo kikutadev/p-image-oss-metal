@@ -74,7 +74,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
         "usage: p-image-oss-metal render-batch ROOT CHECKPOINT MANIFEST.json"
     );
     let entries = parse_manifest(Path::new(&args[3]))?;
-    run_entries(&args[1], &args[2], entries)
+    run_entries(&args[1], &args[2], entries, &[])
 }
 
 /// Public batch accepts explicit output paths, never registers temporary
@@ -83,8 +83,17 @@ pub(crate) fn generate(args: &[String]) -> Result<()> {
     let manifest = args.first().context("missing batch manifest")?;
     let mut flags = Vec::new();
     let mut seen = BTreeSet::new();
+    let mut loras = Vec::new();
     let mut iter = args[1..].iter();
     while let Some(flag) = iter.next() {
+        if flag == "--lora" {
+            native_options::push_lora(
+                &mut loras,
+                iter.next().context("missing LoRA path")?,
+                iter.next().context("missing LoRA strength")?,
+            )?;
+            continue;
+        }
         ensure!(
             matches!(flag.as_str(), "--preset" | "--model-dir"),
             "unsupported batch option {flag}"
@@ -134,10 +143,15 @@ pub(crate) fn generate(args: &[String]) -> Result<()> {
     }
     let (root, checkpoint, env) = common.context("empty batch")?;
     crate::apply_render_env(env);
-    run_entries(&root, &checkpoint, entries)
+    run_entries(&root, &checkpoint, entries, &loras)
 }
 
-fn run_entries(root: &str, checkpoint: &str, entries: Vec<Entry>) -> Result<()> {
+fn run_entries(
+    root: &str,
+    checkpoint: &str,
+    entries: Vec<Entry>,
+    loras: &[(std::path::PathBuf, f32)],
+) -> Result<()> {
     let start = std::time::Instant::now();
     let requests = entries
         .iter()
@@ -160,9 +174,10 @@ fn run_entries(root: &str, checkpoint: &str, entries: Vec<Entry>) -> Result<()> 
     }
     let tokens = ids.iter().map(Vec::len).sum::<usize>();
     let mut progress = RequestProgress::new(requests.len(), start);
+    let mut checkpoint = Checkpoint::open(Path::new(checkpoint))?;
+    p_image_oss_metal::lora::attach(&mut checkpoint, loras)?;
     objc::rc::autoreleasepool(|| -> Result<()> {
         let gpu = Runtime::new()?;
-        let checkpoint = Checkpoint::open(Path::new(checkpoint))?;
         let sequences = ids.iter().map(Vec::as_slice).collect::<Vec<_>>();
         let condition_start = std::time::Instant::now();
         let cond = objc::rc::autoreleasepool(|| gpu.condition_packed(root, &sequences, |_| {}))?;
@@ -184,6 +199,7 @@ fn run_entries(root: &str, checkpoint: &str, entries: Vec<Entry>) -> Result<()> 
             })
             .with_context(|| format!("render request {i}"))?;
             metrics["batch_request_index"] = i.into();
+            metrics["loras"] = native_options::lora_metadata(loras);
             metrics["shared_condition_seconds"] = condition_seconds.into();
             finish_render(r, rgb, metrics, start, None)?;
             progress.complete(i);

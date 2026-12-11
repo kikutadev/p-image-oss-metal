@@ -463,7 +463,11 @@ fn finish_render(
     Ok(())
 }
 
-pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) -> Result<()> {
+pub(super) fn render(
+    args: &[String],
+    publication: Option<serde_json::Value>,
+    loras: &[(std::path::PathBuf, f32)],
+) -> Result<()> {
     let start = std::time::Instant::now();
     let request = RenderRequest::parse(args)?;
     let initial = request.load_initial()?;
@@ -473,9 +477,10 @@ pub(super) fn render(args: &[String], publication: Option<serde_json::Value>) ->
     let (rgb, metrics) = objc::rc::autoreleasepool(|| -> Result<_> {
         let ids = Runtime::tokenize_text(root, &args[3])?;
         request.validate_tokens(ids.len())?;
-        let gpu = Runtime::new()?;
         let t = std::time::Instant::now();
-        let cp = Checkpoint::open(checkpoint)?;
+        let mut cp = Checkpoint::open(checkpoint)?;
+        p_image_oss_metal::lora::attach(&mut cp, loras)?;
+        let gpu = Runtime::new()?;
         let cond = gpu.condition_text(root, &ids, |i| {
             if i % 12 == 0 {
                 eprintln!("text layer {i}/36");

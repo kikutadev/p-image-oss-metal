@@ -11,6 +11,7 @@ mod web_ui;
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1).collect::<Vec<_>>();
     let mut publication = None;
+    let mut loras = native_options::LoraSpecs::new();
     match args.first().map(String::as_str) {
         None | Some("--help" | "-h") => {
             println!("{}", native_options::HELP);
@@ -119,6 +120,7 @@ fn main() -> Result<()> {
             // Apply only the validated public configuration before runtime creation.
             apply_render_env(request.env);
             publication = Some(request.metadata);
+            loras = request.loras;
             args = request.args;
         }
         _ => {}
@@ -129,7 +131,9 @@ fn main() -> Result<()> {
         Some("condition-batch") => render::condition_batch(&args),
         Some("render-batch") => render::render_batch(&args),
         Some("render-session") => render::render_session(&args),
-        Some("render" | "refine-latent" | "upscale-latent") => render::render(&args, publication),
+        Some("render" | "refine-latent" | "upscale-latent") => {
+            render::render(&args, publication, &loras)
+        }
         Some("decode") => render::decode(&args),
         _ => diagnostics::run(&args),
     }

@@ -21,6 +21,19 @@ p-image-oss-metal generate-batch requests.json --preset q4-fast
 
 Each manifest entry is an object with prompt, width, height, seed, output (new PNG path), and optional latent_output (new F32 path). The manifest is a JSON array.
 
+## LoRA (experimental)
+
+Copy a compatible H3/P-Image safetensors adapter into ComfyUI's `models/loras` folder. Load [generate-lora.json](../comfyui_p_image_metal/workflows/generate-lora.json), or add **P-Image-OSS Metal LoRA** and connect its output to Generate's `loras` input. Chain the optional `previous` input for up to eight adapters. Select an installed file and strength. [API workflow](../comfyui_p_image_metal/workflows/generate-lora-api.json).
+
+The native CLI accepts the same ordered adapters:
+
+```sh
+p-image-oss-metal generate "A snowy forest" --preset q4-fast --lora style.safetensors 0.65 -o forest.png
+p-image-oss-metal generate-batch requests.json --preset q4-fast --lora style.safetensors 0.65
+```
+
+The fold accumulates ordered low-rank products using Accelerate FP32 GEMM, then rounds once to BF16 before the existing projection packing. G64 weights are dequantized first, with the QKV up rows permuted into the stored order. No re-quantization, base file changes or merged checkpoint are needed. Zero strength validates the file and uses the untouched inference path. Active LoRA requires CPU weight preparation; the packed Q4 prefetch path is not used. The Q4 Low Memory preset does not allocate an extra dense prefetch set for active LoRA.
+
 ## LoRA preflight
 
 ```sh
@@ -36,7 +49,7 @@ Actual G64 Q4 checkpoint preflight:
 | [Seedreamstyle H3 6K](https://huggingface.co/Nebsh/Seedreamstyle-H3-6K/tree/9d94f273067f0c8d277de8eee88ad2d7a35ba217) | 200 core | 16 |
 | [Publisher P-Image-OSS LoRA](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy/tree/177745a635feb2f0adf3db3693297cb63fea3dda) | 200 core + 8 refiner | 128, 384 |
 
-The publisher adapter is a structural test, not a recommendation to add its already merged changes again. Q4 stores QKV rows interleaved per head; folding must preserve that order. Runtime folding, standard MODEL/KSampler/LoraLoader and standard LATENT integration remain unimplemented.
+The publisher adapter is a numerical test, not a recommendation to add its already merged changes again. Actual G64 base rows and adapter factors were checked at three columns per target against an independent FP64 dot product: 600 community and 624 publisher samples, all equal after BF16 rounding. The real ComfyUI server registered the new loader, socket types and installed adapter choices. Full eight-step active/zero image qualification is still pending; the active LoRA route is experimental. Standard MODEL/KSampler/LoraLoader and standard LATENT integration are not implemented.
 
 ## Verification
 

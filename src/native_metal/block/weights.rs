@@ -173,15 +173,16 @@ impl Runtime {
             self.buffer((H * F) as usize * 2)?,
         ];
         let cpu_q4 = self.q4_cpu && m >= 2048 && cp.format == (Format::AffineQ4 { group: 64 });
-        let packed_staging = if cp.format == (Format::AffineQ4 { group: 64 }) && !cpu_q4 {
-            Some([
-                self.buffer((2 * F * H / 2) as usize)?,
-                self.buffer((2 * F * H / 64 * 2) as usize)?,
-                self.buffer((2 * F * H / 64 * 2) as usize)?,
-            ])
-        } else {
-            None
-        };
+        let packed_staging =
+            if cp.format == (Format::AffineQ4 { group: 64 }) && !cpu_q4 && !cp.has_loras() {
+                Some([
+                    self.buffer((2 * F * H / 2) as usize)?,
+                    self.buffer((2 * F * H / 64 * 2) as usize)?,
+                    self.buffer((2 * F * H / 64 * 2) as usize)?,
+                ])
+            } else {
+                None
+            };
         let weight_scales = if self.half_variant == Some(9)
             && m >= 2048
             && (cp.format == Format::PublisherBf16 || cpu_q4)
@@ -300,6 +301,77 @@ impl Runtime {
                 "unexpected norm {name}"
             );
             refill(dest, t.data())?;
+        }
+        #[cfg(target_arch = "aarch64")]
+        if cp.has_loras() {
+            // Fold only the currently streamed projection. No requantization,
+            // base mutation, full merged checkpoint, or extra GPU allocation.
+            for (index, ((name, n, k), dest)) in PROJECTIONS.into_iter().zip(weights).enumerate() {
+                let key = format!("{prefix}.{name}");
+                cp.verify_linear(&key)?;
+                let (n, k) = (n as usize, k as usize);
+                ensure!(
+                    dest.length() == (n * k * 2) as u64,
+                    "invalid fold destination size"
+                );
+                let mut fold = crate::lora::Fold::prepare(cp, &key, n, k)?;
+                let out =
+                    unsafe { std::slice::from_raw_parts_mut(dest.contents().cast::<u16>(), n * k) };
+                let mut scales = half_scales.map(|s| unsafe {
+                    std::slice::from_raw_parts_mut(
+                        s[index].contents().cast::<f32>(),
+                        n.div_ceil(64),
+                    )
+                });
+                let mut scratch = if scales.is_some()
+                    && cp.format == (Format::AffineQ4 { group: 64 })
+                    && matches!(self.q4_direct, 4 | 5)
+                {
+                    vec![0u16; 64 * k]
+                } else {
+                    vec![]
+                };
+                let mut packed = vec![0u8; 64 * k / 2];
+                let mut a = vec![0u8; 64 * k / 32];
+                let mut b = vec![0u8; 64 * k / 32];
+                let keys = [
+                    format!("{key}.weight"),
+                    format!("{key}.scales"),
+                    format!("{key}.biases"),
+                ];
+                for (i, stripe) in out.chunks_mut(64 * k).enumerate() {
+                    let off = i * 64 * k;
+                    let len = stripe.len();
+                    if cp.format == Format::PublisherBf16 {
+                        let bytes = unsafe {
+                            std::slice::from_raw_parts_mut(
+                                stripe.as_mut_ptr().cast::<u8>(),
+                                len * 2,
+                            )
+                        };
+                        cp.read_range_into(&keys[0], off * 2, bytes)?;
+                    } else {
+                        cp.read_range_into(&keys[0], off / 2, &mut packed[..len / 2])?;
+                        cp.read_range_into(&keys[1], off / 32, &mut a[..len / 32])?;
+                        cp.read_range_into(&keys[2], off / 32, &mut b[..len / 32])?;
+                        expand_q4_cpu(&packed[..len / 2], &a[..len / 32], &b[..len / 32], stripe)?;
+                    }
+                    fold.apply(i * 64, stripe)?;
+                    if let Some(factors) = scales.as_deref_mut() {
+                        factors[i] = if !scratch.is_empty() {
+                            let factor = pack_half_cpu_group_tiled(stripe, &mut scratch, k)?;
+                            if self.q4_direct == 5 {
+                                super::packing::fragment_weight_cpu(stripe, &mut scratch)?;
+                                stripe.copy_from_slice(&scratch);
+                            }
+                            factor
+                        } else {
+                            pack_half_cpu_group(stripe)?
+                        };
+                    }
+                }
+            }
+            return Ok(());
         }
         #[cfg(target_arch = "aarch64")]
         if cp.format == (Format::AffineQ4 { group: 64 }) && staging.is_none() {

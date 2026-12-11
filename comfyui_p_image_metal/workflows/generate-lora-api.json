@@ -1,0 +1,35 @@
+{
+  "1": {
+    "class_type": "PImageMetalGenerate",
+    "inputs": {
+      "prompt": "A quiet winter forest, soft daylight",
+      "preset": "q4-fast",
+      "width": 768,
+      "height": 1024,
+      "seed": 42,
+      "batch_count": 1,
+      "model_dir": "",
+      "loras": [
+        "3",
+        0
+      ]
+    }
+  },
+  "2": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "filename_prefix": "PImageMetal"
+    }
+  },
+  "3": {
+    "class_type": "PImageMetalLoRA",
+    "inputs": {
+      "lora_name": "Seedreamstyle_H3_Resume_6K.safetensors",
+      "strength": 0.65
+    }
+  }
+}

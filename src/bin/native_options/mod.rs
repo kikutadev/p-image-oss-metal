@@ -11,9 +11,9 @@ pub const HELP: &str = r#"Usage:
       [--attention-staging auto|wide|standard] [--resident-blocks 0..50]
       [--q4-preparation direct|fused|tiled|fragment]
       [--checked-attention] [--reuse-step 2..7 [--reuse-max-rel-l2 N]]
-      [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
+      [--lora FILE STRENGTH ...] [--experimental-16mp] [--save-latent | --latent-output FILE.f32] [--json]
   p-image-oss-metal inspect-lora CHECKPOINT ADAPTER
-  p-image-oss-metal generate-batch MANIFEST.json --preset bf16|q4-fast|q4-low-memory [--model-dir DIR]
+  p-image-oss-metal generate-batch MANIFEST.json --preset bf16|q4-fast|q4-low-memory [--model-dir DIR] [--lora FILE STRENGTH ...]
   p-image-oss-metal refine GALLERY_ID PROMPT [--steps 1..7] [--scale N | --size WIDTHxHEIGHT]
       [same model, profile, output, seed, checked-attention and save options]
   p-image-oss-metal ui [--port 7868] [--no-open]
@@ -68,6 +68,11 @@ fn expand_preset(args: &[String], refine: bool) -> Result<(Vec<String>, Option<S
             "--checked-attention" => {
                 custom = true;
                 rest.push(flag.clone());
+            }
+            "--lora" => {
+                rest.push(flag.clone());
+                rest.push(iter.next().context("missing LoRA path")?.clone());
+                rest.push(iter.next().context("missing LoRA strength")?.clone());
             }
             "--size" | "--seed" | "-o" | "--output" | "--model-dir" | "--latent-output"
             | "--scale" | "--steps" => {
@@ -127,10 +132,27 @@ fn expand_preset(args: &[String], refine: bool) -> Result<(Vec<String>, Option<S
     Ok((rest, preset))
 }
 
+pub type LoraSpecs = Vec<(PathBuf, f32)>;
+pub fn push_lora(specs: &mut LoraSpecs, path: &str, strength: &str) -> Result<()> {
+    let strength = strength.parse::<f32>()?;
+    ensure!(strength.is_finite(), "nonfinite LoRA strength");
+    ensure!(specs.len() < 8, "at most eight LoRA adapters");
+    specs.push((PathBuf::from(path), strength));
+    Ok(())
+}
+pub fn lora_metadata(specs: &[(PathBuf, f32)]) -> Value {
+    json!(
+        specs
+            .iter()
+            .map(|(p, s)| json!({"name":p.file_name(),"strength":s}))
+            .collect::<Vec<_>>()
+    )
+}
 pub struct PublicRender {
     pub args: Vec<String>,
     pub metadata: Value,
     pub env: Vec<(&'static str, String)>,
+    pub loras: LoraSpecs,
 }
 pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     let parent = if refine {
@@ -170,6 +192,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     let mut experimental = false;
     let mut reuse: Option<usize> = None;
     let mut threshold: Option<f64> = None;
+    let mut loras = LoraSpecs::new();
     let mut it = args[1..].iter();
     while let Some(flag) = it.next() {
         let mut next = || {
@@ -206,6 +229,7 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
             "--experimental-16mp" => experimental = true,
             "--reuse-step" => reuse = Some(next()?.parse()?),
             "--reuse-max-rel-l2" => threshold = Some(next()?.parse()?),
+            "--lora" => push_lora(&mut loras, next()?, next()?)?,
             "--json" => {}
             _ => bail!("unknown generation option {flag}"),
         }
@@ -409,11 +433,12 @@ pub fn parse(args: &[String], refine: bool) -> Result<PublicRender> {
     if let Some(max) = threshold {
         env.push(("P_IMAGE_RESIDUAL_REUSE_MAX_REL_L2", max.to_string()));
     }
-    let metadata = json!({"engine":"metal","preset":preset,"operation":if refine{"refine"}else{"generate"},"model":model.name(),"profile":profile,"prompt":prompt,"seed":seed.to_string(),"width":w,"height":h,"has_latent":save_latent,"vae_overlap":vae_overlap,"vae_batch":vae_batch,"vae_precision":vae_precision,"checked_attention":checked,"attention_staging":attention_staging,"resident_blocks":resident_blocks,"q4_preparation":q4_preparation,"reuse_step":reuse,"reuse_max_rel_l2":threshold,"recipe":{"operation":if refine{"refine"}else{"generate"},"input":parent,"steps":if refine{steps}else{8},"experimental_16mp":experimental}});
+    let metadata = json!({"loras":lora_metadata(&loras),"engine":"metal","preset":preset,"operation":if refine{"refine"}else{"generate"},"model":model.name(),"profile":profile,"prompt":prompt,"seed":seed.to_string(),"width":w,"height":h,"has_latent":save_latent,"vae_overlap":vae_overlap,"vae_batch":vae_batch,"vae_precision":vae_precision,"checked_attention":checked,"attention_staging":attention_staging,"resident_blocks":resident_blocks,"q4_preparation":q4_preparation,"reuse_step":reuse,"reuse_max_rel_l2":threshold,"recipe":{"operation":if refine{"refine"}else{"generate"},"input":parent,"steps":if refine{steps}else{8},"experimental_16mp":experimental}});
     Ok(PublicRender {
         args,
         metadata,
         env,
+        loras,
     })
 }
 

@@ -415,12 +415,16 @@ impl Runtime {
         let audio = self.upload(fbytes(input.audio))?;
         // CPU-prepared weights use a spare dense set; optional GPU Q4 prefetch
         // reads into separate packed staging, then expands on the GPU.
-        let mut spare = if !fully_resident && b.uses_cpu_weights() {
+        let mut spare = if !fully_resident
+            && b.uses_cpu_weights()
+            && (!cp.has_loras() || self.q4_cpu || cp.format == Format::PublisherBf16)
+        {
             Some(self.spare_cpu_weights(&b)?)
         } else {
             None
         };
-        let use_q4_prefetch = if !fully_resident
+        let use_q4_prefetch = if !cp.has_loras()
+            && !fully_resident
             && !b.uses_cpu_weights()
             && cp.format == (Format::AffineQ4 { group: 64 })
         {

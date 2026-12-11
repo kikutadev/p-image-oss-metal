@@ -11,7 +11,7 @@ use std::{
     path::Path,
 };
 
-struct Shard {
+pub(crate) struct Shard {
     mapping: Mmap,
 
     file: File,
@@ -19,7 +19,7 @@ struct Shard {
     start: usize,
 }
 impl Shard {
-    fn open(path: &Path) -> Result<Self> {
+    pub(crate) fn open(path: &Path) -> Result<Self> {
         // Checkpoints are immutable while in use. Do not truncate/replace in-place.
         let file = File::open(path)?;
         let mapping = unsafe { Mmap::map(&file)? };
@@ -33,7 +33,10 @@ impl Shard {
             start: n + 8,
         })
     }
-    fn view(&self, key: &str) -> Result<TensorView<'_>> {
+    pub(crate) fn keys(&self) -> Vec<String> {
+        self.header.tensors().into_keys().collect()
+    }
+    pub(crate) fn view(&self, key: &str) -> Result<TensorView<'_>> {
         let info = self
             .header
             .info(key)
@@ -59,6 +62,7 @@ pub struct Checkpoint {
     shards: Vec<Shard>,
     index: BTreeMap<String, usize>,
     pub format: Format,
+    pub(crate) loras: Vec<crate::lora::Adapter>,
 }
 pub(crate) fn read_weight_map(path: &Path) -> Result<BTreeMap<String, String>> {
     #[derive(serde::Deserialize)]
@@ -95,6 +99,7 @@ impl Checkpoint {
                 shards: vec![shard],
                 index,
                 format: Format::PublisherBf16,
+                loras: Vec::new(),
             });
         }
         let recipe: serde_json::Value =
@@ -147,7 +152,11 @@ impl Checkpoint {
             shards,
             index,
             format,
+            loras: Vec::new(),
         })
+    }
+    pub fn has_loras(&self) -> bool {
+        !self.loras.is_empty()
     }
     pub fn view(&self, key: &str) -> Result<TensorView<'_>> {
         let i = *self

@@ -27,12 +27,16 @@ def main():
     p.add_argument("--seed",type=int,default=42)
     p.add_argument("--count",type=int,default=1)
     p.add_argument("--registration-only",action="store_true")
+    p.add_argument("--lora",nargs=2,action="append",default=[],metavar=("FILE","STRENGTH"))
     a=p.parse_args()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
     models=a.model_dir.resolve()
     with tempfile.TemporaryDirectory(prefix="p-image-comfy-qa-") as d:
         root=Path(d);(root/"custom_nodes").mkdir()
         (root/"custom_nodes/p_image_metal").symlink_to(ROOT/"comfyui_p_image_metal")
+        (root/"models/loras").mkdir(parents=True)
+        for i,(file,strength) in enumerate(a.lora):
+            (root/"models/loras"/f"adapter-{i}.safetensors").symlink_to(Path(file).resolve())
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
         url=f"http://127.0.0.1:{port}"
@@ -53,11 +57,22 @@ def main():
                     except OSError:time.sleep(1)
                 else:raise RuntimeError("ComfyUI startup failed")
                 assert info["PImageMetalGenerate"]["output"]==["IMAGE"]
+                assert info["PImageMetalLoRA"]["output"]==["P_IMAGE_METAL_LORAS"]
+                assert info["PImageMetalGenerate"]["input"]["optional"]["loras"][0]=="P_IMAGE_METAL_LORAS"
+                if a.lora:
+                    choices=info["PImageMetalLoRA"]["input"]["required"]["lora_name"][0]
+                    assert all(f"adapter-{i}.safetensors" in choices for i in range(len(a.lora)))
                 print("Node registered",flush=True)
                 if a.registration_only:return
                 g=json.loads((ROOT/"comfyui_p_image_metal/workflows/generate-api.json").read_text())
                 g["1"]["inputs"].update(model_dir=str(models),width=a.width,height=a.height,seed=a.seed,preset=a.preset,batch_count=a.count)
                 if a.prompt_file:g["1"]["inputs"]["prompt"]=a.prompt_file.read_text()
+                for i,(file,strength) in enumerate(a.lora):
+                    node=str(i+3)
+                    inputs={"lora_name":f"adapter-{i}.safetensors","strength":float(strength)}
+                    if i:inputs["previous"]=[str(i+2),0]
+                    g[node]={"class_type":"PImageMetalLoRA","inputs":inputs}
+                    g["1"]["inputs"]["loras"]=[node,0]
                 (out/"graph.json").write_text(json.dumps(g,indent=2))
                 pid=request("/prompt",{"prompt":g})["prompt_id"]
                 while True:

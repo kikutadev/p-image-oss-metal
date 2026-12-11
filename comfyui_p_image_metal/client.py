@@ -1,5 +1,6 @@
 """Native render-batch bridge. No model weights are loaded into PyTorch."""
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -88,7 +89,7 @@ def manifest(root, prompt, width, height, seed, count):
     return [dict(prompt=prompt,width=width,height=height,seed=seed+i,
                  output=str(root/f"{i}.png")) for i in range(count)]
 
-def generate(prompt, preset, width, height, seed, count, models, interrupt, progress):
+def generate(prompt, preset, width, height, seed, count, models, interrupt, progress, loras=()):
     import numpy as np
     from PIL import Image
     import torch
@@ -103,8 +104,14 @@ def generate(prompt, preset, width, height, seed, count, models, interrupt, prog
         if len(payload)>65536:
             raise ValueError("Batch manifest exceeds 64 KiB; shorten prompt or reduce batch count")
         request.write_bytes(payload)
-        run([str(exe),"generate-batch",str(request),"--preset",preset,"--model-dir",str(root)],
-            tmp/"render.log",interrupt,progress,8*count)
+        command=[str(exe),"generate-batch",str(request),"--preset",preset,"--model-dir",str(root)]
+        if len(loras)>8:
+            raise ValueError("At most eight LoRA adapters")
+        for path,strength in loras:
+            if not math.isfinite(strength):
+                raise ValueError("Nonfinite LoRA strength")
+            command.extend(["--lora",str(path),str(strength)])
+        run(command,tmp/"render.log",interrupt,progress,8*count)
         images=[]
         for entry in entries:
             with Image.open(entry["output"]) as im:

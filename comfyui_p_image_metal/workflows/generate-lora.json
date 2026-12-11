@@ -1,0 +1,135 @@
+{
+  "last_node_id": 3,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PImageMetalGenerate",
+      "pos": [
+        380,
+        40
+      ],
+      "size": [
+        440,
+        410
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "loras",
+          "type": "P_IMAGE_METAL_LORAS",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PImageMetalGenerate"
+      },
+      "widgets_values": [
+        "A quiet winter forest, soft daylight",
+        "q4-fast",
+        768,
+        1024,
+        42,
+        "fixed",
+        1,
+        ""
+      ]
+    },
+    {
+      "id": 2,
+      "type": "SaveImage",
+      "pos": [
+        870,
+        40
+      ],
+      "size": [
+        340,
+        300
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "PImageMetal"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "PImageMetalLoRA",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        300,
+        140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "P_IMAGE_METAL_LORAS",
+          "type": "P_IMAGE_METAL_LORAS",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PImageMetalLoRA"
+      },
+      "widgets_values": [
+        "Seedreamstyle_H3_Resume_6K.safetensors",
+        0.65
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      3,
+      0,
+      1,
+      0,
+      "P_IMAGE_METAL_LORAS"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
