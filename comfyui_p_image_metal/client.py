@@ -42,11 +42,11 @@ def validate(prompt, preset, width, height, seed, count):
 def child_env():
     return {k:v for k,v in os.environ.items() if not k.startswith("P_IMAGE_")}
 
-def run(command, logfile, interrupt, progress, total):
+def run(command, logfile, interrupt, progress, total, *, extra_env=None):
     interrupt()
     with logfile.open("wb") as stream:
         child = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT,
-                                 start_new_session=True, env=child_env())
+                                 start_new_session=True, env={**child_env(),**(extra_env or {})})
         offset, pending, done = 0, b"", 0
         try:
             while True:

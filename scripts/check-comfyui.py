@@ -27,6 +27,9 @@ def main():
     p.add_argument("--seed",type=int,default=42)
     p.add_argument("--count",type=int,default=1)
     p.add_argument("--registration-only",action="store_true")
+    p.add_argument("--ksampler",action="store_true")
+    p.add_argument("--steps",type=int,default=8)
+    p.add_argument("--standard-lora",action="store_true")
     p.add_argument("--lora",nargs=2,action="append",default=[],metavar=("FILE","STRENGTH"))
     a=p.parse_args()
     out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -62,17 +65,39 @@ def main():
                 if a.lora:
                     choices=info["PImageMetalLoRA"]["input"]["required"]["lora_name"][0]
                     assert all(f"adapter-{i}.safetensors" in choices for i in range(len(a.lora)))
+                for name,kind in [("PImageMetalModel","MODEL"),("PImageMetalTextEncode","CONDITIONING"),("PImageMetalEmptyLatent","LATENT"),("PImageMetalDecode","IMAGE")]:
+                    assert info[name]["output"]==[kind]
                 print("Node registered",flush=True)
                 if a.registration_only:return
-                g=json.loads((ROOT/"comfyui_p_image_metal/workflows/generate-api.json").read_text())
-                g["1"]["inputs"].update(model_dir=str(models),width=a.width,height=a.height,seed=a.seed,preset=a.preset,batch_count=a.count)
-                if a.prompt_file:g["1"]["inputs"]["prompt"]=a.prompt_file.read_text()
-                for i,(file,strength) in enumerate(a.lora):
-                    node=str(i+3)
-                    inputs={"lora_name":f"adapter-{i}.safetensors","strength":float(strength)}
-                    if i:inputs["previous"]=[str(i+2),0]
-                    g[node]={"class_type":"PImageMetalLoRA","inputs":inputs}
-                    g["1"]["inputs"]["loras"]=[node,0]
+                if a.ksampler:
+                    assert a.count==1
+                    g=json.loads((ROOT/"comfyui_p_image_metal/workflows/ksampler-api.json").read_text())
+                    g["1"]["inputs"].update(model_dir=str(models),preset=a.preset)
+                    g["6"]["inputs"]["model_dir"]=str(models)
+                    g["4"]["inputs"].update(width=a.width,height=a.height)
+                    g["5"]["inputs"].update(seed=a.seed,steps=a.steps)
+                    if a.prompt_file:g["3"]["inputs"]["prompt"]=a.prompt_file.read_text()
+                    first=7
+                else:
+                    g=json.loads((ROOT/"comfyui_p_image_metal/workflows/generate-api.json").read_text())
+                    g["1"]["inputs"].update(model_dir=str(models),width=a.width,height=a.height,seed=a.seed,preset=a.preset,batch_count=a.count)
+                    if a.prompt_file:g["1"]["inputs"]["prompt"]=a.prompt_file.read_text()
+                    first=3
+                if a.standard_lora:
+                    assert a.ksampler
+                    previous="1"
+                    for i,(file,strength) in enumerate(a.lora):
+                        node=str(first+i)
+                        g[node]={"class_type":"LoraLoaderModelOnly","inputs":{"model":[previous,0],"lora_name":f"adapter-{i}.safetensors","strength_model":float(strength)}}
+                        previous=node
+                    g["5"]["inputs"]["model"]=[previous,0]
+                else:
+                    for i,(file,strength) in enumerate(a.lora):
+                        node=str(first+i)
+                        inputs={"lora_name":f"adapter-{i}.safetensors","strength":float(strength)}
+                        if i:inputs["previous"]=[str(first+i-1),0]
+                        g[node]={"class_type":"PImageMetalLoRA","inputs":inputs}
+                        g["1"]["inputs"]["loras"]=[node,0]
                 (out/"graph.json").write_text(json.dumps(g,indent=2))
                 pid=request("/prompt",{"prompt":g})["prompt_id"]
                 while True:

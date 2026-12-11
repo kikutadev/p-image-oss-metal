@@ -199,6 +199,35 @@ pub(crate) use fold::Fold;
 #[cfg(test)]
 use fold::{FoldPair, f16_to_f32, floats};
 
+/// Expose the native checkpoint's exact logical projection dimensions and
+/// accepted aliases without materializing any dense weights.
+pub fn targets_command(args: &[String]) -> Result<()> {
+    ensure!(args.len() == 1, "usage: lora-targets CHECKPOINT");
+    let cp = Checkpoint::open(Path::new(&args[0]))?;
+    let names = aliases(&cp)?;
+    let mut targets = BTreeMap::new();
+    for &key in names.values() {
+        if targets.contains_key(key) {
+            continue;
+        }
+        cp.verify_linear(key)?;
+        let view = cp.view(&format!("{key}.weight"))?;
+        let cols = view.shape()[1]
+            * if matches!(cp.format, Format::AffineQ4 { .. }) {
+                8
+            } else {
+                1
+            };
+        targets.insert(key, [view.shape()[0], cols]);
+    }
+    ensure!(
+        targets.len() == 208 && cp.block_count() == 50,
+        "unsupported P-Image projection layout"
+    );
+    println!("{}", serde_json::json!({"targets":targets,"aliases":names}));
+    Ok(())
+}
+
 pub fn command(args: &[String]) -> Result<()> {
     ensure!(
         args.len() == 2,

@@ -51,3 +51,54 @@ class PImageMetalLoRA:
         if Path(path).suffix.lower()!=".safetensors":
             raise ValueError("P-Image requires a safetensors LoRA")
         return (tuple(previous)+((path,strength),),)
+
+# Import lazily so the standalone IMAGE node remains independent of MODEL APIs.
+class PImageMetalModel:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"preset":(list(client.PRESETS),),"model_dir":("STRING",{"default":""})},
+                "optional":{"loras":("P_IMAGE_METAL_LORAS",)}}
+    CATEGORY="P-Image-OSS Metal"
+    FUNCTION="load"
+    RETURN_TYPES=("MODEL",)
+    def load(self,preset,model_dir,loras=()):
+        from .native_model import load_model
+        return (load_model(preset,model_dir,loras),)
+
+class PImageMetalTextEncode:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"model":("MODEL",),"prompt":("STRING",{"multiline":True,"default":"A quiet winter forest"})}}
+    CATEGORY="P-Image-OSS Metal"
+    FUNCTION="encode"
+    RETURN_TYPES=("CONDITIONING",)
+    def encode(self,model,prompt):
+        from .native_model import encode
+        return (encode(model,prompt),)
+
+class PImageMetalEmptyLatent:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"width":("INT",{"default":768,"min":64,"max":8192,"step":32}),
+                            "height":("INT",{"default":1024,"min":64,"max":8192,"step":32})}}
+    CATEGORY="P-Image-OSS Metal"
+    FUNCTION="create"
+    RETURN_TYPES=("LATENT",)
+    def create(self,width,height):
+        from .native_model import empty_latent
+        return (empty_latent(width,height),)
+
+class PImageMetalDecode:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"samples":("LATENT",),"model_dir":("STRING",{"default":""})}}
+    CATEGORY="P-Image-OSS Metal"
+    FUNCTION="decode"
+    RETURN_TYPES=("IMAGE",)
+    def decode(self,samples,model_dir):
+        from .native_model import decode
+        model_management.unload_all_models()
+        model_management.soft_empty_cache()
+        n=samples["samples"].shape[0]
+        bar=ProgressBar(n)
+        return (decode(samples,model_dir,model_management.throw_exception_if_processing_interrupted,bar.update_absolute),)

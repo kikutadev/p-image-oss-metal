@@ -1,0 +1,73 @@
+{
+  "1": {
+    "class_type": "PImageMetalModel",
+    "inputs": {
+      "preset": "q4-fast",
+      "model_dir": ""
+    }
+  },
+  "2": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "6",
+        0
+      ],
+      "filename_prefix": "PImageMetalKSampler"
+    }
+  },
+  "3": {
+    "class_type": "PImageMetalTextEncode",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "prompt": "A quiet winter forest, soft daylight"
+    }
+  },
+  "4": {
+    "class_type": "PImageMetalEmptyLatent",
+    "inputs": {
+      "width": 768,
+      "height": 1024
+    }
+  },
+  "5": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "seed": 42,
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "4",
+        0
+      ],
+      "denoise": 1.0
+    }
+  },
+  "6": {
+    "class_type": "PImageMetalDecode",
+    "inputs": {
+      "samples": [
+        "5",
+        0
+      ],
+      "model_dir": ""
+    }
+  }
+}

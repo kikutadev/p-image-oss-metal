@@ -49,9 +49,19 @@ Actual G64 Q4 checkpoint preflight:
 | [Seedreamstyle H3 6K](https://huggingface.co/Nebsh/Seedreamstyle-H3-6K/tree/9d94f273067f0c8d277de8eee88ad2d7a35ba217) | 200 core | 16 |
 | [Publisher P-Image-OSS LoRA](https://huggingface.co/PrunaAI/P-Image-OSS-Comfy/tree/177745a635feb2f0adf3db3693297cb63fea3dda) | 200 core + 8 refiner | 128, 384 |
 
-The publisher adapter is a numerical test, not a recommendation to add its already merged changes again. Actual G64 base rows and adapter factors were checked at three columns per target against an independent FP64 dot product: 600 community and 624 publisher samples, all equal after BF16 rounding. The real ComfyUI server registered the new loader, socket types and installed adapter choices. A real Seedreamstyle rank-16 graph (strength 0.65, Q4 Fast, 768×1024, seed 73428, eight steps) completed SaveImage in 361.50 s on M1 Max, before the NEON optimization. The output differs from the prior same-seed no-adapter image. Zero-strength, publisher active and full-stack image qualification remain pending; the active LoRA route is experimental. Standard MODEL/KSampler/LoraLoader and standard LATENT integration are not implemented.
+The publisher adapter is a numerical test, not a recommendation to add its already merged changes again. Actual G64 base rows and adapter factors were checked at three columns per target against an independent FP64 dot product: 600 community and 624 publisher samples, all equal after BF16 rounding. The real ComfyUI server registered the new loader, socket types and installed adapter choices. A real Seedreamstyle rank-16 graph (strength 0.65, Q4 Fast, 768×1024, seed 73428, eight steps) completed SaveImage in 361.50 s on M1 Max, before the NEON optimization. The output differs from the prior same-seed no-adapter image. Zero-strength, publisher active and full-stack image qualification remain pending; the active LoRA route is experimental. See the separate experimental MODEL workflow below.
 
 The bounded BF16 conversion path now uses exact NEON expansion and round-to-nearest-even with finite/overflow checks. Paired CPU measurements (4096×5376 synthetic base with actual adapter factors, three alternating pairs, 64-row stripes) gave scalar / NEON medians of 28.868 / 11.084 ms for rank 16 and 33.116 / 15.651 ms for rank 128. All 22,020,096 BF16 words matched in each repeat. These are fold-only timings, not full-render speedups. No full image re-run on the optimized revision yet.
+
+## Standard KSampler (experimental)
+
+Import [ksampler.json](../comfyui_p_image_metal/workflows/ksampler.json) or [ksampler-lora.json](../comfyui_p_image_metal/workflows/ksampler-lora.json). An [API graph](../comfyui_p_image_metal/workflows/ksampler-api.json) is also provided.
+
+Connect P-Image Metal Model, P-Image Metal Text Encode and P-Image Metal Empty Latent to ordinary KSampler. Use Euler, simple, 1–8 steps and CFG 1 for the distilled model. Connect P-Image Metal Decode to SaveImage. At CFG 1 the same text conditioning can serve both inputs. The joint LATENT retains the four audio tokens along with the single video frame throughout sampling. ComfyUI supplies its own noise, so a matching seed does not imply an identical image to the standalone generator.
+
+Use the standard LoraLoaderModelOnly or the native LoRA stack. Adapter shape and alias metadata come from the mapped native checkpoint, without allocating a PyTorch DiT. Ordinary two-matrix adapters are exported per sampling session; unknown or orphan tensors are rejected rather than silently skipped. The worker returns joint x0 predictions and keeps one mapped checkpoint, runtime and a bounded two-entry refined context cache until the sampler exits.
+
+Use native text encode and decode for this experimental path. Other samplers, arbitrary model patches, controls, masks, video and stock CLIP/VAE compatibility are not qualified. The CPU integration test exercises real ComfyUI KSampler with a deterministic fake predictor, and actual Seedreamstyle factors (600 tensors, 200 targets), zero-strength and clone isolation through standard LoRA loading. Full GPU KSampler image qualification is pending.
 
 ## Verification
 

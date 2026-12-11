@@ -6,6 +6,8 @@ use p_image_oss_metal::{
     native_metal::{DenoiseInput, Runtime},
 };
 mod io;
+mod predict;
+pub(super) use predict::serve as predict_server;
 use std::path::Path;
 
 /// Bounded phase observations at completed GPU boundaries. Allocation

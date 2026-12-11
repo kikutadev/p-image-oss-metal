@@ -21,6 +21,7 @@ fn main() -> Result<()> {
             println!("p-image-oss-metal {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
+        Some("lora-targets") => return p_image_oss_metal::lora::targets_command(&args[1..]),
         Some("inspect-lora") => return p_image_oss_metal::lora::command(&args[1..]),
         Some("setup") => return p_image_oss_metal::setup::command(&args[1..]),
         Some("ui") => return web_ui::run(&args[1..]),
@@ -126,6 +127,7 @@ fn main() -> Result<()> {
         _ => {}
     }
     match args.first().map(String::as_str) {
+        Some("predict-server") => render::predict_server(&args),
         Some("resize-latent") => render::resize_latent(&args),
         Some("condition") => render::condition(&args),
         Some("condition-batch") => render::condition_batch(&args),
