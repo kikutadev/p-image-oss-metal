@@ -32,6 +32,10 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: standard CLIPTextEncode socket
+
+Expose the same native text encoder through a narrowly supported CLIP socket and ordinary CLIPTextEncode. Match text model signatures across MODEL and CLIP, support standard paired LoraLoader with zero CLIP strength, and reject unrelated text encoders or unsupported layer changes. Verify ordinary CLIPTextEncode / LoraLoader / KSampler / VAEDecode against existing native conditioning and MODEL-only graphs.
+
 ## Current pass: alternating joint conditioning transport
 
 Extend the two-entry refined text cache to explicit wire references for both contexts. Match the exact BF16 rounding of the native text input, including signed zero, to keep the two LRUs synchronized even when different F32 inputs round to the same BF16. Qualify alternating contexts and eviction against full frames on real Metal; reject invalid references before inference.
