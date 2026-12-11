@@ -61,7 +61,7 @@ Connect P-Image Metal Model, P-Image Metal Text Encode and P-Image Metal Empty L
 
 Use the standard LoraLoaderModelOnly or the native LoRA stack. Adapter shape and alias metadata come from the mapped native checkpoint, without allocating a PyTorch DiT. Ordinary two-matrix adapters are exported per sampling session; unknown or orphan tensors are rejected rather than silently skipped. The worker returns joint x0 predictions and keeps one mapped checkpoint, runtime and a bounded two-entry refined context cache until the sampler exits.
 
-Use native text encode and decode for this experimental path. Other samplers, arbitrary model patches, controls, masks, video and stock CLIP/VAE compatibility are not qualified. The CPU integration test exercises real ComfyUI KSampler with a deterministic fake predictor, and actual Seedreamstyle factors (600 tensors, 200 targets), zero-strength and clone isolation through standard LoRA loading. Full GPU KSampler image qualification is pending.
+Use native text encode and decode for this experimental path. Other samplers, arbitrary model patches, controls, masks, video and stock CLIP/VAE compatibility are not qualified. The CPU integration test exercises real ComfyUI KSampler with a deterministic fake predictor, and actual Seedreamstyle factors (600 tensors, 200 targets), zero-strength and clone isolation through standard LoRA loading. A real Q4 Fast GPU KSampler graph at 128×128, seed 42, two Euler/simple steps and CFG 1 completed SaveImage in 20.90 s. This is a functional smoke test, not full-resolution artistic or speed qualification. Active standard LoRA and zero-image identity remain separate acceptance gates.
 
 ## Verification
 
