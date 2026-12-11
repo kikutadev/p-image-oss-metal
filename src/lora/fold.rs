@@ -48,6 +48,74 @@ pub(super) fn floats(t: safetensors::tensor::TensorView<'_>) -> Result<Vec<f32>>
     Ok(values)
 }
 
+// The scalar finiteness checks in the original loop prevented vectorization.
+// Both conversions are exact bit operations, including ties-to-even rounding.
+fn expand_base(words: &[u16], out: &mut Vec<f32>) {
+    out.resize(words.len(), 0.);
+    #[cfg(target_arch = "aarch64")]
+    let start = unsafe {
+        use std::arch::aarch64::*;
+        let (chunks, tail) = words.as_chunks::<8>();
+        for (i, chunk) in chunks.iter().enumerate() {
+            let w = vld1q_u16(chunk.as_ptr());
+            let dst = out.as_mut_ptr().add(i * 8);
+            vst1q_f32(
+                dst,
+                vreinterpretq_f32_u32(vshll_n_u16::<16>(vget_low_u16(w))),
+            );
+            vst1q_f32(
+                dst.add(4),
+                vreinterpretq_f32_u32(vshll_n_u16::<16>(vget_high_u16(w))),
+            );
+        }
+        words.len() - tail.len()
+    };
+    #[cfg(not(target_arch = "aarch64"))]
+    let start = 0;
+    for (d, &w) in out[start..].iter_mut().zip(&words[start..]) {
+        *d = crate::native_metal::from_bf16(w);
+    }
+}
+fn round_base(out: &[f32], words: &mut [u16]) -> Result<()> {
+    ensure!(out.len() == words.len(), "fold length mismatch");
+    #[cfg(target_arch = "aarch64")]
+    let start = unsafe {
+        use std::arch::aarch64::*;
+        let (chunks, tail) = out.as_chunks::<8>();
+        let mut max_input = vdupq_n_u32(0);
+        let mut max_output = vdupq_n_u16(0);
+        let mask = vdupq_n_u32(0x7fffffff);
+        let one = vdupq_n_u32(1);
+        let bias = vdupq_n_u32(0x7fff);
+        let round = |x: uint32x4_t| {
+            let tie = vandq_u32(vshrq_n_u32::<16>(x), one);
+            vshrn_n_u32::<16>(vaddq_u32(x, vaddq_u32(bias, tie)))
+        };
+        for (i, chunk) in chunks.iter().enumerate() {
+            let a = vreinterpretq_u32_f32(vld1q_f32(chunk.as_ptr()));
+            let b = vreinterpretq_u32_f32(vld1q_f32(chunk.as_ptr().add(4)));
+            max_input = vmaxq_u32(max_input, vmaxq_u32(vandq_u32(a, mask), vandq_u32(b, mask)));
+            let w = vcombine_u16(round(a), round(b));
+            max_output = vmaxq_u16(max_output, vandq_u16(w, vdupq_n_u16(0x7fff)));
+            vst1q_u16(words.as_mut_ptr().add(i * 8), w);
+        }
+        ensure!(
+            vmaxvq_u32(max_input) < 0x7f800000,
+            "nonfinite folded weight"
+        );
+        ensure!(vmaxvq_u16(max_output) < 0x7f80, "BF16 fold overflow");
+        out.len() - tail.len()
+    };
+    #[cfg(not(target_arch = "aarch64"))]
+    let start = 0;
+    for (dst, &x) in words[start..].iter_mut().zip(&out[start..]) {
+        ensure!(x.is_finite(), "nonfinite folded weight");
+        *dst = crate::native_metal::bf16(x);
+        ensure!(*dst & 0x7fff < 0x7f80, "BF16 fold overflow");
+    }
+    Ok(())
+}
+
 pub(super) struct FoldPair {
     pub(super) down: Vec<f32>,
     pub(super) up: Vec<f32>,
@@ -107,15 +175,34 @@ impl Fold {
             first <= self.rows && n <= self.rows - first,
             "fold stripe outside projection"
         );
-        self.scratch.clear();
-        self.scratch
-            .extend(words.iter().map(|&w| crate::native_metal::from_bf16(w)));
+        expand_base(words, &mut self.scratch);
         let out = &mut self.scratch;
         for pair in &self.pairs {
             let up = &pair.up[first * pair.rank..(first + n) * pair.rank];
             sgemm(n, self.cols, pair.rank, pair.scale, up, &pair.down, out)?;
         }
-        for (dst, x) in words.iter_mut().zip(out.iter().copied()) {
+        round_base(out, words)?;
+        Ok(())
+    }
+    #[cfg(test)]
+    pub(super) fn apply_scalar_reference(&mut self, first: usize, words: &mut [u16]) -> Result<()> {
+        let n = words.len() / self.cols;
+        self.scratch.clear();
+        self.scratch
+            .extend(words.iter().map(|&w| crate::native_metal::from_bf16(w)));
+        for pair in &self.pairs {
+            let up = &pair.up[first * pair.rank..(first + n) * pair.rank];
+            sgemm(
+                n,
+                self.cols,
+                pair.rank,
+                pair.scale,
+                up,
+                &pair.down,
+                &mut self.scratch,
+            )?;
+        }
+        for (dst, &x) in words.iter_mut().zip(&self.scratch) {
             ensure!(x.is_finite(), "nonfinite folded weight");
             *dst = crate::native_metal::bf16(x);
             ensure!(*dst & 0x7fff < 0x7f80, "BF16 fold overflow");
@@ -177,4 +264,49 @@ fn sgemm(
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn vector_conversion_matches_scalar_and_rejects_nonfinite() -> Result<()> {
+        use crate::native_metal::{bf16, from_bf16};
+        let words = (0..=u16::MAX)
+            .filter(|w| w & 0x7fff < 0x7f80)
+            .collect::<Vec<_>>();
+        let mut floats = Vec::new();
+        expand_base(&words, &mut floats);
+        assert!(
+            floats
+                .iter()
+                .zip(&words)
+                .all(|(a, &b)| a.to_bits() == from_bf16(b).to_bits())
+        );
+        let mut dst = vec![0; words.len()];
+        round_base(&floats, &mut dst)?;
+        assert_eq!(dst, words);
+        // Test ties, both signs, and a non-vector-aligned tail.
+        let values = (0..257)
+            .map(|i| f32::from_bits(((0x3f00 + i * 3) as u32) << 16 | 0x8000))
+            .collect::<Vec<_>>();
+        let mut dst = vec![0; values.len()];
+        round_base(&values, &mut dst)?;
+        assert_eq!(dst, values.iter().map(|&x| bf16(x)).collect::<Vec<_>>());
+        for bad in [
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+            f32::MAX,
+            -f32::MAX,
+        ] {
+            let mut values = [1.; 9];
+            values[3] = bad;
+            assert!(round_base(&values, &mut [0; 9]).is_err());
+            values[3] = 1.;
+            values[8] = bad;
+            assert!(round_base(&values, &mut [0; 9]).is_err());
+        }
+        Ok(())
+    }
 }

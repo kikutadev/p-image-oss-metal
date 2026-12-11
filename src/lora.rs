@@ -429,6 +429,51 @@ mod tests {
         Ok(())
     }
     #[test]
+    #[ignore = "CPU-only paired scalar/NEON fold benchmark on a real adapter"]
+    fn actual_lora_neon_paired() -> Result<()> {
+        use crate::native_metal::bf16;
+        let path = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_LORA")?);
+        let mut cp = Checkpoint::open(Path::new(&std::env::var("P_IMAGE_TEST_CHECKPOINT")?))?;
+        attach(&mut cp, &[(path, 0.65)])?;
+        let key = "blocks.0.mlp.fc1";
+        let p = &cp.loras[0].pairs[key];
+        let cols = p.cols;
+        let rows = 4096.min(p.rows);
+        let original = (0..rows * cols)
+            .map(|i| bf16(((i % 127) as f32 - 63.) * 0.0005))
+            .collect::<Vec<_>>();
+        let mut fold = Fold::prepare(&cp, key, p.rows, cols)?;
+        let mut results = [Vec::<f64>::new(), Vec::new()];
+        for repeat in 0..3 {
+            let mut outputs = [Vec::new(), Vec::new()];
+            for variant in [repeat % 2, 1 - repeat % 2] {
+                let mut weights = original.clone();
+                let start = std::time::Instant::now();
+                for (i, w) in weights.chunks_mut(64 * cols).enumerate() {
+                    if variant == 0 {
+                        fold.apply_scalar_reference(i * 64, w)?;
+                    } else {
+                        fold.apply(i * 64, w)?;
+                    }
+                }
+                results[variant].push(start.elapsed().as_secs_f64());
+                outputs[variant] = weights;
+            }
+            assert_eq!(outputs[0], outputs[1], "paired BF16 mismatch");
+        }
+        for times in &mut results {
+            times.sort_by(f64::total_cmp);
+        }
+        eprintln!(
+            "paired scalar / NEON medians: {:.6} / {:.6} s; {} exact words per repeat; rank {}",
+            results[0][1],
+            results[1][1],
+            rows * cols,
+            p.rank
+        );
+        Ok(())
+    }
+    #[test]
     fn qkv_permutation_is_bijective() {
         let rows = 3 * 56 * 128;
         let p = (0..rows)
