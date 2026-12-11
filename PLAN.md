@@ -32,6 +32,10 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: layer-major native VAE batch
+
+Decode independent same-geometry images in one native process, sharing layer preparation across each bounded image group instead of repeating all 36 layer loads. Preserve per-image tile batch shapes and stitching, use at most two megapixels per group (or one larger image), and compare real batch RGB against independent old decodes. Make the ordinary VAE socket use this path; no claim of arbitrary VAE encode support.
+
 ## Current pass: standard VAE socket and ready-to-use workflows
 
 Expose the existing native single-frame decoder through the standard VAE socket without implementing a second decoder or claiming encode support. Qualify standard VAEDecode against the existing native decode path using identical sampler inputs. Ship a standard advanced split graph and batch settings. Completed: real 128×128 standard VAEDecode matched dedicated decode RGB exactly; CPU socket test confirms decode-only contract. Editor/API split examples added.
