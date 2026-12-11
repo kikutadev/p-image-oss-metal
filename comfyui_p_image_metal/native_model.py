@@ -100,11 +100,15 @@ def load_model(preset,models,loras):
         check_patcher(current)
         if denoise_mask is not None:
             raise ValueError("P-Image masks are not supported")
-        if getattr(getattr(sampler,"sampler_function",None),"__name__","")!="sample_euler":
-            raise ValueError("Use Euler with the simple scheduler for native P-Image")
+        from comfy.k_diffusion import sampling
+        supported=(sampling.sample_euler,sampling.sample_heun,sampling.sample_dpmpp_2m)
+        if getattr(sampler,"sampler_function",None) not in supported:
+            raise ValueError("Use Euler, Heun or DPM++ 2M with native P-Image")
+        if getattr(sampler,"extra_options",{}) or getattr(sampler,"inpaint_options",{}):
+            raise ValueError("Custom sampler options are not supported by native P-Image")
         levels=sigmas.detach().cpu().float().tolist()
         if not 2<=len(levels)<=9 or not 0<=levels[-1]<1 or any(not math.isfinite(v) or v<=0 or v>1 for v in levels[:-1]) or any(a<=b for a,b in zip(levels,levels[1:])):
-            raise ValueError("P-Image requires 1–8 strictly descending Euler steps, ending at zero or a lower positive sigma")
+            raise ValueError("P-Image requires 1–8 strictly descending sampler steps, ending at zero or a lower positive sigma")
         if latent_shapes is None or len(latent_shapes)!=2:
             raise ValueError("Expected joint image/audio LATENT")
         v,a=latent_shapes

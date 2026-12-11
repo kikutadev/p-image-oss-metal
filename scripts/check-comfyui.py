@@ -29,6 +29,7 @@ def main():
     p.add_argument("--registration-only",action="store_true")
     p.add_argument("--ksampler",action="store_true")
     p.add_argument("--steps",type=int,default=8)
+    p.add_argument("--sampler",choices=("euler","heun","dpmpp_2m"),default="euler")
     p.add_argument("--standard-lora",action="store_true")
     p.add_argument("--stock-clip",action="store_true",help="Use standard CLIPTextEncode and paired LoraLoader with native text socket")
     p.add_argument("--stock-decode",action="store_true",help="Use ordinary VAEDecode with native decode-only VAE")
@@ -77,7 +78,7 @@ def main():
                     g["1"]["inputs"].update(model_dir=str(models),preset=a.preset)
                     g["6"]["inputs"]["model_dir"]=str(models)
                     g["4"]["inputs"].update(width=a.width,height=a.height,batch_size=a.count)
-                    g["5"]["inputs"].update(seed=a.seed,steps=a.steps)
+                    g["5"]["inputs"].update(seed=a.seed,steps=a.steps,sampler_name=a.sampler)
                     if a.prompt_file:g["3"]["inputs"]["prompt"]=a.prompt_file.read_text()
                     first=7
                 else:

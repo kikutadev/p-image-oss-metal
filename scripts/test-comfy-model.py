@@ -80,7 +80,22 @@ with patch.object(n,"Predictor",Fake):
     assert [tuple(x.shape) for x in stock_empty["samples"].unbind()]==[(1,24,1,12,8),(1,32,2,2)]
     assert model.model.active is None
     print("PASS joint batch, split/resume trajectory on both streams")
-    try:nodes.common_ksampler(model,42,2,1.0,"heun","simple",ctx,ctx,latent)
+    # Constant x0 is an analytic solution for both image and audio:
+    # x(sigma) = sigma * x(1) + (1-sigma) * x0.
+    for sampler,expected_calls in [("heun",5),("dpmpp_2m",3)]:
+        calls.clear()
+        result=nodes.common_ksampler(model,42,3,1.0,sampler,"simple",ctx,ctx,latent)[0]
+        assert len(calls)==expected_calls,(sampler,calls)
+        first_v,first_a,_=calls[0]
+        for v,a,sigma in calls:
+            torch.testing.assert_close(v,sigma*first_v+(1-sigma)*.25,rtol=1e-5,atol=1e-6)
+            torch.testing.assert_close(a,sigma*first_a+(1-sigma)*.75,rtol=1e-5,atol=1e-6)
+        video,audio=result["samples"].unbind()
+        torch.testing.assert_close(video,torch.full_like(video,.25))
+        torch.testing.assert_close(audio,torch.full_like(audio,.75))
+        assert model.model.active is None
+        print("PASS",sampler,expected_calls,"joint evaluations and analytic trajectory")
+    try:nodes.common_ksampler(model,42,2,1.0,"euler_ancestral","simple",ctx,ctx,latent)
     except ValueError as e:assert "Euler" in str(e)
     else:raise AssertionError("Unsupported sampler was accepted")
 print("PASS: layout, real KSampler schedule, joint audio trajectory, output, cleanup, sampler rejection")
