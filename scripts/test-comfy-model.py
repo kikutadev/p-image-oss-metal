@@ -44,7 +44,7 @@ with patch.object(n,"Predictor",Fake):
     latent=n.empty_latent(128,192)
     result=nodes.common_ksampler(model,42,2,1.0,"euler","simple",ctx,ctx,latent)[0]
     assert len(calls)==2,calls
-    assert abs(calls[0][2]-1.)<1e-7 and abs(calls[1][2]-n.SIGMAS[4])<1e-6
+    assert abs(calls[0][2]-1.)<1e-7 and abs(calls[1][2]-float(model.model.model_sampling.sigmas[-5]))<1e-6
     # Audio is updated and carried across Euler steps, not silently regenerated.
     sigma=calls[1][2]
     torch.testing.assert_close(calls[1][1],sigma*calls[0][1]+(1-sigma)*0.75)
@@ -102,3 +102,33 @@ if file.is_file():
     print("PASS: actual rank-16 standard loader, 600 tensors exact, zero/clone isolation, native preflight and cleanup")
 else:
     print("SKIP: local real community LoRA fixture not installed")
+
+
+# High-rank publisher adapter includes both core and token-refiner projections.
+# CPU-only exact conversion check; do not recommend applying this already-merged
+# adapter a second time for art.
+file=root/"models/lora-publisher/loras/p-image-oss_lora_bf16.safetensors"
+if file.is_file():
+    import gc
+    for key in ("weights","exported","active","zero","clone","groups"):
+        globals().pop(key,None)
+    gc.collect()
+    from safetensors import safe_open
+    weights=load_file(str(file))
+    active,_=sd.load_lora_for_models(model,None,weights,0.5,0.)
+    groups=active.get_attachment(adapters.KEY)
+    assert len(groups)==1 and len(groups[0][2])==624
+    with adapters.effective_loras(active) as loras:
+        checkpoint=Path(model.model.native_source[0])/"dit-q4"
+        proc=subprocess.run([str(n.client.binary()),"inspect-lora",str(checkpoint),loras[0][0]],
+                            capture_output=True,check=True)
+        report=json.loads(proc.stdout)
+        assert report["targets"]==208 and report["refiner_targets"]==8 and report["ranks"]==[128,384],report
+        with safe_open(loras[0][0],framework="pt",device="cpu") as exported:
+            for key,value in weights.items():
+                stem=key.removesuffix(".alpha") if key.endswith(".alpha") else key.rsplit(".",2)[0]
+                suffix=".alpha" if key.endswith(".alpha") else (".lora_down.weight" if key.endswith(".lora_A.weight") else ".lora_up.weight")
+                assert torch.equal(exported.get_tensor(model.model.p_image_native_aliases[stem]+suffix),value),key
+    print("PASS: publisher rank-128/384, 624 exact tensors, 208 targets including 8 refiner")
+else:
+    print("SKIP: local publisher adapter not installed")

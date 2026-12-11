@@ -21,6 +21,9 @@ class PImageMetalGenerate:
     CATEGORY="P-Image-OSS Metal"
     FUNCTION="generate"
     RETURN_TYPES=("IMAGE",)
+    @classmethod
+    def IS_CHANGED(cls,preset,model_dir,**kwargs):
+        return client.model_signatures(model_dir,preset,text=True,vae=True)
     def generate(self,prompt,preset,width,height,seed,batch_count,model_dir,loras=()):
         client.validate(prompt,preset,width,height,seed,batch_count)
         model_management.unload_all_models()
@@ -42,8 +45,7 @@ class PImageMetalLoRA:
     @classmethod
     def IS_CHANGED(cls,lora_name,strength,previous=()):
         path=Path(folder_paths.get_full_path_or_raise("loras",lora_name))
-        stat=path.stat()
-        return (str(path),stat.st_size,stat.st_mtime_ns,strength,previous)
+        return client.file_signature(path)
     def load(self,lora_name,strength,previous=()):
         if not math.isfinite(strength) or len(previous)>=8:
             raise ValueError("Invalid LoRA strength or stack length")
@@ -61,6 +63,9 @@ class PImageMetalModel:
     CATEGORY="P-Image-OSS Metal"
     FUNCTION="load"
     RETURN_TYPES=("MODEL",)
+    @classmethod
+    def IS_CHANGED(cls,preset,model_dir,**kwargs):
+        return client.model_signatures(model_dir,preset,text=True)
     def load(self,preset,model_dir,loras=()):
         from .native_model import load_model
         return (load_model(preset,model_dir,loras),)
@@ -95,6 +100,9 @@ class PImageMetalDecode:
     CATEGORY="P-Image-OSS Metal"
     FUNCTION="decode"
     RETURN_TYPES=("IMAGE",)
+    @classmethod
+    def IS_CHANGED(cls,model_dir,**kwargs):
+        return client.model_signatures(model_dir,vae=True)
     def decode(self,samples,model_dir):
         from .native_model import decode
         model_management.unload_all_models()

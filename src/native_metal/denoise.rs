@@ -222,6 +222,68 @@ struct Head {
     w: Buffer,
     b: Buffer,
 }
+// One fixed-geometry workspace; only the owning session can reuse it.
+// Every new trajectory overwrites both latent streams and every text row.
+struct DenoiseWorkspace {
+    h: u32,
+    w: u32,
+    nt: usize,
+    b: block::CoreBlock,
+    vp: Head,
+    ap: Head,
+    vo: Head,
+    ao: Head,
+    norm: Buffer,
+    final_hidden: Buffer,
+    video: Buffer,
+    audio: Buffer,
+    spare: Option<block::SpareCoreWeights>,
+    packed: Option<block::PackedCoreWeights>,
+    resident: Vec<block::SpareCoreWeights>,
+    streaming: Option<block::SpareCoreWeights>,
+    used: bool,
+}
+
+/// External sampler evaluations share a fixed Runtime and checkpoint.
+/// Changing geometry or failing an evaluation discards all scratch state.
+pub struct DenoiseSession<'a> {
+    gpu: &'a Runtime,
+    cp: &'a Checkpoint,
+    workspace: Option<DenoiseWorkspace>,
+    reused: usize,
+}
+impl<'a> DenoiseSession<'a> {
+    pub fn new(gpu: &'a Runtime, cp: &'a Checkpoint) -> Self {
+        Self {
+            gpu,
+            cp,
+            workspace: None,
+            reused: 0,
+        }
+    }
+    pub fn reused_evaluations(&self) -> usize {
+        self.reused
+    }
+    pub fn predict(&mut self, input: DenoiseInput<'_>) -> Result<DenoiseResult> {
+        ensure!(
+            input.resident_blocks == 0 && input.sigmas.len() == 2,
+            "expected single-step streamed prediction"
+        );
+        let reused = self.workspace.as_ref().is_some_and(|v| {
+            v.h == input.height && v.w == input.width && v.nt * H == input.text.len()
+        });
+        let result =
+            self.gpu
+                .denoise_with_workspace(self.cp, input, &mut self.workspace, |_, _, _, _| {});
+        if result.is_err() {
+            self.workspace = None;
+        } else if reused {
+            self.reused += 1;
+        }
+        result
+    }
+}
+
 impl Runtime {
     fn head(&self, cp: &Checkpoint, name: &str, n: usize, k: usize) -> Result<Head> {
         let w = cp.view(&format!("{name}.weight"))?;
@@ -336,6 +398,114 @@ impl Runtime {
         &self,
         cp: &Checkpoint,
         input: DenoiseInput<'_>,
+        on_step: impl FnMut(usize, f64, &Buffer, &Buffer),
+    ) -> Result<DenoiseResult> {
+        self.denoise_with_workspace(cp, input, &mut None, on_step)
+    }
+
+    fn prepare_workspace(
+        &self,
+        cp: &Checkpoint,
+        input: &DenoiseInput<'_>,
+        embedding: &[f32; 16],
+    ) -> Result<DenoiseWorkspace> {
+        let (h, w) = (input.height, input.width);
+        let nt = input.text.len() / H;
+        let nv = (h * w / 4) as usize;
+        let tokens = (nt + 4 + nv) as u32;
+        let fully_resident = input.resident_blocks == cp.block_count();
+        let (rows, cos, sin) = rotary(nt, h, w);
+        let mods = modulation(cp, 0, embedding)?;
+        let empty = vec![0u16; tokens as usize * H];
+        let mut b = self.core_block_render(
+            cp,
+            BlockInput {
+                tokens,
+                x: &empty,
+                rows: &rows,
+                cos: &cos,
+                sin: &sin,
+                modulation: std::array::from_fn(|i| mods[i].as_slice()),
+            },
+        )?;
+        drop(empty);
+        let vp = self.head(cp, "video_patch_proj", H, 96)?;
+        let ap = self.head(cp, "audio_patch_proj", H, 32)?;
+        let vo = self.head(cp, "final_layer.video_out", 96, H)?;
+        let ao = self.head(cp, "final_layer.audio_out", 32, H)?;
+        let norm = cp.view("final_layer.norm.weight")?;
+        ensure!(
+            norm.dtype() == ST::BF16 && norm.shape() == [H],
+            "invalid final norm"
+        );
+        let norm = self.upload(norm.data())?;
+        let final_hidden = self.buffer((nv + 4) * H * 4)?;
+        let video = self.upload(fbytes(input.video))?;
+        let audio = self.upload(fbytes(input.audio))?;
+        // CPU-prepared weights use a spare dense set; optional GPU Q4 prefetch
+        // reads into separate packed staging, then expands on the GPU.
+        let spare = if !fully_resident
+            && b.uses_cpu_weights()
+            && (!cp.has_loras() || self.q4_cpu || cp.format == Format::PublisherBf16)
+        {
+            Some(self.spare_cpu_weights(&b)?)
+        } else {
+            None
+        };
+        let use_q4_prefetch = if !cp.has_loras()
+            && !fully_resident
+            && !b.uses_cpu_weights()
+            && cp.format == (Format::AffineQ4 { group: 64 })
+        {
+            match std::env::var("P_IMAGE_Q4_PREFETCH") {
+                Ok(v) if v == "1" => true,
+                Ok(v) if v == "0" => false,
+                Ok(_) => anyhow::bail!("P_IMAGE_Q4_PREFETCH must be 0 or 1"),
+                Err(std::env::VarError::NotPresent) => {
+                    self.device_name() == "Apple M1 Max" && tokens >= 2048
+                }
+                Err(e) => return Err(e.into()),
+            }
+        } else {
+            false
+        };
+        let packed = if use_q4_prefetch {
+            Some(self.packed_core_weights(&b)?)
+        } else {
+            None
+        };
+        if input.resident_blocks > 0 {
+            self.reserve_cached_workspace(&mut b)?;
+        }
+        let resident = self.cache_core_weights(cp, &b, input.resident_blocks, cp.block_count())?;
+        let streaming =
+            (!resident.is_empty() && !fully_resident).then(|| self.retain_streaming_weights(&b));
+        Ok(DenoiseWorkspace {
+            h,
+            w,
+            nt,
+            b,
+            vp,
+            ap,
+            vo,
+            ao,
+            norm,
+            final_hidden,
+            video,
+            audio,
+            spare,
+            packed,
+            resident,
+            streaming,
+            used: false,
+        })
+    }
+
+    fn denoise_with_workspace(
+        &self,
+        cp: &Checkpoint,
+        input: DenoiseInput<'_>,
+        workspace: &mut Option<DenoiseWorkspace>,
         mut on_step: impl FnMut(usize, f64, &Buffer, &Buffer),
     ) -> Result<DenoiseResult> {
         ensure!(
@@ -382,75 +552,53 @@ impl Runtime {
             input.resident_blocks == 0 || input.sigmas.len() > 2,
             "resident weights require multiple steps"
         );
-        let fully_resident = input.resident_blocks == cp.block_count();
         let start = Instant::now();
-        let (rows, cos, sin) = rotary(nt, h, w);
         let temb = time_embedding(cp, input.sigmas)?;
-        let mods = modulation(cp, 0, &temb[0])?;
-        let empty = vec![0u16; tokens as usize * H];
-        let mut b = self.core_block_render(
-            cp,
-            BlockInput {
-                tokens,
-                x: &empty,
-                rows: &rows,
-                cos: &cos,
-                sin: &sin,
-                modulation: std::array::from_fn(|i| mods[i].as_slice()),
-            },
-        )?;
-        drop(empty);
-        let vp = self.head(cp, "video_patch_proj", H, 96)?;
-        let ap = self.head(cp, "audio_patch_proj", H, 32)?;
-        let vo = self.head(cp, "final_layer.video_out", 96, H)?;
-        let ao = self.head(cp, "final_layer.audio_out", 32, H)?;
-        let norm = cp.view("final_layer.norm.weight")?;
-        ensure!(
-            norm.dtype() == ST::BF16 && norm.shape() == [H],
-            "invalid final norm"
-        );
-        let norm = self.upload(norm.data())?;
-        let final_hidden = self.buffer((nv + 4) * H * 4)?;
-        let video = self.upload(fbytes(input.video))?;
-        let audio = self.upload(fbytes(input.audio))?;
-        // CPU-prepared weights use a spare dense set; optional GPU Q4 prefetch
-        // reads into separate packed staging, then expands on the GPU.
-        let mut spare = if !fully_resident
-            && b.uses_cpu_weights()
-            && (!cp.has_loras() || self.q4_cpu || cp.format == Format::PublisherBf16)
+        if workspace
+            .as_ref()
+            .is_some_and(|v| v.h != h || v.w != w || v.nt != nt)
         {
-            Some(self.spare_cpu_weights(&b)?)
-        } else {
-            None
-        };
-        let use_q4_prefetch = if !cp.has_loras()
-            && !fully_resident
-            && !b.uses_cpu_weights()
-            && cp.format == (Format::AffineQ4 { group: 64 })
-        {
-            match std::env::var("P_IMAGE_Q4_PREFETCH") {
-                Ok(v) if v == "1" => true,
-                Ok(v) if v == "0" => false,
-                Ok(_) => anyhow::bail!("P_IMAGE_Q4_PREFETCH must be 0 or 1"),
-                Err(std::env::VarError::NotPresent) => {
-                    self.device_name() == "Apple M1 Max" && tokens >= 2048
-                }
-                Err(e) => return Err(e.into()),
-            }
-        } else {
-            false
-        };
-        let mut packed = if use_q4_prefetch {
-            Some(self.packed_core_weights(&b)?)
-        } else {
-            None
-        };
-        if input.resident_blocks > 0 {
-            self.reserve_cached_workspace(&mut b)?;
+            *workspace = None;
         }
-        let resident = self.cache_core_weights(cp, &b, input.resident_blocks, cp.block_count())?;
-        let mut streaming =
-            (!resident.is_empty() && !fully_resident).then(|| self.retain_streaming_weights(&b));
+        if workspace.is_none() {
+            *workspace = Some(self.prepare_workspace(cp, &input, &temb[0])?);
+        }
+        let work = workspace.as_mut().unwrap();
+        let restart = work.used;
+        if restart {
+            // The previous synchronous dispatch has finished. No in-flight GPU
+            // commands may reference these exclusively owned shared buffers.
+            for (dest, src) in [(&work.video, input.video), (&work.audio, input.audio)] {
+                ensure!(
+                    dest.length() as usize == src.len() * 4,
+                    "latent buffer shape changed"
+                );
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        src.as_ptr(),
+                        dest.contents().cast::<f32>(),
+                        src.len(),
+                    );
+                }
+            }
+        }
+        work.used = true;
+        let DenoiseWorkspace {
+            b,
+            vp,
+            ap,
+            vo,
+            ao,
+            norm,
+            final_hidden,
+            video,
+            audio,
+            spare,
+            packed,
+            resident,
+            streaming,
+            ..
+        } = work;
         let mut cache = MiddleCache::from_env(
             self,
             cp.format,
@@ -464,20 +612,12 @@ impl Runtime {
         let mut steps_seconds = Vec::new();
         for (step, embedding) in temb.iter().enumerate() {
             let start = Instant::now();
-            if step > 0 {
+            if step > 0 || restart {
                 let mods = modulation(cp, 0, embedding)?;
                 if let Some(first) = resident.first() {
-                    self.select_cached_core(
-                        &mut b,
-                        first,
-                        std::array::from_fn(|i| mods[i].as_slice()),
-                    )?;
+                    self.select_cached_core(b, first, std::array::from_fn(|i| mods[i].as_slice()))?;
                 } else {
-                    self.restart_core_block(
-                        cp,
-                        &mut b,
-                        std::array::from_fn(|i| mods[i].as_slice()),
-                    )?;
+                    self.restart_core_block(cp, b, std::array::from_fn(|i| mods[i].as_slice()))?;
                 }
             }
             // Copy immutable text once per step into the exclusively owned
@@ -491,8 +631,8 @@ impl Runtime {
             }
             self.submit(|cb| {
                 for (sample, head, m, n, k) in [
-                    (&audio, &ap, 4, 32, nt as u32),
-                    (&video, &vp, nv as u32, 96, nt as u32 + 4),
+                    (&*audio, &*ap, 4, 32, nt as u32),
+                    (&*video, &*vp, nv as u32, 96, nt as u32 + 4),
                 ] {
                     Self::encode(
                         cb,
@@ -511,7 +651,7 @@ impl Runtime {
                 let reuse = step == c.reuse_step;
                 let used = self.run_residual_step(
                     cp,
-                    &mut b,
+                    b,
                     spare.as_mut().context("missing streamed weight spare")?,
                     embedding,
                     c,
@@ -534,16 +674,7 @@ impl Runtime {
                     );
                 }
             } else {
-                self.run_denoise_layers(
-                    cp,
-                    &mut b,
-                    &resident,
-                    &mut streaming,
-                    &mut spare,
-                    &mut packed,
-                    embedding,
-                    50,
-                )?;
+                self.run_denoise_layers(cp, b, resident, streaming, spare, packed, embedding, 50)?;
                 evaluated_layers += 50;
             }
             let m = timestep_project(cp, "final_layer.adaln_proj.linear", 2 * H, embedding)?;
@@ -555,7 +686,7 @@ impl Runtime {
                 Self::encode(
                     cb,
                     &self.denoiser.norm,
-                    &[&b.output, &norm, &m, &final_hidden],
+                    &[&b.output, norm, &m, final_hidden],
                     Shape {
                         m: (nv + 4) as u32,
                         n: H as u32,
@@ -565,12 +696,12 @@ impl Runtime {
                     128,
                 );
                 for (sample, head, m, n, k) in
-                    [(&audio, &ao, 4, 32, 0), (&video, &vo, nv as u32, 96, 4)]
+                    [(&*audio, &*ao, 4, 32, 0), (&*video, &*vo, nv as u32, 96, 4)]
                 {
                     Self::encode(
                         cb,
                         &self.denoiser.euler,
-                        &[&final_hidden, &head.w, &head.b, &factors, sample],
+                        &[final_hidden, &head.w, &head.b, &factors, sample],
                         Shape { m, n, k },
                         groups((m * n).div_ceil(4)),
                         128,
@@ -579,10 +710,10 @@ impl Runtime {
             })?;
             let seconds = start.elapsed().as_secs_f64();
             steps_seconds.push(seconds);
-            on_step(step + 1, seconds, &video, &audio);
+            on_step(step + 1, seconds, video, audio);
         }
-        let video = read_floats(&video);
-        let audio = read_floats(&audio);
+        let video = read_floats(video);
+        let audio = read_floats(audio);
         ensure!(
             video.iter().chain(&audio).all(|x| x.is_finite()),
             "nonfinite denoise result"

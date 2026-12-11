@@ -224,7 +224,10 @@ pub fn targets_command(args: &[String]) -> Result<()> {
         targets.len() == 208 && cp.block_count() == 50,
         "unsupported P-Image projection layout"
     );
-    println!("{}", serde_json::json!({"targets":targets,"aliases":names}));
+    println!(
+        "{}",
+        serde_json::json!({"targets":targets,"aliases":names,"sigmas":crate::native_metal::SIGMAS})
+    );
     Ok(())
 }
 

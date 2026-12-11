@@ -98,6 +98,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
         // At most two distinct raw contexts (positive/negative). Exact bit
         // comparison avoids accidental cache hits; the model/LoRAs are fixed.
         let mut cache: Vec<(Vec<u16>, Vec<u16>)> = Vec::new();
+        let mut session = p_image_oss_metal::native_metal::DenoiseSession::new(&gpu, &cp);
         output.write_all(b"ready\n")?;
         output.flush()?;
         loop {
@@ -118,6 +119,11 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
                 .into_iter()
                 .map(p_image_oss_metal::native_metal::bf16)
                 .collect::<Vec<_>>();
+            ensure!(
+                ctx.iter()
+                    .all(|&v| p_image_oss_metal::native_metal::from_bf16(v).is_finite()),
+                "context outside BF16 range"
+            );
             objc::rc::autoreleasepool(|| -> Result<()> {
                 let i = if let Some(i) = cache.iter().position(|(raw, _)| raw == &ctx) {
                     i
@@ -129,25 +135,26 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
                     cache.push((ctx, refined));
                     cache.len() - 1
                 };
-                let result = gpu.denoise_text(
-                    &cp,
-                    DenoiseInput {
-                        text: &cache[i].1,
-                        video: &video,
-                        audio: &audio,
-                        height: h.height / 16,
-                        width: h.width / 16,
-                        resident_blocks: 0,
-                        sigmas: &[h.sigma, 0.],
-                    },
-                    |_, _| {},
-                )?;
+                let result = session.predict(DenoiseInput {
+                    text: &cache[i].1,
+                    video: &video,
+                    audio: &audio,
+                    height: h.height / 16,
+                    width: h.width / 16,
+                    resident_blocks: 0,
+                    sigmas: &[h.sigma, 0.],
+                })?;
                 write_f32(&mut output, &result.video)?;
                 write_f32(&mut output, &result.audio)?;
                 output.flush()?;
                 Ok(())
             })?;
         }
+        eprintln!(
+            "reused predictor workspaces: {}",
+            session.reused_evaluations()
+        );
+        drop(session);
         report_allocation(&gpu, None);
         Ok(())
     })

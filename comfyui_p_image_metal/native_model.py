@@ -12,7 +12,6 @@ from comfy.patcher_extension import WrappersMP
 from . import client,adapters
 from .predictor import Predictor,patch_video,f32
 
-SIGMAS=(1.,0.984753,0.967905,0.951688,0.925372,0.881923,0.810083,0.528718)
 KEY="p_image_metal"
 
 
@@ -21,11 +20,11 @@ class NativeDiffusion(torch.nn.Module):
 
 
 class NativeModel(model_base.BaseModel):
-    def __init__(self,config,source):
+    def __init__(self,config,source,sigmas):
         super().__init__(config,model_base.ModelType.FLOW,device=torch.device("cpu"))
         self.diffusion_model=NativeDiffusion()
         self.native_source=source
-        self.model_sampling.sigmas=torch.tensor(SIGMAS[::-1],dtype=torch.float32)
+        self.model_sampling.sigmas=torch.tensor(sigmas[-2::-1],dtype=torch.float32)
         self.active=None
 
     def extra_conds(self,**kwargs):
@@ -85,8 +84,8 @@ def load_model(preset,models,loras):
     cfg=supported_models.MiniMaxH3({"image_model":"minimax_h3","disable_unet_model_creation":True})
     cfg.sampling_settings={"shift":1.0,"multiplier":1000}
     cfg.set_inference_dtype(torch.float32,None,device=torch.device("cpu"))
-    model=NativeModel(cfg,source)
     data=adapters.load_targets(root,preset)
+    model=NativeModel(cfg,source,data["sigmas"])
     model.p_image_native_targets=data["targets"]
     model.p_image_native_aliases=data["aliases"]
     adapters.install_keys()

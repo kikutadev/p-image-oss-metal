@@ -18,13 +18,15 @@ KEY="p_image_metal_lora_groups"
 
 def load_targets(root,preset):
     root=Path(root)
-    checkpoint=(root/"source/comfy/diffusion_models/p-image-oss_bf16.safetensors"
-                if preset=="bf16" else root/"dit-q4")
+    checkpoint=client.checkpoint_path(root,preset)
     result=subprocess.run([str(client.binary()),"lora-targets",str(checkpoint)],
                           capture_output=True,env=client.child_env(),check=False)
     if result.returncode:
         raise RuntimeError("P-Image model validation failed: "+result.stderr.decode(errors="replace")[-4096:])
     data=json.loads(result.stdout)
+    sigmas=data.get("sigmas",[])
+    if len(sigmas)!=9 or sigmas[0]!=1 or sigmas[-1]!=0 or any(not math.isfinite(s) for s in sigmas) or any(a<=b for a,b in zip(sigmas,sigmas[1:])):
+        raise ValueError("Invalid native P-Image schedule; rebuild the Rust binary")
     if len(data["targets"])!=208 or not data["aliases"]:
         raise ValueError("Unsupported native P-Image projection layout")
     return data

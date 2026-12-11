@@ -27,6 +27,45 @@ def model_dir(value):
     return Path(value.strip() or os.environ.get("P_IMAGE_MODEL_DIR") or
                 Path.home() / "Library/Application Support/P-Image-OSS-Metal/models").expanduser().resolve()
 
+def file_signature(path):
+    path=Path(path).resolve(strict=True)
+    stat=path.stat()
+    return str(path),stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns
+
+
+def checkpoint_path(root,preset):
+    root=Path(root)
+    if preset not in PRESETS:raise ValueError("Unsupported P-Image preset")
+    return root/"source/comfy/diffusion_models/p-image-oss_bf16.safetensors" if preset=="bf16" else root/"dit-q4"
+
+
+def model_signatures(models,preset=None,*,text=False,vae=False):
+    """Stat exactly the files each graph consumes, including indexed shards."""
+    root=model_dir(models)
+    paths=[binary()]
+    if preset is not None:
+        checkpoint=checkpoint_path(root,preset)
+        if preset=="bf16":
+            paths.append(checkpoint)
+        else:
+            index=checkpoint/"model.safetensors.index.json"
+            shards=set(json.loads(index.read_text())["weight_map"].values())
+            if not shards or any(Path(name).name!=name or not name.endswith(".safetensors") for name in shards):
+                raise ValueError("Invalid P-Image Q4 shard index")
+            paths.extend((checkpoint/"config.json",checkpoint/"quant_config.json",index))
+            paths.extend(checkpoint/name for name in sorted(shards))
+    components=root/"source/diffusers"
+    if text:
+        paths.extend(components/name for name in (
+            "tokenizer/tokenizer.json","text_encoder/config.json",
+            "text_encoder/model.safetensors.index.json",
+            "text_encoder/model-00001-of-00002.safetensors","text_encoder/model-00002-of-00002.safetensors",
+            "text_connector/config.json","text_connector/diffusion_pytorch_model.safetensors"))
+    if vae:
+        paths.extend(components/name for name in ("vae/config.json","vae/diffusion_pytorch_model.safetensors"))
+    return tuple(file_signature(path) for path in paths)
+
+
 def validate(prompt, preset, width, height, seed, count):
     if not prompt.strip() or len(prompt.encode("utf-8")) > 16384:
         raise ValueError("Enter a prompt up to 16 KiB")

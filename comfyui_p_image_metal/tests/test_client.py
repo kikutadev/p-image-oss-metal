@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -27,6 +29,22 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(client.model_dir(""),Path("/tmp/models").resolve())
             self.assertEqual(client.model_dir("/tmp/other"),Path("/tmp/other").resolve())
             self.assertNotIn("P_IMAGE_RESIDENT_BLOCKS",client.child_env())
+    def test_sharded_model_cache_signature(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);exe=root/"binary";exe.write_bytes(b"x")
+            cp=root/"dit-q4";cp.mkdir()
+            for name in ("config.json","quant_config.json","a.safetensors","b.safetensors"):
+                (cp/name).write_bytes(b"x")
+            index=cp/"model.safetensors.index.json"
+            index.write_text(json.dumps({"weight_map":{"a":"a.safetensors","b":"b.safetensors","c":"a.safetensors"}}))
+            with patch.object(client,"binary",return_value=exe):
+                before=client.model_signatures(str(root),"q4-fast")
+                self.assertEqual(len(before),6)
+                file=cp/"b.safetensors";temp=cp/"replace"
+                temp.write_bytes(b"y");os.utime(temp,ns=(before[-1][2],before[-1][2]));temp.replace(file)
+                self.assertNotEqual(before,client.model_signatures(str(root),"q4-fast"))
+                index.write_text(json.dumps({"weight_map":{"x":"../outside.safetensors"}}))
+                with self.assertRaises(ValueError):client.model_signatures(str(root),"q4-fast")
     def test_progress_and_error(self):
         with tempfile.TemporaryDirectory() as d:
             log=Path(d)/"log";events=[]
