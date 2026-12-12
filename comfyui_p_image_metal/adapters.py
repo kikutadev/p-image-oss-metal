@@ -166,19 +166,6 @@ class NativePatcher(model_patcher.ModelPatcher):
 
 
 def export_tensors(tensors):
-    """Borrow independent contiguous CPU factors; copy only aliased storage."""
-    packed={};seen=set()
-    for key,value in tensors.items():
-        tensor=value.detach().cpu().contiguous()
-        storage=tensor.untyped_storage().data_ptr()
-        if storage in seen:
-            tensor=tensor.clone()
-        seen.add(storage)
-        packed[key]=tensor
-    return packed
-
-
-def export_tensors(tensors):
     """Borrow independent contiguous CPU factors, copying shared storage only."""
     result={};seen=set()
     for name,value in tensors.items():
