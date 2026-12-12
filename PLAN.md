@@ -32,6 +32,10 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: real direct-checkout graph qualification
+
+Use the repository root entrypoint in the isolated Comfy server and qualify ordinary MODEL/CLIP/VAE/LoRA graph execution. Test the publisher's mixed-rank adapter separately from community Seedreamstyle. Keep Stock read-only and artwork local.
+
 ## Current pass: native source identity and shared factor export
 
 Check actual checkpoint/shard, executable, text and explicit adapter file identities before sampling or text conditioning. Avoid stale model and text combinations. Borrow independent CPU LoRA factors during export and copy aliased storage only, as in sibling engines. Actual Comfy integration tests passed with stale MODEL rejection, aliased-factor export, independent storage borrowing and exact real Seedreamstyle/publisher adapter factors (600 + 624 tensors); six client tests passed. No new GPU graph timing claim.
