@@ -178,6 +178,18 @@ def export_tensors(tensors):
     return packed
 
 
+def export_tensors(tensors):
+    """Borrow independent contiguous CPU factors, copying shared storage only."""
+    result={};seen=set()
+    for name,value in tensors.items():
+        tensor=value.detach().cpu().contiguous()
+        ptr=tensor.untyped_storage().data_ptr()
+        if ptr in seen:tensor=tensor.clone()
+        seen.add(tensor.untyped_storage().data_ptr())
+        result[name]=tensor
+    return result
+
+
 @contextlib.contextmanager
 def effective_loras(patcher):
     loras=patcher.model.native_source[2]
@@ -189,6 +201,6 @@ def effective_loras(patcher):
         extra=[]
         for i,(_,strength,tensors) in enumerate(groups):
             path=Path(d)/f"{i}.safetensors"
-            save_file({k:v.detach().cpu().contiguous() for k,v in tensors.items()},str(path))
+            save_file(export_tensors(tensors),str(path))
             extra.append((str(path),strength))
         yield loras+tuple(extra)

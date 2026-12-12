@@ -40,6 +40,10 @@ class Fake:
 
 with patch.object(n,"Predictor",Fake):
     model=n.load_model("q4-fast","",())
+    with patch.object(n,"source_identity",return_value=("changed",)):
+        try:n.check_patcher(model)
+        except ValueError as e:assert "reload MODEL" in str(e)
+        else:raise AssertionError("stale MODEL accepted")
     ctx=[[torch.zeros(1,3,5120),{"p_image_source":model.model.native_text_source}]]
     latent=n.empty_latent(128,192)
     result=nodes.common_ksampler(model,42,2,1.0,"euler","simple",ctx,ctx,latent)[0]
@@ -158,6 +162,21 @@ with patch.object(native_text.client,"run") as run:
     except ValueError:pass
     else:raise AssertionError("unsupported layer selection accepted")
 print("PASS standard CLIPTextEncode and native text signature")
+# Shared storage is legal for clone-local factors, but safetensors export
+# requires disjoint storage. Independent tensors remain borrowed.
+import tempfile
+from safetensors.torch import save_file
+shared=torch.arange(12,dtype=torch.float32).reshape(3,4)
+independent=torch.ones(2)
+packed=adapters.export_tensors({"a":shared,"b":shared,"c":independent})
+assert packed["a"].data_ptr()==shared.data_ptr()
+assert packed["b"].data_ptr()!=shared.data_ptr()
+assert packed["c"].data_ptr()==independent.data_ptr()
+with tempfile.TemporaryDirectory() as tmp:
+    file=Path(tmp)/"factors.safetensors";save_file(packed,str(file))
+    assert all(torch.equal(v,load_file(str(file))[k]) for k,v in packed.items())
+print("PASS shared factor export and borrowed independent storage")
+
 # Standard Comfy LoRA loader, using real community weights. All exported
 # factors must survive native format validation and clone isolation.
 root=Path(__file__).resolve().parents[1]

@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: native source identity and shared factor export
 
-Check actual checkpoint/shard, executable, text and explicit adapter file identities before sampling or text conditioning. Avoid stale model and text combinations. Borrow independent CPU LoRA factors during export and copy aliased storage only, as in sibling engines. Test real loader and export regressions without changing model math.
+Check actual checkpoint/shard, executable, text and explicit adapter file identities before sampling or text conditioning. Avoid stale model and text combinations. Borrow independent CPU LoRA factors during export and copy aliased storage only, as in sibling engines. Actual Comfy integration tests passed with stale MODEL rejection, aliased-factor export, independent storage borrowing and exact real Seedreamstyle/publisher adapter factors (600 + 624 tensors); six client tests passed. No new GPU graph timing claim.
 
 ## Current pass: compact joint context transport
 

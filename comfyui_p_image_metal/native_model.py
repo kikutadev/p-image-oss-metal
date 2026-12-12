@@ -19,11 +19,18 @@ class NativeDiffusion(torch.nn.Module):
     dtype=torch.float32
 
 
+def source_identity(source):
+    root,preset,loras=source
+    return (client.model_signatures(root,preset,text=True),
+            tuple((client.file_signature(path),strength) for path,strength in loras))
+
+
 class NativeModel(model_base.BaseModel):
     def __init__(self,config,source,sigmas):
         super().__init__(config,model_base.ModelType.FLOW,device=torch.device("cpu"))
         self.diffusion_model=NativeDiffusion()
         self.native_source=source
+        self.native_file_identity=source_identity(source)
         self.native_text_source=client.model_signatures(source[0],text=True)
         self.model_sampling.sigmas=torch.tensor(sigmas[-2::-1],dtype=torch.float32)
         self.active=None
@@ -58,6 +65,8 @@ class NativeModel(model_base.BaseModel):
 def check_patcher(patcher):
     if not isinstance(patcher.model,NativeModel):
         raise ValueError("Expected P-Image Metal MODEL")
+    if patcher.model.native_file_identity!=source_identity(patcher.model.native_source):
+        raise ValueError("P-Image MODEL files changed; reload MODEL")
     for name in ("patches","hook_patches","weight_wrapper_patches","injections","additional_models","object_patches"):
         if getattr(patcher,name,None):raise ValueError("Unsupported native model modification: "+name)
     if patcher.model_options.get("model_function_wrapper"):
