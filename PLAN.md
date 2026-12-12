@@ -32,13 +32,17 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: compact joint context transport
+
+Send already rounded BF16 context words directly rather than re-expanding the wire payload to FP32. Retain FP32 input for standalone diagnostic callers; test exact rounding, mixed wire formats, cache hits/eviction and real predictor equality. Keep all three repositories independent.
+
 ## Current pass: direct ComfyUI checkout installation
 
 Make a normal repository clone under custom_nodes discoverable without manual symlinks. Keep the standalone Rust build and existing package entrypoint. Verified direct root loading with actual ComfyUI 0.37.0: all 8 custom nodes registered and input/output schemas inspected. All three repositories loaded in the same process. Existing package symlink installation remains available.
 
 ## Current pass: full-precision native Comfy VAE output
 
-Reuse the exact tiled stitcher for PNG and RGB F32 output, without allocating both images or passing through an 8-bit PNG in Comfy. Keep standalone PNG behavior, bounded batch groups and complete-file publication. Verify old PNG parity, raw batch/single parity and standard ComfyUI node execution. Implemented generic row stitcher shared by RGB8 and F32, bounded raw batch publication and standard IMAGE socket without PNG. Synthetic tile overlap and rounding regression, 72 regular Rust tests, Clippy and actual Comfy CPU integration (mock native child) passed. Real two-image GPU parity and standard Q4 LoRA graph pending. Comfy SaveImage may truncate fractional RGB levels instead of native PNG rounding; compare the float output separately from encoded pixels.
+Reuse the exact tiled stitcher for PNG and RGB F32 output, without allocating both images or passing through an 8-bit PNG in Comfy. Keep standalone PNG behavior, bounded batch groups and complete-file publication. Verify old PNG parity, raw batch/single parity and standard ComfyUI node execution. Implemented generic row stitcher shared by RGB8 and F32, bounded raw batch publication and standard IMAGE socket without PNG. Synthetic tile overlap and rounding regression, 72 regular Rust tests, Clippy and actual Comfy CPU integration (mock native child) passed. Real 768×1024 two-image float batch/single and rounded prior PNG parity passed; >99.97% of components retained fractional 8-bit levels. Actual Seedreamstyle standard Q4 graph passed. Comfy SaveImage may truncate fractional RGB levels instead of native PNG rounding; compare the float output separately from encoded pixels.
 
 ## Current pass: additional deterministic standard samplers
 
