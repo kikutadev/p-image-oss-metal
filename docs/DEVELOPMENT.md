@@ -1,5 +1,9 @@
 # Development guide
 
+## Native LoRA stack acceptance
+
+Validate scalar finite alpha and canonical alias identity before Comfy conversion. Require exactly one new attachment for each nonzero load and no new attachment at zero strength. Reject a missing second adapter even when its target set matches an existing adapter. Verify isolated regression tests and real adapters.
+
 The inference engine is native Rust and Metal. The private Metal API binding uses the existing `objc` runtime crate; it requires no `metal` or Objective-C block crate. MLX is a numerical and
 performance reference only, never an inference dependency. The default
 build exposes the supported renderer; `native-gemm-tuning` enables
