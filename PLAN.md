@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: compact joint context transport
 
-Send already rounded BF16 context words directly rather than re-expanding the wire payload to FP32. Retain FP32 input for standalone diagnostic callers; test exact rounding, mixed wire formats, cache hits/eviction and real predictor equality. Keep all three repositories independent.
+Send already rounded BF16 context words directly rather than re-expanding the wire payload to FP32. Retain FP32 input for standalone diagnostic callers; test exact rounding, mixed wire formats, cache hits/eviction and real predictor equality. Keep all three repositories independent. Implemented compact BF16 context cache-miss frames with exact round-to-nearest-even and finite word validation. CPU framing and 73 regular Rust tests plus Clippy passed; real three-way full FP32 / cached FP32 / cached BF16 predictor comparison submitted. Nonblocking child pipe interruption passed with a real stalled 8 MiB request. VAE batch output is read directly into its final F32 IMAGE allocation, avoiding a second complete batch allocation; stale VAE file signature, truncated/oversized and nonfinite output rejection passed actual ComfyUI CPU integration.
 
 ## Current pass: direct ComfyUI checkout installation
 

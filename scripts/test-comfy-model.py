@@ -110,6 +110,10 @@ with patch.object(n,"decode",return_value=torch.ones(2,192,128,3)*.5) as native_
     direct=PImageMetalDecode().decode(latent,"")[0]
     assert torch.equal(standard,direct)
     assert torch.equal(native_decode.call_args_list[0].args[0]["samples"],latent["samples"].unbind()[0])
+    with patch.object(n.client,"model_signatures",return_value=("changed",)):
+        try:vae.decode(latent["samples"])
+        except ValueError as e:assert "reload VAE" in str(e)
+        else:raise AssertionError("stale VAE accepted")
     for method in (vae.encode,vae.decode_tiled):
         try:method(None)
         except ValueError:pass
@@ -122,12 +126,19 @@ import numpy as np
 with patch.object(n.client,"run") as run:
     def fake_decode(command,*args,**kwargs):
         assert command[1]=="decode-batch-f32"
-        for src,out in zip(command[6::2],command[7::2]):
+        for i,(src,out) in enumerate(zip(command[6::2],command[7::2])):
             assert np.fromfile(src,dtype="<f4").size==24*8*12
-            np.full((192,128,3),0.12345,dtype="<f4").tofile(out)
+            np.full((192,128,3),0.12345+i*.25,dtype="<f4").tofile(out)
     run.side_effect=fake_decode
     actual=n.decode(n.empty_latent(128,192,2),"",lambda:None,lambda *_:None)
-    assert actual.shape==(2,192,128,3) and torch.all(actual==0.12345)
+    assert actual.shape==(2,192,128,3) and torch.all(actual[0]==0.12345) and torch.all(actual[1]==0.37345)
+    for invalid in (b"",bytes(192*128*3*4+1),np.full((192,128,3),np.nan,dtype="<f4").tobytes()):
+        def bad_decode(command,*args,**kwargs):
+            for out in command[7::2]:Path(out).write_bytes(invalid)
+        run.side_effect=bad_decode
+        try:n.decode(n.empty_latent(128,192,2),"",lambda:None,lambda *_:None)
+        except RuntimeError:pass
+        else:raise AssertionError("invalid native IMAGE accepted")
 print("PASS native F32 socket without PNG quantization")
 
 # Ordinary CLIPTextEncode is routed to the same native conditioning pipeline.

@@ -115,9 +115,11 @@ class NativeDecodeVAE:
     """Decode-only VAE socket backed by the native Metal decoder."""
     def __init__(self,model_dir):
         self.model_dir=str(client.model_dir(model_dir))
-        client.model_signatures(self.model_dir,vae=True)
+        self.signature=client.model_signatures(self.model_dir,vae=True)
 
     def decode(self,samples):
+        if self.signature!=client.model_signatures(self.model_dir,vae=True):
+            raise ValueError("P-Image VAE files changed; reload VAE")
         from .native_model import decode
         model_management.unload_all_models()
         model_management.soft_empty_cache()

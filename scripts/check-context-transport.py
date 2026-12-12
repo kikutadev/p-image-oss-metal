@@ -17,12 +17,13 @@ w.write(b"ready\n");w.flush()
 while line:=r.readline():
  h=json.loads(line);n=(24*h["width"]*h["height"]//256+128)*4
  data=r.read(n)
+ assert h["context_bf16"]
  slot=h["context_slot"]
  if slot is None:
-  ctx=r.read(h["tokens"]*5120*4)
+  ctx=r.read(h["tokens"]*5120*2)
   cache.insert(0,ctx);del cache[2:]
  else:
-  assert len(cache[slot])==h["tokens"]*5120*4
+  assert len(cache[slot])==h["tokens"]*5120*2
   cache.insert(0,cache.pop(slot))
  w.write(data);w.flush()
 """
@@ -43,6 +44,7 @@ for _ in range(2):
    x,y=p.evaluate(v,a,.8,ctx)
    assert torch.equal(v,x) and torch.equal(a,y)
    assert len(sent)-start==expected
+   if expected==4:assert sent[-1]==ctx.numel()*2
   c[0,0,0]=3
   start=len(sent);p.evaluate(v,a,.8,c);assert len(sent)-start==4
   c[0,0,0]=0

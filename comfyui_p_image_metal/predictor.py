@@ -53,6 +53,8 @@ class Predictor:
             self.child=subprocess.Popen(self.command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                         stderr=log,bufsize=0,env=client.child_env())
             try:
+                os.set_blocking(self.child.stdin.fileno(), False)
+                os.set_blocking(self.child.stdout.fileno(), False)
                 if self.read(6)!=b"ready\n":
                     raise RuntimeError("P-Image predictor startup failed")
                 yield self
@@ -86,7 +88,10 @@ class Predictor:
         while view:
             model_management.throw_exception_if_processing_interrupted()
             if select.select([fd],[],[],0.25)[0]:
-                n=os.readv(fd,[view[:65536]])
+                try:
+                    n=os.readv(fd,[view[:65536]])
+                except BlockingIOError:
+                    continue
                 if not n:raise EOFError("Predictor closed stdout")
                 view=view[n:]
         return result
@@ -97,7 +102,10 @@ class Predictor:
         while view:
             model_management.throw_exception_if_processing_interrupted()
             if select.select([],[fd],[],0.25)[1]:
-                n=os.write(fd,view[:65536])
+                try:
+                    n=os.write(fd,view[:65536])
+                except BlockingIOError:
+                    continue
                 if not n:raise EOFError("Predictor closed stdin")
                 view=view[n:]
 
@@ -118,9 +126,9 @@ class Predictor:
         if np.any((key&0x7f80)==0x7f80):
             raise ValueError("P-Image context outside BF16 range")
         slot=next((i for i,previous in enumerate(self.contexts) if np.array_equal(previous,key)),None)
-        self.write(json.dumps(dict(width=w*16,height=h*16,tokens=context.shape[1],sigma=float(sigma),context_slot=slot),allow_nan=False).encode()+b"\n")
+        self.write(json.dumps(dict(width=w*16,height=h*16,tokens=context.shape[1],sigma=float(sigma),context_slot=slot,context_bf16=True),allow_nan=False).encode()+b"\n")
         for a in arrays[:2]:self.write(a)
-        if slot is None:self.write(arrays[2])
+        if slot is None:self.write(key)
         raw=self.read((24*h*w+128)*4)
         out=np.frombuffer(raw,dtype="<f4")
         if not np.isfinite(out).all():raise RuntimeError("Nonfinite native prediction")

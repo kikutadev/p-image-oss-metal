@@ -155,7 +155,6 @@ def decode(latent,models,interrupt,progress):
     h,w=samples.shape[-2:]
     client.validate("decode","q4-fast",w*16,h*16,0,samples.shape[0])
     root=client.model_dir(models)/"source/diffusers/vae"
-    images=[]
     with tempfile.TemporaryDirectory(prefix="p-image-decode-") as d:
         folder=Path(d)
         command=[str(client.binary()),"decode-batch-f32",str(root/"diffusion_pytorch_model.safetensors"),
@@ -170,10 +169,17 @@ def decode(latent,models,interrupt,progress):
             outputs.append(out)
         client.run(command,folder/"decode.log",interrupt,progress,len(outputs),
                    extra_env={"P_IMAGE_VAE_PREFETCH":"1","P_IMAGE_VAE_HALF":"8","P_IMAGE_VAE_BATCH":"4","P_IMAGE_VAE_OVERLAP":"64"})
-        for out in outputs:
-            if out.stat().st_size!=w*h*256*3*4:raise RuntimeError("Unexpected native decoded geometry")
-            rgb=np.fromfile(out,dtype="<f4").reshape(h*16,w*16,3)
+        # Fill the final IMAGE allocation directly. Avoid retaining one
+        # complete array per image and duplicating the whole batch in stack().
+        images=np.empty((len(outputs),h*16,w*16,3),dtype="<f4")
+        for rgb,out in zip(images,outputs):
+            with out.open("rb") as stream:
+                target=memoryview(rgb).cast("B")
+                while target:
+                    n=stream.readinto(target)
+                    if not n:raise RuntimeError("Unexpected native decoded geometry")
+                    target=target[n:]
+                if stream.read(1):raise RuntimeError("Unexpected native decoded geometry")
             if not np.isfinite(rgb).all() or rgb.min()<0 or rgb.max()>1:
                 raise RuntimeError("Invalid native decoded pixels")
-            images.append(rgb)
-    return torch.from_numpy(np.stack(images))
+    return torch.from_numpy(images)

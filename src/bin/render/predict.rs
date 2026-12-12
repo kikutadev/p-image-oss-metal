@@ -12,6 +12,8 @@ struct Header {
     sigma: f64,
     #[serde(default)]
     context_slot: Option<usize>,
+    #[serde(default)]
+    context_bf16: bool,
 }
 impl Header {
     fn counts(&self) -> Result<(usize, usize)> {
@@ -67,6 +69,21 @@ fn read_context(input: &mut impl Read, n: usize) -> Result<Vec<u16>> {
         }
     }
     Ok(result)
+}
+
+fn read_context_bf16(input: &mut impl Read, n: usize) -> Result<Vec<u16>> {
+    let mut words = vec![0u16; n];
+    let raw = unsafe { std::slice::from_raw_parts_mut(words.as_mut_ptr().cast::<u8>(), n * 2) };
+    input.read_exact(raw)?;
+    #[cfg(target_endian = "big")]
+    for word in &mut words {
+        *word = word.swap_bytes();
+    }
+    ensure!(
+        words.iter().all(|w| w & 0x7f80 != 0x7f80),
+        "context outside BF16 range"
+    );
+    Ok(words)
 }
 
 // Two-entry MRU: a hit keeps the current conditioning resident and evicts
@@ -137,6 +154,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
         let mut session = p_image_oss_metal::native_metal::DenoiseSession::new(&gpu, &cp);
         let mut hits = 0usize;
         let mut omitted_context_bytes = 0usize;
+        let mut compact_context_bytes = 0usize;
         output.write_all(b"ready\n")?;
         output.flush()?;
         loop {
@@ -160,10 +178,17 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
                 );
                 None
             } else {
-                Some(read_context(&mut input, nc)?)
+                Some(if h.context_bf16 {
+                    read_context_bf16(&mut input, nc)?
+                } else {
+                    read_context(&mut input, nc)?
+                })
             };
             objc::rc::autoreleasepool(|| -> Result<()> {
                 if let Some(ctx) = ctx {
+                    if h.context_bf16 {
+                        compact_context_bytes += nc * 2;
+                    }
                     if cache_index(&mut cache, &ctx) {
                         hits += 1;
                     } else {
@@ -177,7 +202,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
                     let entry = cache.remove(h.context_slot.unwrap());
                     cache.insert(0, entry);
                     hits += 1;
-                    omitted_context_bytes += nc * 4;
+                    omitted_context_bytes += nc * if h.context_bf16 { 2 } else { 4 };
                 }
                 let result = session.predict(DenoiseInput {
                     text: &cache[0].1,
@@ -201,6 +226,7 @@ pub(crate) fn serve(args: &[String]) -> Result<()> {
         eprintln!(
             "refined context cache hits: {hits}; omitted context bytes: {omitted_context_bytes}"
         );
+        eprintln!("compact context bytes saved: {compact_context_bytes}");
         drop(session);
         report_allocation(&gpu, None);
         Ok(())
@@ -241,6 +267,36 @@ mod tests {
     }
 
     #[test]
+    fn compact_context_matches_f32_rounding_and_rejects_invalid_words() -> Result<()> {
+        let vals = [
+            -0.0f32,
+            0.,
+            1.,
+            1.00390625,
+            1.01171875,
+            -3.25,
+            f32::MIN_POSITIVE,
+        ];
+        let wide = vals
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect::<Vec<_>>();
+        let expected = read_context(&mut wide.as_slice(), vals.len())?;
+        let compact = expected
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            read_context_bf16(&mut compact.as_slice(), vals.len())?,
+            expected
+        );
+        assert!(read_context_bf16(&mut &compact[..compact.len() - 1], vals.len()).is_err());
+        for word in [0x7f80u16, 0xff80, 0x7fc1] {
+            assert!(read_context_bf16(&mut word.to_le_bytes().as_slice(), 1).is_err());
+        }
+        Ok(())
+    }
+    #[test]
     fn exact_context_cache_retains_recent_entry() {
         let mut cache = vec![(2, 20), (1, 10)];
         assert!(cache_index(&mut cache, &1));
@@ -259,6 +315,7 @@ mod tests {
             tokens: 7,
             sigma: 0.5,
             context_slot: None,
+            context_bf16: false,
         };
         assert_eq!(h.counts()?, (24 * 8 * 12, 7 * 5120));
         h.width = 129;
