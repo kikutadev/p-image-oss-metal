@@ -32,6 +32,10 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: bounded standard LoRA factor export
+
+Write clone-local factors directly as safetensors, one contiguous tensor at a time, avoiding Python's full-adapter bytes copies. Preserve exact tensor names, dtype, geometry and values including aliased storage. Verify real standard loader exports and peak process memory against the previous serializer. Use no shared dependency between repositories. Stock read-only; generated validation images remain private.
+
 ## Current pass: real direct-checkout graph qualification
 
 Use the repository root entrypoint in the isolated Comfy server and qualify ordinary MODEL/CLIP/VAE/LoRA graph execution. Completed: real server registration from repository root and a real standard paired LoraLoader/CLIPTextEncode/KSampler/VAEDecode graph with the publisher's rank-128/384 BF16 adapter (208 targets, including 8 refiner targets), Q4 Fast, strength 0.5, 128×128, two Euler steps. SaveImage completed, but the tiny short-step output was not suitable for judging artistic quality; no speed claim. Allocation-report publication reported a file-exists error, so this run is not a valid memory benchmark. Keep Stock read-only and artwork local.
