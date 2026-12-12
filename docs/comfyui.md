@@ -1,11 +1,15 @@
 # ComfyUI integration
 
-On Apple silicon, install the Rust binary and models using the README, then link the custom node from a clone of this repository:
+On Apple Silicon, clone directly into ComfyUI's custom_nodes directory and build:
 
 ```sh
+cd /path/to/ComfyUI/custom_nodes
+git clone https://github.com/kikutadev/p-image-oss-metal.git
+cd p-image-oss-metal
 cargo build --release --locked
-ln -s "$PWD/comfyui_p_image_metal" /path/to/ComfyUI/custom_nodes/p_image_metal
 ```
+
+Install the model files using the README. For an existing checkout outside ComfyUI, link its `comfyui_p_image_metal` subdirectory into custom_nodes instead. Use only one installation.
 
 Restart ComfyUI. Import [generate.json](../comfyui_p_image_metal/workflows/generate.json), or submit [generate-api.json](../comfyui_p_image_metal/workflows/generate-api.json) through the API. The node returns an ordinary IMAGE tensor for downstream image nodes and SaveImage.
 

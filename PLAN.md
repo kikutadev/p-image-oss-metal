@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: direct ComfyUI checkout installation
 
-Make a normal repository clone under custom_nodes discoverable without manual symlinks. Keep the standalone Rust build and existing package entrypoint. Verify actual ComfyUI root node registration and schemas, not only Python import.
+Make a normal repository clone under custom_nodes discoverable without manual symlinks. Keep the standalone Rust build and existing package entrypoint. Verified direct root loading with actual ComfyUI 0.37.0: all 8 custom nodes registered and input/output schemas inspected. All three repositories loaded in the same process. Existing package symlink installation remains available.
 
 ## Current pass: full-precision native Comfy VAE output
 
