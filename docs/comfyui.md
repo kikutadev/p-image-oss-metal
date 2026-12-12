@@ -59,7 +59,7 @@ The bounded BF16 conversion path now uses exact NEON expansion and round-to-near
 
 ## Standard KSampler (experimental)
 
-For ordinary CLIPTextEncode, paired LoraLoader, KSampler and VAEDecode, import [ksampler-standard.json](../comfyui_p_image_metal/workflows/ksampler-standard.json) ([API](../comfyui_p_image_metal/workflows/ksampler-standard-api.json)). Set the three native loader model directories to the same installed model root. Choose CLIP strength 0: P-Image supports MODEL adapters only. The native CLIP loader uses fixed text layers and requires a nonempty prompt; the native VAE loader is decode-only.
+For ordinary CLIPTextEncode, paired LoraLoader, KSampler and VAEDecode, import [ksampler-standard.json](../comfyui_p_image_metal/workflows/ksampler-standard.json) ([API](../comfyui_p_image_metal/workflows/ksampler-standard-api.json)). Set the three native loader model directories to the same installed model root. Choose CLIP strength 0: P-Image supports MODEL adapters only. Both Seedreamstyle H3 6K (rank 16) and the publisher BF16 adapter (ranks 128/384) have completed real Q4 graphs through the standard paired loader; use the actual adapter file from your model directory. The native CLIP loader uses fixed text layers and requires a nonempty prompt; the native VAE loader is decode-only.
 
 Alternatively import [ksampler.json](../comfyui_p_image_metal/workflows/ksampler.json) or [ksampler-lora.json](../comfyui_p_image_metal/workflows/ksampler-lora.json). An [API graph](../comfyui_p_image_metal/workflows/ksampler-api.json) is also provided.
 

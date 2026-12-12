@@ -40,7 +40,7 @@ def main():
     models=a.model_dir.resolve()
     with tempfile.TemporaryDirectory(prefix="p-image-comfy-qa-") as d:
         root=Path(d);(root/"custom_nodes").mkdir()
-        (root/"custom_nodes/p_image_metal").symlink_to(ROOT/"comfyui_p_image_metal")
+        (root/"custom_nodes/p_image_metal").symlink_to(ROOT)
         (root/"models/loras").mkdir(parents=True)
         for i,(file,strength) in enumerate(a.lora):
             (root/"models/loras"/f"adapter-{i}.safetensors").symlink_to(Path(file).resolve())

@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: real direct-checkout graph qualification
 
-Use the repository root entrypoint in the isolated Comfy server and qualify ordinary MODEL/CLIP/VAE/LoRA graph execution. Test the publisher's mixed-rank adapter separately from community Seedreamstyle. Keep Stock read-only and artwork local.
+Use the repository root entrypoint in the isolated Comfy server and qualify ordinary MODEL/CLIP/VAE/LoRA graph execution. Completed: real server registration from repository root and a real standard paired LoraLoader/CLIPTextEncode/KSampler/VAEDecode graph with the publisher's rank-128/384 BF16 adapter (208 targets, including 8 refiner targets), Q4 Fast, strength 0.5, 128×128, two Euler steps. SaveImage completed, but the tiny short-step output was not suitable for judging artistic quality; no speed claim. Allocation-report publication reported a file-exists error, so this run is not a valid memory benchmark. Keep Stock read-only and artwork local.
 
 ## Current pass: native source identity and shared factor export
 
