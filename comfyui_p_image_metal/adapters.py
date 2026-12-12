@@ -149,10 +149,12 @@ class NativePatcher(model_patcher.ModelPatcher):
             for suffix,v in ((".lora_down.weight",down),(".lora_up.weight",up)):
                 if v.dtype not in (torch.float16,torch.bfloat16,torch.float32):
                     raise ValueError("Unsupported native LoRA dtype")
-                tensors[stem+suffix]=v.detach()
+                if strength_patch != 0:
+                    tensors[stem+suffix]=v.detach()
             if alpha is not None:
                 if not math.isfinite(float(alpha)):raise ValueError("Nonfinite native LoRA alpha")
-                tensors[stem+".alpha"]=torch.tensor(float(alpha),dtype=torch.float32)
+                if strength_patch != 0:
+                    tensors[stem+".alpha"]=torch.tensor(float(alpha),dtype=torch.float32)
             accepted.append(name)
         if not accepted:
             raise ValueError("LoRA has no recognized P-Image targets")
