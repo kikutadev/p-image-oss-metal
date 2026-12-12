@@ -32,6 +32,10 @@ Expose the same joint image/audio single-step x0 prediction through a bounded pe
 
 Implemented the experimental joint x0 predictor, native conditioning/decode, standard MODEL/KSampler and ordinary LoRA patch conversion. Real ComfyUI CPU integration with a fake predictor checks both-stream Euler trajectory, shape, output, cleanup and unsupported sampler rejection. Actual Seedreamstyle rank-16 standard loader exports all 600 tensors exactly, maps 200 native targets, and preserves zero-strength and clone isolation. Real Q4 Fast KSampler graph at 128×128, two Euler/simple steps, CFG 1, seed 42 completed SaveImage (20.90 s graph time). Active/zero standard LoRA and full-resolution KSampler remain separate acceptance gates; no speed or visual parity claim.
 
+## Current pass: direct ComfyUI checkout installation
+
+Make a normal repository clone under custom_nodes discoverable without manual symlinks. Keep the standalone Rust build and existing package entrypoint. Verify actual ComfyUI root node registration and schemas, not only Python import.
+
 ## Current pass: full-precision native Comfy VAE output
 
 Reuse the exact tiled stitcher for PNG and RGB F32 output, without allocating both images or passing through an 8-bit PNG in Comfy. Keep standalone PNG behavior, bounded batch groups and complete-file publication. Verify old PNG parity, raw batch/single parity and standard ComfyUI node execution.
