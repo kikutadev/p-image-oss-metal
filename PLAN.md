@@ -38,7 +38,7 @@ Make a normal repository clone under custom_nodes discoverable without manual sy
 
 ## Current pass: full-precision native Comfy VAE output
 
-Reuse the exact tiled stitcher for PNG and RGB F32 output, without allocating both images or passing through an 8-bit PNG in Comfy. Keep standalone PNG behavior, bounded batch groups and complete-file publication. Verify old PNG parity, raw batch/single parity and standard ComfyUI node execution.
+Reuse the exact tiled stitcher for PNG and RGB F32 output, without allocating both images or passing through an 8-bit PNG in Comfy. Keep standalone PNG behavior, bounded batch groups and complete-file publication. Verify old PNG parity, raw batch/single parity and standard ComfyUI node execution. Implemented generic row stitcher shared by RGB8 and F32, bounded raw batch publication and standard IMAGE socket without PNG. Synthetic tile overlap and rounding regression, 72 regular Rust tests, Clippy and actual Comfy CPU integration (mock native child) passed. Real two-image GPU parity and standard Q4 LoRA graph pending. Comfy SaveImage may truncate fractional RGB levels instead of native PNG rounding; compare the float output separately from encoded pixels.
 
 ## Current pass: additional deterministic standard samplers
 

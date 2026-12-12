@@ -116,6 +116,20 @@ with patch.object(n,"decode",return_value=torch.ones(2,192,128,3)*.5) as native_
         else:raise AssertionError("unsupported VAE operation accepted")
 print("PASS standard VAEDecode socket, shared decoder and explicit unsupported operations")
 
+# The native child returns F32 values, not PNG bytes; use a fractional
+# level that cannot be represented by an 8-bit image.
+import numpy as np
+with patch.object(n.client,"run") as run:
+    def fake_decode(command,*args,**kwargs):
+        assert command[1]=="decode-batch-f32"
+        for src,out in zip(command[6::2],command[7::2]):
+            assert np.fromfile(src,dtype="<f4").size==24*8*12
+            np.full((192,128,3),0.12345,dtype="<f4").tofile(out)
+    run.side_effect=fake_decode
+    actual=n.decode(n.empty_latent(128,192,2),"",lambda:None,lambda *_:None)
+    assert actual.shape==(2,192,128,3) and torch.all(actual==0.12345)
+print("PASS native F32 socket without PNG quantization")
+
 # Ordinary CLIPTextEncode is routed to the same native conditioning pipeline.
 from comfyui_p_image_metal.nodes import PImageMetalCLIPLoader
 from comfyui_p_image_metal import native_text

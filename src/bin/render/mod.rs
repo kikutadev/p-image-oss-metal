@@ -568,9 +568,10 @@ pub(super) fn decode(args: &[String]) -> Result<()> {
 
 /// Bounded image groups share one runtime and one layer stream per group.
 pub(super) fn decode_batch(args: &[String]) -> Result<()> {
+    let raw = args[0] == "decode-batch-f32";
     ensure!(
         args.len() >= 7 && (args.len() - 5).is_multiple_of(2) && args.len() <= 21,
-        "usage: decode-batch WEIGHTS CONFIG WIDTH HEIGHT LATENT PNG [LATENT PNG ...]"
+        "usage: decode-batch|decode-batch-f32 WEIGHTS CONFIG WIDTH HEIGHT LATENT OUTPUT [LATENT OUTPUT ...]"
     );
     let (w, h) = (args[3].parse::<usize>()?, args[4].parse::<usize>()?);
     let (lh, lw) = {
@@ -588,7 +589,11 @@ pub(super) fn decode_batch(args: &[String]) -> Result<()> {
     for pair in args[5..].as_chunks::<2>().0 {
         let output = io::new_output(Path::new(&pair[1]))?;
         ensure!(unique.insert(output.clone()), "duplicate decode output");
-        let format = image::ImageFormat::from_path(&output)?;
+        let format = if raw {
+            None
+        } else {
+            Some(image::ImageFormat::from_path(&output)?)
+        };
         inputs.push(io::read_latent(Path::new(&pair[0]), w, h)?);
         outputs.push((output, format));
     }
@@ -598,26 +603,44 @@ pub(super) fn decode_batch(args: &[String]) -> Result<()> {
     for chunk in inputs.chunks(group) {
         objc::rc::autoreleasepool(|| -> Result<()> {
             let refs = chunk.iter().map(Vec::as_slice).collect::<Vec<_>>();
-            let decoded = gpu.decode_images(
-                Path::new(&args[1]),
-                Path::new(&args[2]),
-                &refs,
-                lh,
-                lw,
-                |i| {
-                    if i % 6 == 0 {
-                        eprintln!("decoder layer {i}/36");
-                    }
-                },
-            )?;
-            for image in decoded {
-                let (out, format) = &outputs[done];
-                io::publish(
-                    io::stage(out, |f| Ok(image.rgb.write_to(f, *format)?))?,
-                    out,
+            let on_layer = |i| {
+                if i % 6 == 0 {
+                    eprintln!("decoder layer {i}/36");
+                }
+            };
+            if raw {
+                let decoded = gpu.decode_images_f32(
+                    Path::new(&args[1]),
+                    Path::new(&args[2]),
+                    &refs,
+                    lh,
+                    lw,
+                    on_layer,
                 )?;
-                done += 1;
-                eprintln!("decoded {done}/{count}");
+                for image in decoded {
+                    let (out, _) = &outputs[done];
+                    io::publish(io::stage_f32(out, image.rgb.as_raw())?, out)?;
+                    done += 1;
+                    eprintln!("decoded {done}/{count}");
+                }
+            } else {
+                let decoded = gpu.decode_images(
+                    Path::new(&args[1]),
+                    Path::new(&args[2]),
+                    &refs,
+                    lh,
+                    lw,
+                    on_layer,
+                )?;
+                for image in decoded {
+                    let (out, format) = &outputs[done];
+                    io::publish(
+                        io::stage(out, |f| Ok(image.rgb.write_to(f, format.unwrap())?))?,
+                        out,
+                    )?;
+                    done += 1;
+                    eprintln!("decoded {done}/{count}");
+                }
             }
             Ok(())
         })?;

@@ -77,6 +77,8 @@ Import [ksampler-advanced.json](../comfyui_p_image_metal/workflows/ksampler-adva
 
 The P-Image-OSS Metal VAE Loader (Decode Only) connects to ordinary VAEDecode and uses the same Metal decoder as the dedicated Decode node. Real 128×128 standard VAEDecode output matched the dedicated node exactly. VAEEncode and VAEDecodeTiled are not implemented; the native decoder manages its own tiling. For image batches, the native decoder shares its 36-layer weight stream across groups of up to 2 Mi pixels (or one larger image). Two independent 768×1024 latent fixtures decoded to exactly the same RGB pixels as separate processes.
 
+The native VAE socket now returns clamped float32 RGB directly from the shared tiled stitcher, avoiding an intermediate 8-bit PNG. The standalone PNG path retains the previous rounding. CPU stitch and actual ComfyUI socket tests passed; real model float-path comparison is pending. ComfyUI SaveImage may use truncation instead of the native PNG's rounding.
+
 The sampling worker references either of its two cached BF16-equivalent contexts without transferring full FP32 conditions. Seven real joint predictions with alternating and evicted contexts matched full-context frames exactly; three 757,760-byte transfers were omitted. The standard CLIPTextEncode + paired LoraLoader (Seedreamstyle 0.65, CLIP 0) + KSampler + VAEDecode graph matched the previous MODEL-only native text graph RGB exactly at 128×128, two Euler steps.
 
 ## Verification

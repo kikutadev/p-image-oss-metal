@@ -147,7 +147,6 @@ def empty_latent(width,height,batch_size=1):
 
 
 def decode(latent,models,interrupt,progress):
-    from PIL import Image
     samples=latent["samples"]
     if samples.is_nested:
         samples=samples.unbind()[0]
@@ -159,11 +158,11 @@ def decode(latent,models,interrupt,progress):
     images=[]
     with tempfile.TemporaryDirectory(prefix="p-image-decode-") as d:
         folder=Path(d)
-        command=[str(client.binary()),"decode-batch",str(root/"diffusion_pytorch_model.safetensors"),
+        command=[str(client.binary()),"decode-batch-f32",str(root/"diffusion_pytorch_model.safetensors"),
                  str(root/"config.json"),str(w*16),str(h*16)]
         outputs=[]
         for i in range(samples.shape[0]):
-            raw=folder/f"{i}.f32";out=folder/f"{i}.png"
+            raw=folder/f"{i}.f32";out=folder/f"{i}-rgb.f32"
             values=f32(patch_video(samples[i:i+1]))
             if not np.isfinite(values).all():raise ValueError("Nonfinite P-Image latent")
             values.tofile(raw)
@@ -172,7 +171,9 @@ def decode(latent,models,interrupt,progress):
         client.run(command,folder/"decode.log",interrupt,progress,len(outputs),
                    extra_env={"P_IMAGE_VAE_PREFETCH":"1","P_IMAGE_VAE_HALF":"8","P_IMAGE_VAE_BATCH":"4","P_IMAGE_VAE_OVERLAP":"64"})
         for out in outputs:
-            with Image.open(out) as im:
-                if im.size!=(w*16,h*16):raise RuntimeError("Unexpected native decoded geometry")
-                images.append(np.asarray(im.convert("RGB"),dtype=np.float32)/255.)
+            if out.stat().st_size!=w*h*256*3*4:raise RuntimeError("Unexpected native decoded geometry")
+            rgb=np.fromfile(out,dtype="<f4").reshape(h*16,w*16,3)
+            if not np.isfinite(rgb).all() or rgb.min()<0 or rgb.max()>1:
+                raise RuntimeError("Invalid native decoded pixels")
+            images.append(rgb)
     return torch.from_numpy(np.stack(images))

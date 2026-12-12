@@ -1,6 +1,9 @@
 use super::*;
-pub struct DecodedImage {
-    pub rgb: image::RgbImage,
+pub struct DecodedImage<P: image::Primitive = u8>
+where
+    image::Rgb<P>: image::Pixel<Subpixel = P>,
+{
+    pub rgb: image::ImageBuffer<image::Rgb<P>, Vec<P>>,
     pub seconds: f64,
     pub tiles: usize,
     pub overlap: usize,
@@ -411,6 +414,20 @@ impl Runtime {
         self.decode_images_impl(weights, config, videos, (h, w), on_layer, |_, _, _| Ok(()))
     }
 
+    /// Decode directly to [0,1] RGB F32, preserving the tile blend before
+    /// 8-bit quantization. ComfyUI uses this path for its IMAGE socket.
+    pub fn decode_images_f32(
+        &self,
+        weights: &Path,
+        config: &Path,
+        videos: &[&[f32]],
+        h: usize,
+        w: usize,
+        on_layer: impl FnMut(usize),
+    ) -> Result<Vec<DecodedImage<f32>>> {
+        self.decode_images_impl(weights, config, videos, (h, w), on_layer, |_, _, _| Ok(()))
+    }
+
     fn decode_image_impl(
         &self,
         weights: &Path,
@@ -425,7 +442,7 @@ impl Runtime {
         Ok(decoded.pop().unwrap())
     }
 
-    fn decode_images_impl(
+    fn decode_images_impl<P: StitchPixel>(
         &self,
         weights: &Path,
         config: &Path,
@@ -433,7 +450,10 @@ impl Runtime {
         (h, w): (usize, usize),
         mut on_layer: impl FnMut(usize),
         mut after_submit: impl FnMut(usize, usize, LayerPhase) -> Result<()>,
-    ) -> Result<Vec<DecodedImage>> {
+    ) -> Result<Vec<DecodedImage<P>>>
+    where
+        image::Rgb<P>: image::Pixel<Subpixel = P>,
+    {
         ensure!(
             !videos.is_empty() && videos.len() <= 8,
             "invalid decode batch count"
@@ -765,7 +785,7 @@ impl Runtime {
         let mut batches = batches.into_iter();
         let batches_per_image = tile_list.len().div_ceil(batch);
         for _ in videos {
-            let mut stitcher = Stitcher::new(&ys, &xs, &yo, &xo, th, tw, h * 16, w * 16);
+            let mut stitcher = Stitcher::<P>::new(&ys, &xs, &yo, &xo, th, tw, h * 16, w * 16);
             for b in batches.by_ref().take(batches_per_image) {
                 let m = b.count * tokens;
                 self.submit(|cb| {
@@ -815,7 +835,24 @@ impl Runtime {
 // previous row in the preceding column. Match the reference's top-then-
 // left blend of raw neighbours, then crop trailing overlaps. This
 // bounds CPU tile storage by width rather than total image area.
-struct Stitcher<'a> {
+trait StitchPixel: image::Primitive {
+    fn from_rgb(v: f32) -> Self;
+}
+impl StitchPixel for u8 {
+    fn from_rgb(v: f32) -> Self {
+        (v * 255. + 0.5).clamp(0., 255.) as u8
+    }
+}
+impl StitchPixel for f32 {
+    fn from_rgb(v: f32) -> Self {
+        v.clamp(0., 1.)
+    }
+}
+
+struct Stitcher<'a, P: StitchPixel>
+where
+    image::Rgb<P>: image::Pixel<Subpixel = P>,
+{
     ys: &'a [usize],
     xs: &'a [usize],
     yo: &'a [usize],
@@ -824,9 +861,12 @@ struct Stitcher<'a> {
     tw: usize,
     next: usize,
     previous: Vec<Option<Vec<f32>>>,
-    rgb: image::RgbImage,
+    rgb: image::ImageBuffer<image::Rgb<P>, Vec<P>>,
 }
-impl<'a> Stitcher<'a> {
+impl<'a, P: StitchPixel> Stitcher<'a, P>
+where
+    image::Rgb<P>: image::Pixel<Subpixel = P>,
+{
     #[allow(clippy::too_many_arguments)]
     fn new(
         ys: &'a [usize],
@@ -847,7 +887,7 @@ impl<'a> Stitcher<'a> {
             tw,
             next: 0,
             previous: vec![None; xs.len()],
-            rgb: image::RgbImage::new(w as u32, h as u32),
+            rgb: image::ImageBuffer::new(w as u32, h as u32),
         }
     }
     fn push(&mut self, tile: Vec<f32>) -> Result<()> {
@@ -871,7 +911,7 @@ impl<'a> Stitcher<'a> {
         };
         for y in 0..bh {
             for x in 0..bw {
-                let mut pixel = [0u8; 3];
+                let mut pixel = [P::from_rgb(0.); 3];
                 for c in 0..3 {
                     let mut v = tile[(y * tw + x) * 3 + c];
                     if let Some(t) = top
@@ -888,9 +928,9 @@ impl<'a> Stitcher<'a> {
                         let p = x as f32 / o as f32;
                         v = t[(y * tw + tw - o + x) * 3 + c] * (1. - p) + v * p;
                     }
-                    pixel[c] = ((v * [0.229, 0.224, 0.225][c] + [0.485, 0.456, 0.406][c]) * 255.
-                        + 0.5)
-                        .clamp(0., 255.) as u8;
+                    let v = v * [0.229, 0.224, 0.225][c] + [0.485, 0.456, 0.406][c];
+                    ensure!(v.is_finite(), "nonfinite stitched VAE pixel");
+                    pixel[c] = P::from_rgb(v);
                 }
                 self.rgb.put_pixel(
                     (self.xs[j] + x) as u32,
@@ -903,7 +943,7 @@ impl<'a> Stitcher<'a> {
         self.next += 1;
         Ok(())
     }
-    fn finish(self) -> Result<image::RgbImage> {
+    fn finish(self) -> Result<image::ImageBuffer<image::Rgb<P>, Vec<P>>> {
         ensure!(
             self.next == self.ys.len() * self.xs.len(),
             "incomplete decoded image"
@@ -1276,7 +1316,7 @@ mod tests {
     fn row_stitch_preserves_raw_neighbour_blend() -> Result<()> {
         let offsets = [0, 2];
         let overlaps = [2];
-        let mut s = Stitcher::new(&offsets, &offsets, &overlaps, &overlaps, 4, 4, 6, 6);
+        let mut s = Stitcher::<u8>::new(&offsets, &offsets, &overlaps, &overlaps, 4, 4, 6, 6);
         for value in [0.0f32, 1.0, 2.0, 3.0] {
             s.push(vec![value; 4 * 4 * 3])?;
         }
@@ -1287,6 +1327,32 @@ mod tests {
         // Top neighbour = 1, new tile = 3, then raw left = 2.
         assert_eq!(rgb.get_pixel(3, 3).0[0], red(2.0));
         assert_eq!(rgb.get_pixel(5, 5).0[0], red(3.0));
+        Ok(())
+    }
+    #[test]
+    fn float_stitch_matches_rounded_bytes_and_preserves_precision() -> Result<()> {
+        let offsets = [0, 2];
+        let overlaps = [2];
+        let mut byte = Stitcher::<u8>::new(&offsets, &offsets, &overlaps, &overlaps, 4, 4, 6, 6);
+        let mut float = Stitcher::<f32>::new(&offsets, &offsets, &overlaps, &overlaps, 4, 4, 6, 6);
+        for i in 0..4 {
+            let tile = (0..48)
+                .map(|j| (j as f32 / 7. + i as f32 - 4.) * 0.317)
+                .collect::<Vec<_>>();
+            byte.push(tile.clone())?;
+            float.push(tile)?;
+        }
+        let byte = byte.finish()?;
+        let float = float.finish()?;
+        assert!(
+            float
+                .as_raw()
+                .iter()
+                .any(|v| *v * 255. != (*v * 255.).round())
+        );
+        for (&b, &f) in byte.as_raw().iter().zip(float.as_raw()) {
+            assert_eq!(b, <u8 as StitchPixel>::from_rgb(f));
+        }
         Ok(())
     }
     #[test]
