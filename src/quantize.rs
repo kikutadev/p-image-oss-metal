@@ -60,13 +60,16 @@ fn quantize_group(bytes: &[u8]) -> Result<([u8; 32], u16, u16)> {
 }
 pub(crate) fn original_row(key: &str, row: usize) -> usize {
     if key.ends_with(".attn.qkv_proj.weight") {
-        // Original [Q all heads, K all heads, V all heads] -> [head,Q/K/V,128].
-        let head = row / (3 * 128);
-        let part = (row / 128) % 3;
-        (part * 56 + head) * 128 + row % 128
+        original_qkv_row(row)
     } else {
         row
     }
+}
+// Original [Q all heads, K all heads, V all heads] -> [head,Q/K/V,128].
+pub(crate) fn original_qkv_row(row: usize) -> usize {
+    let head = row / (3 * 128);
+    let part = (row / 128) % 3;
+    (part * 56 + head) * 128 + row % 128
 }
 struct Tensor {
     key: String,

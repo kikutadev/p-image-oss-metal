@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: native LoRA folding and validation
 
-Skip zero-effective-scale projections before factor conversion, validate the native multi-stage Comfy workflow without inheriting direct-process reporting paths in the test harness, and qualify a same-path community/official adapter comparison. Stock is read-only; artwork remains local.
+Zero effective alpha pairs are validated in the original dtype then removed before selecting the native weight layout; all-zero adapters no longer force dense LoRA storage. Active up factors remain mapped and expand in 64-row stripes, with QKV reordering shared with quantization. Real Seedreamstyle and publisher factors passed 1,224 scalar-reference BF16 checks with zero error. Largest QKV and MLP up factors from both adapters (12,730,368 FP32 values) matched eager conversion bit-for-bit; the rank-384 QKV up allocation falls from 33,030,144 to 98,304 bytes. This is a buffer-specific result, not process peak memory or inference timing. 74 regular Rust tests, six Python client tests and actual Comfy CPU integration passed. Strict Clippy passed after exact binary-fraction test literals were expressed without excessive decimal precision. The isolated Comfy test harness no longer passes direct-child report paths into multiple grandchildren; no process-level allocation claim. Real publisher full-resolution regression queued. Stock is read-only; all new images remain local.
 
 ## Current pass: full-resolution publisher adapter and export cleanup
 

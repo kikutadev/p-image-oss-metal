@@ -43,32 +43,96 @@ fn floats_into(dtype: Dtype, data: &[u8], out: &mut [f32]) -> Result<()> {
     Ok(())
 }
 
+// Zero effective alpha still validates the input, but does not allocate
+// FP32 expansion buffers or permute QKV rows.
+pub(super) fn validate_finite(t: &safetensors::tensor::TensorView<'_>) -> Result<()> {
+    let finite = match t.dtype() {
+        Dtype::BF16 => t
+            .data()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .all(|b| u16::from_le_bytes(*b) & 0x7f80 != 0x7f80),
+        Dtype::F16 => t
+            .data()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .all(|b| u16::from_le_bytes(*b) & 0x7c00 != 0x7c00),
+        Dtype::F32 => t
+            .data()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|b| f32::from_le_bytes(*b).is_finite()),
+        _ => anyhow::bail!("unsupported LoRA dtype"),
+    };
+    ensure!(finite, "nonfinite LoRA factor");
+    Ok(())
+}
+
 pub(super) fn floats(t: safetensors::tensor::TensorView<'_>) -> Result<Vec<f32>> {
     let mut values = vec![0.; t.shape().iter().product()];
     floats_into(t.dtype(), t.data(), &mut values)?;
     Ok(values)
 }
 
-fn qkv_up(t: safetensors::tensor::TensorView<'_>, rank: usize, key: &str) -> Result<Vec<f32>> {
-    const ROWS: usize = 3 * 56 * 128;
-    ensure!(
-        t.shape() == [ROWS, rank] && rank > 0,
-        "unexpected QKV dimensions"
-    );
-    let mut mapped = vec![0.; ROWS * rank];
-    let row_bytes = rank * (t.dtype().bitsize() / 8);
-    let name = format!("{key}.weight");
-    // Each consecutive 128-row head segment is contiguous in both layouts.
-    // Convert the original segment straight into the final destination.
-    for (block, dst) in mapped.chunks_exact_mut(128 * rank).enumerate() {
-        let original = crate::quantize::original_row(&name, block * 128);
-        floats_into(
-            t.dtype(),
-            &t.data()[original * row_bytes..(original + 128) * row_bytes],
-            dst,
-        )?;
+/// Borrow the original up factor and convert only the rows consumed by
+/// the current projection stripe. Q4 QKV row order is applied during the
+/// conversion, so no full-size permuted FP32 factor is retained.
+pub(super) enum Up<'a> {
+    Mapped {
+        view: safetensors::tensor::TensorView<'a>,
+        qkv: bool,
+    },
+    #[cfg(test)]
+    Dense(Vec<f32>),
+}
+impl Up<'_> {
+    fn rows<'s>(
+        &'s self,
+        first: usize,
+        n: usize,
+        rank: usize,
+        scratch: &'s mut Vec<f32>,
+    ) -> Result<&'s [f32]> {
+        match self {
+            #[cfg(test)]
+            Self::Dense(values) => Ok(&values[first * rank..(first + n) * rank]),
+            Self::Mapped { view, qkv } => {
+                ensure!(
+                    view.shape()[1] == rank
+                        && first <= view.shape()[0]
+                        && n <= view.shape()[0] - first,
+                    "invalid up stripe"
+                );
+                let row_bytes = rank * (view.dtype().bitsize() / 8);
+                scratch.resize(n * rank, 0.);
+                let mut offset = 0;
+                while offset < n {
+                    let row = first + offset;
+                    // QKV original rows are contiguous within each 128-row head segment.
+                    let span = if *qkv {
+                        (128 - row % 128).min(n - offset)
+                    } else {
+                        n - offset
+                    };
+                    let original = if *qkv {
+                        crate::quantize::original_qkv_row(row)
+                    } else {
+                        row
+                    };
+                    floats_into(
+                        view.dtype(),
+                        &view.data()[original * row_bytes..(original + span) * row_bytes],
+                        &mut scratch[offset * rank..(offset + span) * rank],
+                    )?;
+                    offset += span;
+                }
+                Ok(scratch)
+            }
+        }
     }
-    Ok(mapped)
 }
 
 // The scalar finiteness checks in the original loop prevented vectorization.
@@ -139,50 +203,49 @@ fn round_base(out: &[f32], words: &mut [u16]) -> Result<()> {
     Ok(())
 }
 
-pub(super) struct FoldPair {
+pub(super) struct FoldPair<'a> {
     pub(super) down: Vec<f32>,
-    pub(super) up: Vec<f32>,
+    pub(super) up: Up<'a>,
     pub(super) rank: usize,
     pub(super) scale: f32,
 }
-pub(crate) struct Fold {
-    pub(super) pairs: Vec<FoldPair>,
+pub(crate) struct Fold<'a> {
+    pub(super) pairs: Vec<FoldPair<'a>>,
     pub(super) rows: usize,
     pub(super) cols: usize,
     pub(super) scratch: Vec<f32>,
+    pub(super) up_scratch: Vec<f32>,
 }
-impl Fold {
-    pub(crate) fn prepare(cp: &Checkpoint, key: &str, rows: usize, cols: usize) -> Result<Self> {
+impl<'a> Fold<'a> {
+    pub(crate) fn prepare(cp: &'a Checkpoint, key: &str, rows: usize, cols: usize) -> Result<Self> {
         let mut pairs = Vec::new();
         for adapter in &cp.loras {
             let Some(p) = adapter.pairs.get(key) else {
                 continue;
             };
             ensure!(p.rows == rows && p.cols == cols, "fold dimensions changed");
-            let down = floats(adapter.weights.view(&p.down)?)?;
-            let up_view = adapter.weights.view(&p.up)?;
-            let up = if matches!(cp.format, Format::AffineQ4 { .. })
-                && key.ends_with(".attn.qkv_proj")
-            {
-                qkv_up(up_view, p.rank, key)?
-            } else {
-                floats(up_view)?
-            };
             let scale = adapter.strength * (p.alpha / p.rank as f32);
-            if scale != 0.0 {
-                pairs.push(FoldPair {
-                    down,
-                    up,
-                    rank: p.rank,
-                    scale,
-                });
-            }
+            let down_view = adapter.weights.view(&p.down)?;
+            let up_view = adapter.weights.view(&p.up)?;
+            let down = floats(down_view)?;
+            let qkv =
+                matches!(cp.format, Format::AffineQ4 { .. }) && key.ends_with(".attn.qkv_proj");
+            ensure!(!qkv || rows == 3 * 56 * 128, "unexpected QKV dimensions");
+            validate_finite(&up_view)?;
+            let up = Up::Mapped { view: up_view, qkv };
+            pairs.push(FoldPair {
+                down,
+                up,
+                rank: p.rank,
+                scale,
+            });
         }
         Ok(Self {
             pairs,
             rows,
             cols,
             scratch: Vec::new(),
+            up_scratch: Vec::new(),
         })
     }
     pub(crate) fn apply(&mut self, first: usize, words: &mut [u16]) -> Result<()> {
@@ -198,7 +261,7 @@ impl Fold {
         expand_base(words, &mut self.scratch);
         let out = &mut self.scratch;
         for pair in &self.pairs {
-            let up = &pair.up[first * pair.rank..(first + n) * pair.rank];
+            let up = pair.up.rows(first, n, pair.rank, &mut self.up_scratch)?;
             sgemm(n, self.cols, pair.rank, pair.scale, up, &pair.down, out)?;
         }
         round_base(out, words)?;
@@ -211,7 +274,7 @@ impl Fold {
         self.scratch
             .extend(words.iter().map(|&w| crate::native_metal::from_bf16(w)));
         for pair in &self.pairs {
-            let up = &pair.up[first * pair.rank..(first + n) * pair.rank];
+            let up = pair.up.rows(first, n, pair.rank, &mut self.up_scratch)?;
             sgemm(
                 n,
                 self.cols,
@@ -290,6 +353,67 @@ fn sgemm(
 mod tests {
     use super::*;
     #[test]
+    fn zero_scale_preserves_exact_base_and_still_rejects_bad_factors() -> Result<()> {
+        use safetensors::tensor::{TensorView, serialize_to_file};
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("base.safetensors");
+        let adapter = root.path().join("adapter.safetensors");
+        let key = "blocks.0.mlp.fc2";
+        let weights = [0u8; 24];
+        serialize_to_file(
+            [(
+                format!("{key}.weight"),
+                TensorView::new(Dtype::BF16, vec![3, 4], &weights)?,
+            )],
+            None,
+            &base,
+        )?;
+        let mut cp = Checkpoint::open(&base)?;
+        let up = [0u8; 6];
+        for (dtype, finite, bad) in [
+            (Dtype::BF16, 0x3f80u16, 0x7f80u16),
+            (Dtype::F16, 0x3c00u16, 0x7c00u16),
+        ] {
+            for (word, valid) in [(finite, true), (bad, false)] {
+                cp.loras.clear();
+                let raw = word.to_le_bytes().repeat(4);
+                serialize_to_file(
+                    [
+                        (
+                            format!("{key}.lora_down.weight"),
+                            TensorView::new(dtype, vec![1, 4], &raw)?,
+                        ),
+                        (
+                            format!("{key}.lora_up.weight"),
+                            TensorView::new(dtype, vec![3, 1], &up)?,
+                        ),
+                        (
+                            format!("{key}.alpha"),
+                            TensorView::new(Dtype::F32, vec![], &0f32.to_le_bytes())?,
+                        ),
+                    ],
+                    None,
+                    &adapter,
+                )?;
+                let attached = crate::lora::attach(&mut cp, &[(adapter.clone(), 1.)]);
+                if valid {
+                    attached?;
+                    assert!(!cp.has_loras());
+                    let mut fold = Fold::prepare(&cp, key, 3, 4)?;
+                    assert!(fold.pairs.is_empty());
+                    let mut words = [0x3f80u16; 12];
+                    fold.apply(0, &mut words)?;
+                    assert_eq!(words, [0x3f80u16; 12]);
+                    assert!(fold.scratch.is_empty());
+                } else {
+                    assert!(attached.is_err());
+                    assert!(!cp.has_loras());
+                }
+            }
+        }
+        Ok(())
+    }
+    #[test]
     fn qkv_factors_direct_conversion_matches_previous_permutation() -> Result<()> {
         let rank = 3;
         let n = 3 * 56 * 128;
@@ -303,10 +427,68 @@ mod tests {
         let view = || safetensors::tensor::TensorView::new(Dtype::BF16, vec![n, rank], &raw);
         let key = "blocks.0.attn.qkv_proj";
         let reference = floats(view()?)?;
-        let actual = qkv_up(view()?, rank, key)?;
-        for (row, dst) in actual.chunks_exact(rank).enumerate() {
-            let original = crate::quantize::original_row(&format!("{key}.weight"), row);
-            assert_eq!(dst, &reference[original * rank..(original + 1) * rank]);
+        let up = Up::Mapped {
+            view: view()?,
+            qkv: true,
+        };
+        let mut scratch = Vec::new();
+        for first in (0..n).step_by(73) {
+            let len = 73.min(n - first);
+            let actual = up.rows(first, len, rank, &mut scratch)?;
+            for (row, dst) in actual.chunks_exact(rank).enumerate() {
+                let original = crate::quantize::original_row(&format!("{key}.weight"), first + row);
+                assert_eq!(dst, &reference[original * rank..(original + 1) * rank]);
+            }
+        }
+        assert!(scratch.capacity() <= 2 * 73 * rank);
+        Ok(())
+    }
+    #[test]
+    #[ignore = "CPU-only actual adapter up-factor streaming comparison"]
+    fn actual_streamed_up_matches_eager() -> Result<()> {
+        let path = std::path::PathBuf::from(std::env::var("P_IMAGE_TEST_LORA")?);
+        let mut cp = Checkpoint::open(Path::new(&std::env::var("P_IMAGE_TEST_CHECKPOINT")?))?;
+        crate::lora::attach(&mut cp, &[(path, 0.65)])?;
+        let adapter = &cp.loras[0];
+        for qkv in [true, false] {
+            let (key, p) = adapter
+                .pairs
+                .iter()
+                .filter(|(key, _)| key.ends_with(".attn.qkv_proj") == qkv)
+                .max_by_key(|(_, p)| p.rows * p.rank)
+                .context("missing projection")?;
+            let view = adapter.weights.view(&p.up)?;
+            let start = std::time::Instant::now();
+            let eager = floats(view.clone())?;
+            let eager_seconds = start.elapsed().as_secs_f64();
+            let mapped = Up::Mapped { view, qkv };
+            let mut scratch = Vec::new();
+            let start = std::time::Instant::now();
+            for first in (0..p.rows).step_by(64) {
+                let n = 64.min(p.rows - first);
+                let got = mapped.rows(first, n, p.rank, &mut scratch)?;
+                for (r, words) in got.chunks_exact(p.rank).enumerate() {
+                    let original =
+                        crate::quantize::original_row(&format!("{key}.weight"), first + r);
+                    let expected = &eager[original * p.rank..(original + 1) * p.rank];
+                    assert!(
+                        words
+                            .iter()
+                            .zip(expected)
+                            .all(|(a, b)| a.to_bits() == b.to_bits()),
+                        "{key} row {}",
+                        first + r
+                    );
+                }
+            }
+            eprintln!(
+                "{key}: {} exact FP32 values; eager {} bytes, stripe capacity {} bytes; eager conversion {:.6}s, stripe conversion + comparison {:.6}s",
+                eager.len(),
+                eager.capacity() * 4,
+                scratch.capacity() * 4,
+                eager_seconds,
+                start.elapsed().as_secs_f64()
+            );
         }
         Ok(())
     }

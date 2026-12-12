@@ -181,8 +181,26 @@ pub fn attach(cp: &mut Checkpoint, specs: &[(std::path::PathBuf, f32)]) -> Resul
     }
     let aliases = aliases(cp)?;
     for (path, strength) in specs {
-        let adapter = Adapter::load(cp, &aliases, path, *strength)?;
-        if *strength != 0.0 {
+        let mut adapter = Adapter::load(cp, &aliases, path, *strength)?;
+        if *strength == 0.0 {
+            continue;
+        }
+        // A zero-alpha projection must not force a dense LoRA runtime.
+        // Check its raw factors before dropping it, just as folding did.
+        let inactive = adapter
+            .pairs
+            .iter()
+            .filter(|(_, p)| adapter.strength * (p.alpha / p.rank as f32) == 0.)
+            .map(|(k, p)| -> Result<String> {
+                fold::validate_finite(&adapter.weights.view(&p.down)?)?;
+                fold::validate_finite(&adapter.weights.view(&p.up)?)?;
+                Ok(k.clone())
+            })
+            .collect::<Result<Vec<_>>>()?;
+        for key in inactive {
+            adapter.pairs.remove(&key);
+        }
+        if !adapter.pairs.is_empty() {
             adapters.push(adapter);
         }
     }
@@ -197,7 +215,7 @@ pub fn inspect(cp: &Checkpoint, path: &Path) -> Result<serde_json::Value> {
 mod fold;
 pub(crate) use fold::Fold;
 #[cfg(test)]
-use fold::{FoldPair, f16_to_f32, floats};
+use fold::{FoldPair, Up, f16_to_f32, floats};
 
 /// Expose the native checkpoint's exact logical projection dimensions and
 /// accepted aliases without materializing any dense weights.
@@ -316,13 +334,13 @@ mod tests {
             pairs: vec![
                 FoldPair {
                     down: vec![1., 2., 3., 4., 5., 6.],
-                    up: vec![1., 2., 3., 4., 5., 6.],
+                    up: Up::Dense(vec![1., 2., 3., 4., 5., 6.]),
                     rank: 2,
                     scale: 0.5,
                 },
                 FoldPair {
                     down: vec![2., 3., 4.],
-                    up: vec![1., 2., 3.],
+                    up: Up::Dense(vec![1., 2., 3.]),
                     rank: 1,
                     scale: -0.25,
                 },
@@ -330,6 +348,7 @@ mod tests {
             rows: 3,
             cols: 3,
             scratch: Vec::new(),
+            up_scratch: Vec::new(),
         };
         let mut words = [bf16(1.); 9];
         fold.apply(0, &mut words[..3])?;

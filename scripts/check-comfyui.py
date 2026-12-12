@@ -52,6 +52,10 @@ def main():
                                     headers={"Content-Type":"application/json"})
             with urllib.request.urlopen(r,timeout=15) as f:return json.load(f)
         env={**os.environ,"P_IMAGE_METAL_BIN":str(ROOT/"target/release/p-image-oss-metal")}
+        # These paths describe a single direct child, not the several
+        # independent grandchildren of a Comfy graph.
+        for key in ("AI_RUNTIME_METAL_REPORT","AI_RUNTIME_REQUEST_REPORT"):
+            env.pop(key,None)
         with (out/"comfy.log").open("wb") as log:
             proc=subprocess.Popen([sys.executable,str(a.comfy.resolve()/"main.py"),"--base-directory",str(root),
                 "--output-directory",str(out),"--listen","127.0.0.1","--port",str(port),"--cpu",
