@@ -34,7 +34,7 @@ Implemented the experimental joint x0 predictor, native conditioning/decode, sta
 
 ## Current pass: additional deterministic standard samplers
 
-Qualify Heun and DPM++ 2M on the same joint x0 predictor. Preserve the native Euler/simple eight-step default; reject stochastic/custom sampler options and unsupported modifications. Verify both video and audio trajectories through real ComfyUI sampler code and exercise actual Q4 graphs separately before claiming model quality. Implemented explicit deterministic sampler whitelist and rejection of custom options. Actual ComfyUI sampler code with deterministic fake predictor matches independent analytic image/audio trajectories: three steps, Heun five evaluations and DPM++ 2M three. Real Seedreamstyle Q4 GPU graphs submitted; results pending. Euler remains the recommended distilled schedule.
+Qualify Heun and DPM++ 2M on the same joint x0 predictor. Preserve the native Euler/simple eight-step default; reject stochastic/custom sampler options and unsupported modifications. Verify both video and audio trajectories through real ComfyUI sampler code and exercise actual Q4 graphs separately before claiming model quality. Implemented explicit deterministic sampler whitelist and rejection of custom options. Actual ComfyUI sampler code with deterministic fake predictor matches independent analytic image/audio trajectories: three steps, Heun five evaluations and DPM++ 2M three. Real Seedreamstyle Q4 GPU graphs with ordinary CLIPTextEncode, paired LoRA Loader and VAEDecode passed for Heun and DPM++ 2M (128×128, three steps, strength 0.65). Euler remains the recommended distilled schedule.
 
 ## Current pass: standard CLIPTextEncode socket
 
